@@ -189,7 +189,7 @@ impl Redeem<'_> {
 ///
 /// A proposal cannot be used twice:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0382
 /// use passwordless_auth::ConsumeProposal;
 /// use passwordless_auth::sql::{self, SessionRotation};
 /// fn twice(proposal: ConsumeProposal, rotation: &SessionRotation<'_>) {

@@ -95,7 +95,7 @@ impl CustomerQuery {
 /// [`CustomerQuery::binding`] makes one; the revision cannot be set or read
 /// by the host.
 ///
-/// ```compile_fail
+/// ```compile_fail,E0451
 /// let binding = subscription_payments::CustomerBinding {
 ///     customer_id: "cus_1".into(),
 ///     subscription_id: "sub_1".into(),
@@ -164,7 +164,7 @@ impl PendingLookup {
 /// The lookup of the binding's subscription. It takes the binding, so the
 /// revision is always read before the fetch is sent (finding P-L1).
 ///
-/// ```compile_fail
+/// ```compile_fail,E0308
 /// let request = subscription_payments::subscription_lookup_request("sub_1");
 /// ```
 pub fn subscription_lookup_request(binding: CustomerBinding) -> PendingLookup {

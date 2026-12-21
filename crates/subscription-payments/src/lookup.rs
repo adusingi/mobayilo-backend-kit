@@ -15,7 +15,7 @@ use stripe_protocol::{Ownership, Request};
 /// The type cannot prove where the parsed bytes came from (see that
 /// function).
 ///
-/// ```compile_fail
+/// ```compile_fail,E0451
 /// let fresh = subscription_payments::FetchedSubscription { fact: todo!(), binding: todo!() };
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
