@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:00:04+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:20:30+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -89,6 +89,16 @@ No other imported file changed. The manifests now have these SHA-256:
 `Cargo.lock` started from the `Cargo.lock` files of SHARED-MAIL-001 at `84f9b82` and
 SHARED-AUTH-001 at `f0f07d6` (registry entries merged, then resolved by Cargo). A fresh
 resolve fails, because the pinned `serde = "=1.0.229"` is yanked on crates.io.
+
+## Changes after ticket 07
+
+Ticket [07 — Workspace baseline](../docs/rust-crates/tickets/07-workspace-baseline.md)
+changed most imported files: dependency versions, licence, documentation comments, file
+splits along module lines, and neutral names in tests and examples. **The files now
+differ from the hashes above.** The reference for the imported bytes is the import commit
+`a2f0818` in this repository (`git show a2f0818:<path>`), and the tables above stay
+valid for that commit. To see every change since the import:
+`git diff a2f0818 -- crates examples`.
 
 ## Not imported
 
