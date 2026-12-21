@@ -119,8 +119,8 @@ fn exact_shortened_lifetime_and_attribute_escaping() {
 #[test]
 fn unicode_brand_is_text_not_markup() {
     let mut value = input("https://example.test/login");
-    value.brand.name = "Café \"Kazoku\"";
+    value.brand.name = "Café \"Example\"";
     let email = render(value).unwrap();
-    assert!(email.text.starts_with("Sign in to Café \"Kazoku\"\n"));
-    assert!(email.html.contains("Café &quot;Kazoku&quot;"));
+    assert!(email.text.starts_with("Sign in to Café \"Example\"\n"));
+    assert!(email.html.contains("Café &quot;Example&quot;"));
 }
