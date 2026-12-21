@@ -18,8 +18,8 @@ version = 2
 # Only licences that a dependency of the workspace needs today. Add one only
 # when a new dependency needs it, and record the reason here.
 allow = [
-    "MIT",          # this workspace (license.workspace) and most dependencies
-    "Apache-2.0",   # most dependencies (dual MIT OR Apache-2.0), ring
+    "Apache-2.0",   # this workspace (license.workspace), ring, most dependencies
+    "MIT",          # most dependencies (dual MIT OR Apache-2.0), libsqlite3-sys
     "ISC",          # ring (Apache-2.0 AND ISC), untrusted
     "BSD-3-Clause", # subtle (constant-time comparison)
     "Unicode-3.0",  # unicode-ident, icu_* (via url and idna)
