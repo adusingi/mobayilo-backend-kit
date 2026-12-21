@@ -6,8 +6,21 @@ use crate::{InvalidInput, MailConfig, MailpitConfig, Message, PreparedRequest};
 pub const ZEPTOMAIL_TOKEN_VAR: &str = "ZEPTOMAIL_SEND_MAIL_TOKEN";
 /// Settings name of the sender mailbox.
 pub const EMAIL_FROM_VAR: &str = "EMAIL_FROM";
-/// Settings name of the Mailpit base URL; setting it enables Mailpit.
+/// Settings name of the Mailpit base URL.
 pub const MAILPIT_URL_VAR: &str = "MAILPIT_URL";
+/// Settings name of the Mailpit switch: exactly `true` enables Mailpit,
+/// together with [`MAILPIT_URL_VAR`]; `false` or unset disables it.
+pub const MAILPIT_ENABLED_VAR: &str = "MAILPIT_ENABLED";
+
+/// Where the application runs, as the host's code declares it (not a
+/// setting, so a missing variable cannot turn production into development).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deployment {
+    /// Production: Mailpit is refused with [`InvalidInput::MailpitInProduction`].
+    Production,
+    /// Development or test: Mailpit may be enabled explicitly.
+    Development,
+}
 
 const TOKEN_PREFIX: &str = "Zoho-enczapikey ";
 
@@ -28,35 +41,54 @@ impl MailTransport {
     /// Applies the selection rule to settings read by `var` (for example
     /// `std::env::var(name).ok()` or a Worker's `env.var(name)`):
     ///
-    /// 1. ZeptoMail when `ZEPTOMAIL_SEND_MAIL_TOKEN` is set. It wins over
+    /// 1. In [`Deployment::Production`], `MAILPIT_ENABLED=true` is an error
+    ///    ([`InvalidInput::MailpitInProduction`]), whatever else is set.
+    /// 2. ZeptoMail when `ZEPTOMAIL_SEND_MAIL_TOKEN` is set. It wins over
     ///    Mailpit. `EMAIL_FROM` is then required. A leading
-    ///    `Zoho-enczapikey ` on the token is removed.
-    /// 2. Else Mailpit when `MAILPIT_URL` is set. `EMAIL_FROM` is required,
-    ///    and a non-loopback URL is refused with [`InvalidInput::MailpitUrl`].
-    /// 3. Else [`MailTransport::NotConfigured`].
+    ///    `Zoho-enczapikey ` on the token is removed. A token that is
+    ///    present but empty or blank is [`InvalidInput::Credential`].
+    /// 3. Else Mailpit when `MAILPIT_ENABLED` is exactly `true` and
+    ///    `MAILPIT_URL` is set. `EMAIL_FROM` is required, and a non-loopback
+    ///    URL is refused with [`InvalidInput::MailpitUrl`]. `MAILPIT_URL`
+    ///    without the switch is [`InvalidInput::MailpitDisabled`], so a
+    ///    deployment that lost its token fails loudly.
+    /// 4. Else [`MailTransport::NotConfigured`].
     ///
-    /// Empty or blank values count as unset. A setting that is present but
-    /// invalid is an error, never a fall-through to the next provider.
+    /// A setting that is present but invalid is an error, never a
+    /// fall-through to the next provider.
     pub fn from_vars(
         var: impl Fn(&str) -> Option<String>,
         application_namespace: &str,
+        deployment: Deployment,
     ) -> Result<Self, InvalidInput> {
-        let set = |name: &str| {
-            var(name)
-                .map(|value| value.trim().to_owned())
-                .filter(|value| !value.is_empty())
+        let present = |name: &str| var(name).map(|value| value.trim().to_owned());
+        let enabled = match present(MAILPIT_ENABLED_VAR).as_deref() {
+            None | Some("false") => false,
+            Some("true") => true,
+            Some(_) => return Err(InvalidInput::MailpitSwitch),
         };
-        let sender = set(EMAIL_FROM_VAR);
-        if let Some(token) = set(ZEPTOMAIL_TOKEN_VAR) {
+        if enabled && deployment == Deployment::Production {
+            return Err(InvalidInput::MailpitInProduction);
+        }
+        let sender = present(EMAIL_FROM_VAR).filter(|value| !value.is_empty());
+        if let Some(token) = present(ZEPTOMAIL_TOKEN_VAR) {
             let token = strip_prefix(&token);
+            if token.is_empty() {
+                return Err(InvalidInput::Credential);
+            }
             let sender = sender.ok_or(InvalidInput::Sender)?;
             return MailConfig::new(token, sender, application_namespace).map(Self::ZeptoMail);
         }
-        if let Some(url) = set(MAILPIT_URL_VAR) {
-            let sender = sender.ok_or(InvalidInput::Sender)?;
-            return MailpitConfig::new(&url, sender, application_namespace).map(Self::Mailpit);
+        match (present(MAILPIT_URL_VAR), enabled) {
+            (Some(url), _) if url.is_empty() => Err(InvalidInput::MailpitUrl),
+            (Some(url), true) => {
+                let sender = sender.ok_or(InvalidInput::Sender)?;
+                MailpitConfig::new(&url, sender, application_namespace).map(Self::Mailpit)
+            }
+            (Some(_), false) => Err(InvalidInput::MailpitDisabled),
+            (None, true) => Err(InvalidInput::MailpitUrl),
+            (None, false) => Ok(Self::NotConfigured),
         }
-        Ok(Self::NotConfigured)
     }
 
     /// Returns true unless this is [`MailTransport::NotConfigured`].

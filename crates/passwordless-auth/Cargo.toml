@@ -1,6 +1,6 @@
 [package]
 name = "passwordless-auth"
-description = "Passwordless sign-in challenges: a six-digit code and a link token, kept only as keyed digests, with compare-and-swap transition proposals."
+description = "Passwordless sign-in challenges: a six-digit code and a link token, kept only as keyed digests, compared only on a reserved attempt, with the D1 and SQLite storage contract."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

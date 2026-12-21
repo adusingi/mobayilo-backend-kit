@@ -1,20 +1,24 @@
-//! Pure passwordless challenge issuance and transition proposals.
+//! Pure passwordless challenge issuance and proof comparison.
 //!
-//! This crate generates a six-digit code and an independent 256-bit link token,
-//! while retaining only purpose-bound keyed digests in [`ChallengeRecord`].
-//! [`evaluate`] never authenticates a browser or creates a reusable grant: its
-//! successful result is only a compare-and-swap proposal for a host-owned durable
-//! transaction. See the workspace SQLite reference for that transaction.
+//! This crate generates a six-digit code, an independent 256-bit link token
+//! and a pending-session token for the asking browser, while retaining only
+//! keyed digests in [`ChallengeRecord`]. A proof is compared only on a
+//! reserved attempt ([`Reservation`]): the host first runs a guarded
+//! `UPDATE` that counts the attempt, then [`evaluate`] compares, then one
+//! atomic batch consumes the challenge and creates the session. So at most
+//! the attempt limit of proofs is ever compared for one challenge, also on
+//! Cloudflare D1, which has no interactive transaction.
 //!
 //! The crate is pure: no I/O and no database dependency. The storage
 //! contract for D1 and SQLite is in [`sql`]: the schema, and each statement
-//! with its parameters, so that every mutation is one guarded `UPDATE` or one
-//! atomic batch. [`SendLimits`] is the fail-closed policy for sign-in emails.
+//! with its parameters. [`SendLimits`] is the fail-closed policy for sign-in
+//! emails, and it is part of the issue batch.
 //!
 //! Modules: `keys` derives keys and computes digests, `random` generates the
-//! secrets, `record` holds the policy and the persistable row, `issue`
-//! creates a challenge, `evaluate` checks a proof, `limits` decides whether
-//! an email may be sent, [`sql`] is the storage contract.
+//! secrets, `record` holds the policy and the new row, `issue` creates a
+//! challenge, `reservation` holds a reserved attempt, `evaluate` compares a
+//! proof, `session` hashes tokens and checks CSRF state, `limits` decides
+//! whether an email may be sent, [`sql`] is the storage contract.
 
 use std::time::Duration;
 
@@ -24,17 +28,21 @@ mod keys;
 mod limits;
 mod random;
 mod record;
+mod reservation;
+mod session;
 pub mod sql;
 
-pub use evaluate::{ConsumeProposal, Proof, Refusal, Transition, evaluate};
-pub use issue::{DeliverySecrets, issue};
+pub use evaluate::{ConsumeProposal, Verdict, evaluate};
+pub use issue::{DeliverySecrets, PendingSession, issue};
 pub use keys::ChallengeKeys;
 pub use limits::{SendDecision, SendLimits, SendRefusal};
 pub use record::{ChallengePolicy, ChallengeRecord};
+pub use reservation::{Reservation, ReservedRow};
+pub use session::{csrf_matches, session_digest};
 
 /// The default challenge lifetime: ten minutes (map decision D3).
 pub const DEFAULT_LIFETIME: Duration = Duration::from_secs(10 * 60);
-/// The default number of failed proof attempts allowed (map decision D3).
+/// The default number of proofs compared per challenge (map decision D3).
 pub const DEFAULT_ATTEMPTS: u32 = 5;
 /// A keyed SHA-256 proof digest stored by the host.
 ///
@@ -55,7 +63,7 @@ pub enum Error {
     /// overflows the expiry.
     InvalidPolicy,
     /// An app, principal or purpose is not 1 to 255 visible ASCII bytes, or a
-    /// restored row is inconsistent.
+    /// returned row is not the row that the reservation wrote.
     InvalidScope,
     /// The operating-system random generator failed.
     Random,

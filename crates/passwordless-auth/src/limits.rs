@@ -7,26 +7,46 @@ use crate::Error;
 /// deletes rows.
 pub(crate) const DAY: i64 = 24 * 60 * 60;
 
-/// How many sign-in emails one address and one client may cause.
+/// How many sign-in emails may be sent, and to whom.
 ///
-/// The SQL statement [`crate::sql::record_send`] applies the four limits and
-/// records the send in one guarded `INSERT`, so parallel requests cannot pass
-/// a limit together. [`SendLimits::decide`] turns its result into a decision
-/// and refuses on every error.
+/// The rule (review 04, finding L2): one client cannot lock an address out.
+///
+/// - **Address and client together** (`address_client_per_hour`,
+///   `address_client_per_day`): each client has its own budget for each
+///   address, so one client that uses all of it leaves the budget of the
+///   owner's client untouched.
+/// - **Client** (`client_per_hour`, `client_per_day`): all addresses that one
+///   client asks for.
+/// - **Address** (`clients_per_address_per_day`): how many different clients
+///   may cause emails to one address in a day. A client that already caused
+///   one in the day is not new and is not refused by this limit. This bounds
+///   the mail one address receives from many clients.
+///
+/// The remaining risk: an attacker with `clients_per_address_per_day`
+/// clients can block a new client of the owner for a day; the owner's
+/// client that asked earlier the same day keeps its budget.
+///
+/// The SQL statement [`crate::sql::RECORD_SEND`] applies every limit and
+/// records the send in one guarded `INSERT`, as step 1 of the issue batch,
+/// so parallel requests cannot pass a limit together.
+/// [`SendLimits::decide`] turns its result into a decision and refuses on
+/// every error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SendLimits {
-    address_per_hour: u32,
-    address_per_day: u32,
+    address_client_per_hour: u32,
+    address_client_per_day: u32,
     client_per_hour: u32,
     client_per_day: u32,
+    clients_per_address_per_day: u32,
 }
 
 /// Whether the host may send the sign-in email.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendDecision {
-    /// The send is recorded; issue the challenge and send the email.
+    /// The send is recorded and the issue batch stored the challenge; send
+    /// the email and set the pending cookie.
     Send,
-    /// Do not issue a challenge and do not send an email.
+    /// The issue batch stored no challenge; send no email.
     Refuse(SendRefusal),
 }
 
@@ -45,33 +65,36 @@ impl SendLimits {
     /// Builds the limits. Every limit must be at least one, and an hourly
     /// limit must not be above the daily limit of the same subject.
     pub fn new(
-        address_per_hour: u32,
-        address_per_day: u32,
+        address_client_per_hour: u32,
+        address_client_per_day: u32,
         client_per_hour: u32,
         client_per_day: u32,
+        clients_per_address_per_day: u32,
     ) -> Result<Self, Error> {
-        let valid = address_per_hour >= 1
+        let valid = address_client_per_hour >= 1
             && client_per_hour >= 1
-            && address_per_hour <= address_per_day
+            && clients_per_address_per_day >= 1
+            && address_client_per_hour <= address_client_per_day
             && client_per_hour <= client_per_day;
         valid
             .then_some(Self {
-                address_per_hour,
-                address_per_day,
+                address_client_per_hour,
+                address_client_per_day,
                 client_per_hour,
                 client_per_day,
+                clients_per_address_per_day,
             })
             .ok_or(Error::InvalidPolicy)
     }
 
-    /// Emails per address in one hour.
-    pub fn address_per_hour(self) -> u32 {
-        self.address_per_hour
+    /// Emails to one address caused by one client in one hour.
+    pub fn address_client_per_hour(self) -> u32 {
+        self.address_client_per_hour
     }
 
-    /// Emails per address in one day.
-    pub fn address_per_day(self) -> u32 {
-        self.address_per_day
+    /// Emails to one address caused by one client in one day.
+    pub fn address_client_per_day(self) -> u32 {
+        self.address_client_per_day
     }
 
     /// Emails per client (for example an IP address or prefix) in one hour.
@@ -84,8 +107,14 @@ impl SendLimits {
         self.client_per_day
     }
 
-    /// Decides from the result of [`crate::sql::record_send`]: the number of
-    /// rows that the guarded `INSERT` wrote, or the storage error.
+    /// Different clients that may cause emails to one address in one day.
+    pub fn clients_per_address_per_day(self) -> u32 {
+        self.clients_per_address_per_day
+    }
+
+    /// Decides from the result of [`crate::sql::RECORD_SEND`], step 1 of
+    /// [`crate::sql::issue`]: the number of rows that the guarded `INSERT`
+    /// wrote, or the storage error.
     ///
     /// One row means the send is recorded. Zero rows means a limit is
     /// reached. An error, or any other count, refuses the request.
@@ -99,14 +128,16 @@ impl SendLimits {
 }
 
 impl Default for SendLimits {
-    /// 3 emails per address per hour and 10 per day; 10 per client per hour
-    /// and 50 per day.
+    /// 3 emails per address and client per hour and 10 per day; 10 per
+    /// client per hour and 50 per day; 3 different clients per address per
+    /// day (so at most 30 emails to one address in a day).
     fn default() -> Self {
         Self {
-            address_per_hour: 3,
-            address_per_day: 10,
+            address_client_per_hour: 3,
+            address_client_per_day: 10,
             client_per_hour: 10,
             client_per_day: 50,
+            clients_per_address_per_day: 3,
         }
     }
 }

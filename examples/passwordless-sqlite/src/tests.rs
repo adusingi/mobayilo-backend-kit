@@ -6,14 +6,16 @@
 )]
 
 mod batch;
+mod d1_model;
 mod defaults;
 mod limits;
 mod races;
+mod review;
 mod rollback;
 
 use crate::bearer::{now_unix_seconds, random_hex};
-use crate::{RedeemRequest, SessionBearer, create_browser_session, initialize, insert_challenge};
-use passwordless_auth::{ChallengeKeys, ChallengePolicy, ChallengeRecord, Proof, issue};
+use crate::{IssueRequest, Issued, Presented, RedeemRequest, initialize, issue_challenge};
+use passwordless_auth::{ChallengeKeys, ChallengePolicy, SendLimits};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::path::{Path, PathBuf};
@@ -77,51 +79,83 @@ fn keys() -> ChallengeKeys {
     ChallengeKeys::new(&[42; 32]).unwrap()
 }
 
-async fn prepared(
-    fixture: &Fixture,
-    lifetime: Duration,
-) -> (
-    ChallengeRecord,
-    passwordless_auth::DeliverySecrets,
-    SessionBearer,
-) {
-    let now = now_unix_seconds();
-    let (record, secrets) = issue(
+/// Issues a challenge for `principal` from a new browser (no previous
+/// pending cookie), with generous send limits.
+async fn ask(pool: &SqlitePool, principal: &str, policy: ChallengePolicy) -> Issued {
+    issue_challenge(
+        pool,
         &keys(),
-        ChallengePolicy::new(lifetime, 12).unwrap(),
-        "app-a",
-        "principal-a",
-        "sign-in",
-        now,
+        &IssueRequest {
+            app: "app-a",
+            principal,
+            purpose: "sign-in",
+            policy,
+            limits: SendLimits::new(100, 100, 100, 100, 100).unwrap(),
+            address: principal,
+            client: "client-1",
+            previous_pending_token: None,
+            now: now_unix_seconds(),
+        },
     )
-    .unwrap();
-    insert_challenge(&fixture.first, &record).await.unwrap();
-    let session = create_browser_session(&fixture.first, "app-a", "principal-a", true, now + 600)
-        .await
-        .unwrap();
-    (record, secrets, session)
+    .await
+    .ok()
+    .unwrap()
 }
 
-fn request<'a>(
-    record: &'a ChallengeRecord,
-    proof: Proof<'a>,
-    session: &'a SessionBearer,
-) -> RedeemRequest<'a> {
+/// A challenge with `lifetime` and 12 attempts for `principal-a`.
+async fn prepared(fixture: &Fixture, lifetime: Duration) -> Issued {
+    ask(
+        &fixture.first,
+        "principal-a",
+        ChallengePolicy::new(lifetime, 12).unwrap(),
+    )
+    .await
+}
+
+/// The code of `issued`, from the browser that asked.
+fn code<'a>(issued: &'a Issued, code: &'a str) -> RedeemRequest<'a> {
+    with_browser(issued.pending.token(), code)
+}
+
+/// A code from the browser that holds `pending_token`.
+fn with_browser<'a>(pending_token: &'a str, code: &'a str) -> RedeemRequest<'a> {
     RedeemRequest {
         app: "app-a",
         purpose: "sign-in",
-        challenge_id: record.identifier(),
-        proof,
-        current_session_token: session.token(),
+        presented: Presented::Code {
+            pending_token,
+            code,
+        },
         requested_session_expires_at: now_unix_seconds() + 600,
     }
 }
 
-async fn counts(pool: &SqlitePool, record: &ChallengeRecord) -> (i64, i64, i64) {
+/// The link of `issued`, after the confirm page showed `shown_principal`.
+fn link<'a>(issued: &'a Issued, shown_principal: &'a str) -> RedeemRequest<'a> {
+    RedeemRequest {
+        app: "app-a",
+        purpose: "sign-in",
+        presented: Presented::Link {
+            challenge_id: issued.record.identifier(),
+            token: issued.secrets.link_token(),
+            shown_principal,
+        },
+        requested_session_expires_at: now_unix_seconds() + 600,
+    }
+}
+
+/// A six-digit code that is not `right`.
+fn wrong_code(right: &str, offset: u32) -> String {
+    let right: u32 = right.parse().unwrap();
+    format!("{:06}", (right + 1 + offset) % 1_000_000)
+}
+
+/// (consumed challenges with this id, active sessions, causes).
+async fn counts(pool: &SqlitePool, issued: &Issued) -> (i64, i64, i64) {
     let consumed: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM passwordless_challenges WHERE identifier = ? AND consumed_at IS NOT NULL",
     )
-    .bind(record.identifier())
+    .bind(issued.record.identifier())
     .fetch_one(pool)
     .await
     .unwrap();
@@ -136,4 +170,13 @@ async fn counts(pool: &SqlitePool, record: &ChallengeRecord) -> (i64, i64, i64) 
         .await
         .unwrap();
     (consumed, active, causes)
+}
+
+/// The attempt count of the challenge of `issued`.
+async fn attempts(pool: &SqlitePool, issued: &Issued) -> i64 {
+    sqlx::query_scalar("SELECT attempts FROM passwordless_challenges WHERE identifier = ?")
+        .bind(issued.record.identifier())
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }

@@ -1,18 +1,20 @@
 //! Runs the statements of `passwordless_auth::sql` on SQLite: the schema,
-//! the rows a host inserts before redemption, the send limits, and a D1
+//! the issue batch with the send limits, the confirm-page lookup, and a D1
 //! `batch` emulation.
 
-use crate::bearer::{decode_hex, new_bearer, now_unix_seconds, session_digest};
-use crate::{SessionBearer, StorageError};
-use passwordless_auth::sql::{self, Statement, Value};
-use passwordless_auth::{ChallengeKeys, ChallengeRecord, SendDecision, SendLimits};
+use crate::StorageError;
+use passwordless_auth::sql::{self, SendSubject, Statement, Value};
+use passwordless_auth::{
+    ChallengeKeys, ChallengePolicy, ChallengeRecord, DeliverySecrets, PendingSession, SendLimits,
+    SendRefusal, issue, session_digest,
+};
 use sqlx::sqlite::SqliteArguments;
 use sqlx::{Sqlite, SqlitePool};
 
 /// Binds the parameters of a contract statement, in the order `?1`, `?2`, ...
-pub(crate) fn bound(
+pub(crate) fn bound<'q>(
     statement: &Statement<'_>,
-) -> sqlx::query::Query<'static, Sqlite, SqliteArguments> {
+) -> sqlx::query::Query<'q, Sqlite, SqliteArguments> {
     statement
         .params()
         .iter()
@@ -56,56 +58,101 @@ pub async fn run_batch(
     Ok(changes)
 }
 
-/// Stores an issued challenge with the issue batch ([`sql::issue`]): older
-/// pending challenges of the principal stop working.
-pub async fn insert_challenge(
-    pool: &SqlitePool,
-    record: &ChallengeRecord,
-) -> Result<(), StorageError> {
-    let changes = run_batch(pool, &sql::issue(record, now_unix_seconds())).await?;
-    (changes.get(1) == Some(&1))
-        .then_some(())
-        .ok_or(StorageError::Unavailable)
+/// One "send me a code" request.
+pub struct IssueRequest<'a> {
+    /// The application scope.
+    pub app: &'a str,
+    /// The principal to sign in, for example the normalized address.
+    pub principal: &'a str,
+    /// The purpose, for example `sign-in`.
+    pub purpose: &'a str,
+    /// Lifetime and attempt limit; the lifetime is also the pending cookie's.
+    pub policy: ChallengePolicy,
+    /// The send limits.
+    pub limits: SendLimits,
+    /// The normalized email address, for the send limits.
+    pub address: &'a str,
+    /// The normalized client identifier, for the send limits.
+    pub client: &'a str,
+    /// The pending cookie that the browser already holds, if any.
+    pub previous_pending_token: Option<&'a str>,
+    /// Unix seconds.
+    pub now: i64,
 }
 
-/// Creates the pending session of a browser that asks for a code: the
-/// browser binding. Only the SHA-256 digest of the token is stored.
-pub async fn create_browser_session(
-    pool: &SqlitePool,
-    app: &str,
-    principal: &str,
-    authorized: bool,
-    expires_at: i64,
-) -> Result<SessionBearer, StorageError> {
-    let bearer = new_bearer()?;
-    let digest = session_digest(bearer.token.as_bytes());
-    let csrf = decode_hex(&bearer.csrf).ok_or(StorageError::Random)?;
-    bound(&sql::insert_browser_session(
-        app, principal, &digest, &csrf, authorized, expires_at,
-    ))
-    .execute(pool)
-    .await
-    .map_err(|_| StorageError::Unavailable)?;
-    Ok(bearer)
+/// A challenge that may be sent: the row as stored, the secrets for the
+/// email, and the pending token for the browser's cookie.
+pub struct Issued {
+    /// The stored challenge.
+    pub record: ChallengeRecord,
+    /// The code and link for the email.
+    pub secrets: DeliverySecrets,
+    /// The pending cookie for the asking browser.
+    pub pending: PendingSession,
 }
 
-/// Records one sign-in email if the limits allow it. `address` and `client`
-/// must already be normalized; only their keyed digests are stored. Any
-/// storage error refuses the send.
-pub async fn record_send(
+/// Issues one challenge with the issue batch ([`sql::issue`]): the send
+/// limit, the supersede of the browser's previous challenge, and the insert,
+/// as one atomic unit. Any failure refuses: the limiter fails closed.
+pub async fn issue_challenge(
     pool: &SqlitePool,
     keys: &ChallengeKeys,
-    limits: SendLimits,
+    request: &IssueRequest<'_>,
+) -> Result<Issued, SendRefusal> {
+    let unavailable = SendRefusal::LimiterUnavailable;
+    let (record, secrets, pending) = issue(
+        keys,
+        request.policy,
+        request.app,
+        request.principal,
+        request.purpose,
+        request.now,
+    )
+    .map_err(|_| unavailable)?;
+    let address = keys.limit_subject(request.app, "address", request.address);
+    let client = keys.limit_subject(request.app, "client", request.client);
+    let send = SendSubject {
+        limits: request.limits,
+        address_digest: &address,
+        client_digest: &client,
+    };
+    let previous = request.previous_pending_token.map(session_digest);
+    let batch = sql::issue(&record, &send, previous.as_ref(), request.now);
+    let changes = run_batch(pool, &batch).await;
+    let sent = changes
+        .as_ref()
+        .ok()
+        .and_then(|changes| changes.first().copied());
+    if changes
+        .as_ref()
+        .is_ok_and(|changes| changes.get(2) != sent.as_ref())
+    {
+        return Err(unavailable);
+    }
+    match request.limits.decide(sent.ok_or(())) {
+        passwordless_auth::SendDecision::Send => Ok(Issued {
+            record,
+            secrets,
+            pending,
+        }),
+        passwordless_auth::SendDecision::Refuse(refusal) => Err(refusal),
+    }
+}
+
+/// The principal that the link's confirm page must show, while the
+/// challenge can still be used; `None`: show the same neutral "this link
+/// no longer works" page for every cause.
+pub async fn link_target(
+    pool: &SqlitePool,
     app: &str,
-    address: &str,
-    client: &str,
+    purpose: &str,
+    challenge_id: &str,
     now: i64,
-) -> SendDecision {
-    let address = keys.limit_subject(app, "address", address);
-    let client = keys.limit_subject(app, "client", client);
-    let written = bound(&sql::record_send(limits, app, &address, &client, now))
-        .execute(pool)
+) -> Option<String> {
+    bound(&sql::select_link_target(app, purpose, challenge_id, now))
+        .fetch_optional(pool)
         .await
-        .map(|result| result.rows_affected());
-    limits.decide(written)
+        .ok()
+        .flatten()
+        .and_then(|row| sqlx::Row::try_get(&row, "principal").ok())
 }

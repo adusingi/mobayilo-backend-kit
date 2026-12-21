@@ -26,19 +26,21 @@ fn a_limiter_error_refuses_the_request() {
 
 #[test]
 fn limits_must_be_positive_and_hourly_below_daily() {
-    assert!(SendLimits::new(0, 10, 10, 50).is_err());
-    assert!(SendLimits::new(3, 10, 0, 50).is_err());
-    assert!(SendLimits::new(11, 10, 10, 50).is_err());
-    assert!(SendLimits::new(3, 10, 51, 50).is_err());
-    let limits = SendLimits::new(1, 1, 2, 3).unwrap();
+    assert!(SendLimits::new(0, 10, 10, 50, 3).is_err());
+    assert!(SendLimits::new(3, 10, 0, 50, 3).is_err());
+    assert!(SendLimits::new(11, 10, 10, 50, 3).is_err());
+    assert!(SendLimits::new(3, 10, 51, 50, 3).is_err());
+    assert!(SendLimits::new(3, 10, 10, 50, 0).is_err());
+    let limits = SendLimits::new(1, 1, 2, 3, 4).unwrap();
     assert_eq!(
         (
-            limits.address_per_hour(),
-            limits.address_per_day(),
+            limits.address_client_per_hour(),
+            limits.address_client_per_day(),
             limits.client_per_hour(),
-            limits.client_per_day()
+            limits.client_per_day(),
+            limits.clients_per_address_per_day()
         ),
-        (1, 1, 2, 3)
+        (1, 1, 2, 3, 4)
     );
 }
 

@@ -45,6 +45,18 @@ pub(crate) fn generate_secret_hex() -> Result<String, Error> {
     Ok(hex(&bytes))
 }
 
+/// Reservation markers stay below 2^53, so a JavaScript number (a D1 binding
+/// on a Worker) holds them exactly.
+pub(crate) const MARKER_LIMIT: i64 = 1 << 53;
+
+/// A random 53-bit marker for one reservation: it proves that a returned row
+/// is the one that this reservation wrote.
+pub(crate) fn generate_marker() -> Result<i64, Error> {
+    let mut bytes = [0_u8; 8];
+    fill(&mut bytes)?;
+    Ok(i64::from_be_bytes(bytes) & (MARKER_LIMIT - 1))
+}
+
 /// A random lowercase UUID version 4.
 pub(crate) fn generate_identifier() -> Result<String, Error> {
     let mut bytes = [0_u8; 16];

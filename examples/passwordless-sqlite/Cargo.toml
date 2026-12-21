@@ -1,6 +1,6 @@
 [package]
 name = "passwordless-sqlite"
-description = "Reference SQLx/SQLite transaction for atomic passwordless redemption with passwordless-auth."
+description = "Reference SQLx/SQLite host for passwordless-auth: issue, reserve, compare and redeem as separate atomic units, as on D1."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Ticket 08 resolved: review 04 findings closed test-first. H1: at most 5 comparisons per challenge on D1 (attempt reserved before every comparison; D1 model with 1 000 interleaved requests). M1: code bound to the asking browser; links only through a confirm page that shows the address. L1, L2 (limits per address and client), L3 (prune sessions), L4 (Mailpit switch and production guard). Every gate passes (114 tests).
 - Ticket 02 resolved: mail-delivery default endpoint `https://api.zeptomail.com/v1.1/email` (configurable, validated), Mailpit HTTP transport (loopback only), `MailTransport::from_vars` selection rule with explicit `NotConfigured`, transport port for Worker `fetch`; README and CHANGELOG. Every gate passes (69 + 33 tests).
 ||||||| b792a8c
 - Ticket 03 resolved: passwordless-auth on RustCrypto builds for wasm32 with no consumer action; D1/SQLite storage contract in `sql` (guarded claim plus session insert in one batch); fail-closed send limits; D3 defaults (5 attempts); neutral key salt; README and CHANGELOG. Tests 45 → 68; every gate passes.

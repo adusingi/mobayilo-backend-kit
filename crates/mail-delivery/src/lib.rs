@@ -41,7 +41,10 @@ pub use request::{PreparedRequest, Provider};
 pub use response::{
     DeliveryOutcome, ProviderRequestId, UnknownReason, classify_mailpit_response, classify_response,
 };
-pub use transport::{EMAIL_FROM_VAR, MAILPIT_URL_VAR, MailTransport, ZEPTOMAIL_TOKEN_VAR};
+pub use transport::{
+    Deployment, EMAIL_FROM_VAR, MAILPIT_ENABLED_VAR, MAILPIT_URL_VAR, MailTransport,
+    ZEPTOMAIL_TOKEN_VAR,
+};
 pub use zeptomail::MailConfig;
 
 /// The default ZeptoMail send endpoint.
@@ -81,8 +84,15 @@ pub enum InvalidInput {
     /// The ZeptoMail endpoint is not `https` (or `http` on a loopback host),
     /// or has user info, a query, a fragment or an unusual character.
     Endpoint,
-    /// The Mailpit URL is malformed or its host is not loopback.
+    /// The Mailpit URL is malformed, blank, missing while Mailpit is
+    /// enabled, or its host is not loopback.
     MailpitUrl,
+    /// `MAILPIT_URL` is set, but `MAILPIT_ENABLED` is not `true`.
+    MailpitDisabled,
+    /// `MAILPIT_ENABLED` is neither `true` nor `false`.
+    MailpitSwitch,
+    /// Mailpit is enabled, but the host declared production.
+    MailpitInProduction,
     /// No mail provider is configured, so no request was made.
     NotConfigured,
 }

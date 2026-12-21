@@ -1,4 +1,5 @@
-//! Every failure before commit leaves no consumed challenge and no new session.
+//! Every failure in the redeem batch leaves no consumed challenge and no
+//! new session; the reserved attempt stays counted.
 
 use super::*;
 use crate::redeem::{TestHook, redeem_inner};
@@ -12,105 +13,75 @@ async fn failures_after_consumption_or_session_insert_roll_back_everything() {
         TestHook::FailAfterSessionInsert,
     ] {
         let fixture = Fixture::new("rollback").await;
-        let (record, secrets, session) = prepared(&fixture, Duration::from_secs(60)).await;
+        let issued = prepared(&fixture, Duration::from_secs(60)).await;
         let result = redeem_inner(
             &fixture.first,
             &keys(),
-            request(&record, Proof::Code(secrets.code()), &session),
+            code(&issued, issued.secrets.code()),
             hook,
         )
         .await;
-        assert!(matches!(result, RedeemOutcome::Unavailable));
-        assert_eq!(counts(&fixture.first, &record).await, (0, 1, 0));
+        assert!(result.is_none(), "the failure is a refusal");
+        assert_eq!(counts(&fixture.first, &issued).await, (0, 0, 0));
+        assert_eq!(
+            attempts(&fixture.first, &issued).await,
+            1,
+            "the slot stays spent"
+        );
     }
 }
 
 #[tokio::test]
-async fn authorization_and_unique_cause_failures_roll_back_success_mutations() {
-    let unauthorized = Fixture::new("authorization-rollback").await;
-    let (record, secrets, session) = prepared(&unauthorized, Duration::from_secs(60)).await;
-    sqlx::query("UPDATE browser_sessions SET authorized = 0")
-        .execute(&unauthorized.first)
-        .await
-        .unwrap();
-    let denied = redeem_and_rotate(
-        &unauthorized.first,
-        &keys(),
-        request(&record, Proof::Code(secrets.code()), &session),
+async fn a_unique_cause_failure_rolls_back_the_claim_and_the_session() {
+    let fixture = Fixture::new("insertion-rollback").await;
+    let issued = prepared(&fixture, Duration::from_secs(60)).await;
+    let session_id: i64 = sqlx::query_scalar(
+        "INSERT INTO browser_sessions (app, principal, token_digest, csrf_state, authorized, \
+         expires_at, authenticated_at) VALUES ('app-a', 'principal-a', ?1, ?1, 1, ?2, 0) \
+         RETURNING id",
     )
-    .await;
-    assert!(matches!(denied, RedeemOutcome::AuthorizationDenied));
-    assert_eq!(counts(&unauthorized.first, &record).await, (0, 1, 0));
-
-    let insertion = Fixture::new("insertion-rollback").await;
-    let (record, secrets, session) = prepared(&insertion, Duration::from_secs(60)).await;
-    let old_session_id: i64 =
-        sqlx::query_scalar("SELECT id FROM browser_sessions WHERE retired_at IS NULL")
-            .fetch_one(&insertion.first)
-            .await
-            .unwrap();
+    .bind(vec![3_u8; 32])
+    .bind(now_unix_seconds() + 600)
+    .fetch_one(&fixture.first)
+    .await
+    .unwrap();
     sqlx::query(
         "INSERT INTO authentication_causes(app, challenge_id, session_id) VALUES (?, ?, ?)",
     )
     .bind("app-a")
-    .bind(record.identifier())
-    .bind(old_session_id)
-    .execute(&insertion.first)
+    .bind(issued.record.identifier())
+    .bind(session_id)
+    .execute(&fixture.first)
     .await
     .unwrap();
-    let refused = redeem_and_rotate(
-        &insertion.first,
-        &keys(),
-        request(&record, Proof::Link(secrets.link_token()), &session),
-    )
-    .await;
-    assert!(matches!(refused, RedeemOutcome::Contended));
-    let consumed: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM passwordless_challenges WHERE identifier = ? AND consumed_at IS NOT NULL",
-    )
-    .bind(record.identifier())
-    .fetch_one(&insertion.first)
-    .await
-    .unwrap();
-    let active: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM browser_sessions WHERE app = 'app-a' AND retired_at IS NULL",
-    )
-    .fetch_one(&insertion.first)
-    .await
-    .unwrap();
-    assert_eq!((consumed, active), (0, 1));
+    let refused = redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await;
+    assert!(matches!(refused, RedeemOutcome::Refused));
+    assert_eq!(counts(&fixture.first, &issued).await, (0, 1, 1));
 }
 
 #[tokio::test]
 async fn cancellation_before_commit_returns_no_bearer_and_this_run_rolls_back() {
     let fixture = Fixture::new("cancel").await;
-    let (record, secrets, session) = prepared(&fixture, Duration::from_secs(60)).await;
+    let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let (reached_tx, reached_rx) = tokio::sync::oneshot::channel();
     let release = Arc::new(tokio::sync::Notify::new());
     let task = tokio::spawn({
         let pool = fixture.first.clone();
-        let record_id = record.identifier().to_owned();
-        let code = secrets.code().to_owned();
-        let token = session.token().to_owned();
+        let code = issued.secrets.code().to_owned();
+        let token = issued.pending.token().to_owned();
         let release = Arc::clone(&release);
         async move {
             redeem_inner(
                 &pool,
                 &keys(),
-                RedeemRequest {
-                    app: "app-a",
-                    purpose: "sign-in",
-                    challenge_id: &record_id,
-                    proof: Proof::Code(&code),
-                    current_session_token: &token,
-                    requested_session_expires_at: now_unix_seconds() + 600,
-                },
+                with_browser(&token, &code),
                 TestHook::PauseBeforeCommit {
                     reached: reached_tx,
                     release,
                 },
             )
             .await
+            .is_some()
         }
     });
     reached_rx.await.unwrap();
@@ -118,7 +89,7 @@ async fn cancellation_before_commit_returns_no_bearer_and_this_run_rolls_back() 
     let _ = task.await;
     tokio::time::timeout(Duration::from_secs(2), async {
         loop {
-            if counts(&fixture.second, &record).await == (0, 1, 0) {
+            if counts(&fixture.second, &issued).await == (0, 0, 0) {
                 break;
             }
             tokio::task::yield_now().await;

@@ -2,7 +2,7 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:29:27+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:05:08+09:00" }
 ---
 
 # Changelog
@@ -11,6 +11,18 @@ All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
 
 ## Unreleased
+
+### Changed (security review 04, finding L4)
+
+- `MailTransport::from_vars` takes a third argument, `Deployment`
+  (`Production` or `Development`), that the host's code declares.
+- Mailpit needs `MAILPIT_ENABLED=true` beside `MAILPIT_URL`; it is refused in
+  production with `InvalidInput::MailpitInProduction`. `MAILPIT_URL` without
+  the switch is `InvalidInput::MailpitDisabled`; a switch other than `true` or
+  `false` is `InvalidInput::MailpitSwitch`.
+- A token variable that is present but empty or blank is
+  `InvalidInput::Credential`, not "unset".
+- Added `MAILPIT_ENABLED_VAR` and `Deployment`.
 
 ### Added
 

@@ -1,8 +1,9 @@
-//! Challenge issuance: random code, link token and identifier.
+//! Challenge issuance: random code, link token, identifier and the pending
+//! session of the asking browser.
 
 use crate::keys::proof_digest;
 use crate::random::{generate_code, generate_identifier, generate_secret_hex};
-use crate::{ChallengeKeys, ChallengePolicy, ChallengeRecord, Error};
+use crate::{ChallengeKeys, ChallengePolicy, ChallengeRecord, Error, session_digest};
 
 /// Code and link delivered to the same recipient. Deliberately without
 /// `Debug`, `Display`, `Clone`, or serialization.
@@ -24,11 +25,28 @@ impl DeliverySecrets {
     }
 }
 
-/// Creates one common challenge row and its two alternative delivery proofs.
-/// `now` and the stored expiry are Unix seconds supplied by the host.
+/// The pending session of the browser that asked: the code works only with
+/// this token. The host puts it in a `Secure; HttpOnly; SameSite=Lax` cookie
+/// that expires with the challenge. Deliberately without `Debug`, `Display`,
+/// `Clone`, or serialization; the challenge row keeps only its SHA-256.
+pub struct PendingSession {
+    token: String,
+}
+
+impl PendingSession {
+    /// The cookie value: 32 random bytes as 64 lowercase hexadecimal
+    /// characters, independent of the code and the link.
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+}
+
+/// Creates one challenge row, its two alternative delivery proofs, and the
+/// pending session of the asking browser. `now` and the stored expiry are
+/// Unix seconds supplied by the host.
 ///
-/// The record holds only keyed digests of the code and link; the secrets are
-/// returned once, for delivery, and are not kept.
+/// The record holds only keyed digests of the code and link and the SHA-256
+/// of the pending token; the secrets are returned once and are not kept.
 pub fn issue(
     keys: &ChallengeKeys,
     policy: ChallengePolicy,
@@ -36,7 +54,7 @@ pub fn issue(
     principal: &str,
     purpose: &str,
     now: i64,
-) -> Result<(ChallengeRecord, DeliverySecrets), Error> {
+) -> Result<(ChallengeRecord, DeliverySecrets, PendingSession), Error> {
     validate_scope(app)?;
     validate_scope(principal)?;
     validate_scope(purpose)?;
@@ -48,37 +66,25 @@ pub fn issue(
     let identifier = generate_identifier()?;
     let code = generate_code()?;
     let link = generate_secret_hex()?;
-    let code_digest = proof_digest(
-        &keys.code,
-        app,
-        purpose,
-        principal,
-        &identifier,
-        code.as_bytes(),
-    );
-    let link_digest = proof_digest(
-        &keys.link,
-        app,
-        purpose,
-        principal,
-        &identifier,
-        link.as_bytes(),
-    );
+    let pending = generate_secret_hex()?;
+    let digest = |key, secret: &str| {
+        proof_digest(key, app, purpose, principal, &identifier, secret.as_bytes())
+    };
+    let record = ChallengeRecord {
+        app: app.to_owned(),
+        principal: principal.to_owned(),
+        purpose: purpose.to_owned(),
+        code_digest: digest(&keys.code, &code),
+        link_digest: digest(&keys.link, &link),
+        session_digest: session_digest(&pending),
+        identifier,
+        expires_at,
+        attempt_limit: policy.attempts(),
+    };
     Ok((
-        ChallengeRecord {
-            app: app.to_owned(),
-            principal: principal.to_owned(),
-            purpose: purpose.to_owned(),
-            identifier,
-            revision: 0,
-            code_digest,
-            link_digest,
-            expires_at,
-            attempts: 0,
-            attempt_limit: policy.attempts(),
-            consumed_at: None,
-        },
+        record,
         DeliverySecrets { code, link },
+        PendingSession { token: pending },
     ))
 }
 

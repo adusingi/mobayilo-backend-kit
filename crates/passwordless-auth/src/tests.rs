@@ -1,4 +1,4 @@
-//! Unit tests for issuance, evaluation and isolation of keys and scopes.
+//! Unit tests for issuance, reservation, comparison and isolation.
 
 #![allow(
     clippy::unwrap_used,
@@ -17,20 +17,58 @@ fn keys(byte: u8) -> ChallengeKeys {
     ChallengeKeys::new(&[byte; 32]).unwrap()
 }
 
-#[test]
-fn defaults_issue_six_digits_and_a_256_bit_link() {
-    let (record, secrets) = issue(
-        &keys(7),
+fn issued(key: &ChallengeKeys) -> (ChallengeRecord, DeliverySecrets, PendingSession) {
+    issue(
+        key,
         ChallengePolicy::default(),
         "app-a",
         "user-1",
         "sign-in",
         1_000,
     )
-    .unwrap();
+    .unwrap()
+}
+
+/// The row that the database returns for `reserve` on `record` after
+/// `attempts` reservations, with the code or the link digest.
+fn row(
+    reserve: &crate::sql::Reserve<'_>,
+    record: &ChallengeRecord,
+    link: bool,
+    attempts: i64,
+) -> ReservedRow {
+    ReservedRow {
+        identifier: record.identifier().to_owned(),
+        principal: record.principal().to_owned(),
+        digest: if link {
+            record.link_digest().to_vec()
+        } else {
+            record.code_digest().to_vec()
+        },
+        expires_at: record.expires_at(),
+        attempts,
+        attempt_limit: i64::from(record.attempt_limit()),
+        reservation: reserve.marker(),
+    }
+}
+
+/// Reserves one attempt for `code` on `record` and compares it at `now`.
+fn try_code(key: &ChallengeKeys, record: &ChallengeRecord, code: &str, now: i64) -> Verdict {
+    let reserve =
+        crate::sql::reserve_code("app-a", "sign-in", record.session_digest(), code, now).unwrap();
+    let row = row(&reserve, record, false, 1);
+    evaluate(key, reserve.reserved(row).unwrap(), now)
+}
+
+#[test]
+fn defaults_issue_six_digits_a_256_bit_link_and_a_pending_session() {
+    let (record, secrets, pending) = issued(&keys(7));
     assert_eq!(secrets.code().len(), 6);
     assert!(secrets.code().bytes().all(|byte| byte.is_ascii_digit()));
     assert_eq!(secrets.link_token().len(), 64);
+    assert_eq!(pending.token().len(), 64);
+    assert_ne!(pending.token(), secrets.link_token());
+    assert_eq!(record.session_digest(), &session_digest(pending.token()));
     assert_eq!(record.expires_at(), 1_600);
     assert_eq!(record.attempt_limit(), 5);
 }
@@ -38,200 +76,147 @@ fn defaults_issue_six_digits_and_a_256_bit_link() {
 #[test]
 fn code_and_link_are_alternative_proofs_of_one_row() {
     let key = keys(8);
-    let (record, secrets) = issue(
-        &key,
-        ChallengePolicy::default(),
+    let (record, secrets, _) = issued(&key);
+    assert!(matches!(
+        try_code(&key, &record, secrets.code(), 1_001),
+        Verdict::Proven(_)
+    ));
+    let reserve = crate::sql::reserve_link(
         "app-a",
-        "user-1",
         "sign-in",
-        1_000,
+        record.identifier(),
+        secrets.link_token(),
+        "user-1",
+        1_001,
     )
     .unwrap();
-    for proof in [
-        Proof::Code(secrets.code()),
-        Proof::Link(secrets.link_token()),
-    ] {
-        assert!(matches!(
-            evaluate(
-                &key,
-                &record,
-                "app-a",
-                "sign-in",
-                record.identifier(),
-                proof,
-                1_001
-            ),
-            Transition::Proven(_)
-        ));
-    }
+    let row = row(&reserve, &record, true, 1);
+    let Verdict::Proven(proposal) = evaluate(&key, reserve.reserved(row).unwrap(), 1_001) else {
+        panic!("the link is proven");
+    };
+    assert_eq!(proposal.identifier(), record.identifier());
+    assert_eq!(proposal.principal(), "user-1");
+    assert_eq!(proposal.consumed_at(), 1_001);
 }
 
 #[test]
-fn malformed_expired_exhausted_and_consumed_records_refuse() {
+fn malformed_wrong_and_expired_proofs_give_the_same_refusal() {
     let key = keys(9);
-    let (record, secrets) = issue(
-        &key,
-        ChallengePolicy::new(Duration::from_secs(1), 1).unwrap(),
+    let (record, secrets, _) = issued(&key);
+    let wrong = if secrets.code() == "000000" {
+        "000001"
+    } else {
+        "000000"
+    };
+    for (code, now) in [("123", 1_001), (wrong, 1_001), (secrets.code(), 1_600)] {
+        assert!(matches!(
+            try_code(&key, &record, code, now),
+            Verdict::Refused
+        ));
+    }
+    // A code presented as a link is compared with the link key: refused.
+    let reserve = crate::sql::reserve_link(
         "app-a",
-        "user-1",
         "sign-in",
-        1_000,
+        record.identifier(),
+        secrets.code(),
+        "user-1",
+        1_001,
     )
     .unwrap();
+    let row = row(&reserve, &record, true, 1);
     assert!(matches!(
-        evaluate(
-            &key,
-            &record,
+        evaluate(&key, reserve.reserved(row).unwrap(), 1_001),
+        Verdict::Refused
+    ));
+}
+
+#[test]
+fn only_the_row_that_the_reservation_wrote_can_be_compared() {
+    let key = keys(12);
+    let (record, secrets, _) = issued(&key);
+    let reserve = |now| {
+        crate::sql::reserve_code(
             "app-a",
             "sign-in",
-            record.identifier(),
-            Proof::Code("123"),
-            1_000
-        ),
-        Transition::Invalid {
-            next_attempts: 1,
-            ..
-        }
-    ));
-    assert!(matches!(
-        evaluate(
-            &key,
-            &record,
+            record.session_digest(),
+            secrets.code(),
+            now,
+        )
+        .unwrap()
+    };
+    // A row read without reserving carries another (or no) marker.
+    let first = reserve(1_001);
+    let mut stale = row(&first, &record, false, 1);
+    stale.reservation = reserve(1_001).marker();
+    assert_eq!(first.reserved(stale).err(), Some(Error::InvalidScope));
+    // Zero attempts means that no slot was counted.
+    let second = reserve(1_001);
+    let unreserved = row(&second, &record, false, 0);
+    assert!(second.reserved(unreserved).is_err());
+    // A digest of the wrong length is refused.
+    let third = reserve(1_001);
+    let mut short = row(&third, &record, false, 1);
+    short.digest.pop();
+    assert!(third.reserved(short).is_err());
+}
+
+#[test]
+fn a_link_reservation_accepts_only_the_shown_principal_and_identifier() {
+    let key = keys(13);
+    let (record, secrets, _) = issued(&key);
+    for (identifier, shown) in [
+        (record.identifier(), "user-2"),
+        ("12345678-1234-4234-8234-123456789abc", "user-1"),
+    ] {
+        let reserve = crate::sql::reserve_link(
             "app-a",
             "sign-in",
-            record.identifier(),
-            Proof::Code(secrets.code()),
-            1_001
-        ),
-        Transition::Refused(Refusal::Expired)
-    ));
-    let exhausted = ChallengeRecord::restore(
-        record.app.clone(),
-        record.principal.clone(),
-        record.purpose.clone(),
-        record.identifier.clone(),
-        1,
-        record.code_digest,
-        record.link_digest,
-        record.expires_at,
-        1,
-        1,
-        None,
-    )
-    .unwrap();
-    assert!(matches!(
-        evaluate(
-            &key,
-            &exhausted,
-            "app-a",
-            "sign-in",
-            exhausted.identifier(),
-            Proof::Code(secrets.code()),
-            1_000
-        ),
-        Transition::Refused(Refusal::AttemptsExhausted)
-    ));
-    let consumed = ChallengeRecord::restore(
-        record.app.clone(),
-        record.principal.clone(),
-        record.purpose.clone(),
-        record.identifier.clone(),
-        1,
-        record.code_digest,
-        record.link_digest,
-        record.expires_at,
-        0,
-        1,
-        Some(1_000),
-    )
-    .unwrap();
-    assert!(matches!(
-        evaluate(
-            &key,
-            &consumed,
-            "app-a",
-            "sign-in",
-            consumed.identifier(),
-            Proof::Link(secrets.link_token()),
-            1_000
-        ),
-        Transition::Refused(Refusal::Consumed)
-    ));
+            identifier,
+            secrets.link_token(),
+            shown,
+            1_001,
+        )
+        .unwrap();
+        let row = row(&reserve, &record, true, 1);
+        assert!(reserve.reserved(row).is_err());
+    }
 }
 
 #[test]
 fn app_purpose_and_key_are_isolated_and_leading_zero_is_preserved() {
     let key = keys(10);
     let other_key = keys(11);
-    let id = "12345678-1234-4234-8234-123456789abc".to_owned();
-    let code = "012345";
-    let record = ChallengeRecord::restore(
-        "app-a".into(),
-        "user-1".into(),
-        "sign-in".into(),
-        id.clone(),
-        0,
-        proof_digest(
-            &key.code,
-            "app-a",
-            "sign-in",
-            "user-1",
-            &id,
-            code.as_bytes(),
-        ),
-        [0; 32],
-        2_000,
-        0,
-        12,
-        None,
-    )
-    .unwrap();
-    assert!(matches!(
-        evaluate(
-            &key,
-            &record,
-            "app-a",
-            "sign-in",
-            &id,
-            Proof::Code(" 012345\n"),
-            1_000
-        ),
-        Transition::Proven(_)
-    ));
-    assert!(matches!(
-        evaluate(
-            &key,
-            &record,
-            "app-b",
-            "sign-in",
-            &id,
-            Proof::Code(code),
-            1_000
-        ),
-        Transition::Refused(Refusal::ScopeMismatch)
-    ));
-    assert!(matches!(
-        evaluate(
-            &key,
-            &record,
-            "app-a",
-            "reset",
-            &id,
-            Proof::Code(code),
-            1_000
-        ),
-        Transition::Refused(Refusal::ScopeMismatch)
-    ));
-    assert!(matches!(
-        evaluate(
-            &other_key,
-            &record,
-            "app-a",
-            "sign-in",
-            &id,
-            Proof::Code(code),
-            1_000
-        ),
-        Transition::Invalid { .. }
-    ));
+    let id = "12345678-1234-4234-8234-123456789abc";
+    let digest = proof_digest(&key.code, "app-a", "sign-in", "user-1", id, b"012345");
+    let pending = [5_u8; 32];
+    let attempt = |keys: &ChallengeKeys, app: &str, purpose: &str, code: &str| {
+        let reserve = crate::sql::reserve_code(app, purpose, &pending, code, 1_000).unwrap();
+        let row = ReservedRow {
+            identifier: id.to_owned(),
+            principal: "user-1".to_owned(),
+            digest: digest.to_vec(),
+            expires_at: 2_000,
+            attempts: 1,
+            attempt_limit: 12,
+            reservation: reserve.marker(),
+        };
+        matches!(
+            evaluate(keys, reserve.reserved(row).unwrap(), 1_000),
+            Verdict::Proven(_)
+        )
+    };
+    assert!(attempt(&key, "app-a", "sign-in", " 012345\n"));
+    assert!(!attempt(&key, "app-b", "sign-in", "012345"));
+    assert!(!attempt(&key, "app-a", "reset", "012345"));
+    assert!(!attempt(&other_key, "app-a", "sign-in", "012345"));
+}
+
+#[test]
+fn csrf_state_is_compared_in_constant_time_and_by_length() {
+    let state = [9_u8; 32];
+    assert!(csrf_matches(&state, &[9_u8; 32]));
+    assert!(!csrf_matches(&state, &[8_u8; 32]));
+    assert!(!csrf_matches(&state, &[9_u8; 31]));
+    assert!(!csrf_matches(&state, &[]));
 }
