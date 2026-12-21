@@ -3,7 +3,7 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:32:56+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:46:38+09:00" }
 ---
 
 # Changelog
@@ -28,6 +28,10 @@ The contract is frozen for the first release (README, "Contract status").
   `principal, expires_at`; `OpenConfirm::set_cookie(expires_at)` sets `Max-Age` to
   the rest of the challenge's life (at most `MAX_CHALLENGE_LIFETIME`), not 10
   minutes.
+- **README.** "Risks you accept" after review 12: the code denial lasts as long as
+  the attack runs (L1); no limit counts all emails of the app, and the host control
+  is a rate limit per client (L1); confirm cookies can fill the cookie jar (N3).
+  The send-limit bounds moved to `docs/bounds.md`.
 
 ### Changed (security review 10, ticket 12)
 
