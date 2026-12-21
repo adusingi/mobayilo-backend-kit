@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Ticket 09 resolved: payment crates fixed for review findings H1, H2, M1–M4, L1–L6, N1–N5. Top-up credit is exactly-once in a D1/SQLite SQL contract (guard on the purchase row; refunds and disputes stored by PaymentIntent); subscriptions verify first and decide on a fresh lookup with one guarded row per subscription; `examples/payments-sqlite` proves it D1 style. Payment tests 24 → 58; every gate passes.
 - Ticket 02 resolved: mail-delivery default endpoint `https://api.zeptomail.com/v1.1/email` (configurable, validated), Mailpit HTTP transport (loopback only), `MailTransport::from_vars` selection rule with explicit `NotConfigured`, transport port for Worker `fetch`; README and CHANGELOG. Every gate passes (69 + 33 tests).
 ||||||| b792a8c
 - Ticket 03 resolved: passwordless-auth on RustCrypto builds for wasm32 with no consumer action; D1/SQLite storage contract in `sql` (guarded claim plus session insert in one batch); fail-closed send limits; D3 defaults (5 attempts); neutral key salt; README and CHANGELOG. Tests 45 → 68; every gate passes.
