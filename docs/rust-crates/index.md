@@ -1,7 +1,7 @@
 ---
 okf_version: "0.3"
 title: Shared Rust crates
-description: Map, tickets and log for the shared backend crates of the mobayilo design system.
+description: Map, tickets, reviews, decisions and log for the shared backend crates of mobayilo-backend-kit.
 ---
 
 # Shared Rust crates
@@ -16,7 +16,7 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 * [03 — passwordless-auth for Workers](tickets/03-passwordless-auth-workers.md) - Make passwordless-auth build and run on Cloudflare Workers with a D1 and SQLite storage contract.
 * [04 — Independent security review](tickets/04-security-review.md) - A fresh reviewer checks every crate against the security gate before the owner accepts it.
 * [05 — Example Worker and measurements](tickets/05-example-worker.md) - One example Worker that uses all crates together, with CPU time and Wasm size recorded.
-* [06 — Backend pages on the design-system site](tickets/06-site-backend-pages.md) - Public documentation pages for the backend crates on the design-system website.
+* [06 — Backend page on the design-system site](tickets/06-site-backend-pages.md) - One public page on the design-system website that presents the backend crates and links to this repository.
 * [07 — Workspace baseline: dependencies, lints, licence, public-repo hygiene](tickets/07-workspace-baseline.md) - Make the imported workspace pass every mechanical gate before feature work starts.
 * [08 — Fix the security review findings in sign-in and mail](tickets/08-auth-review-fixes.md) - Close findings H1, M1, L1–L4 and the notes of the auth and mail security review.
 * [09 — Fix the security review findings in the Stripe crates](tickets/09-payments-review-fixes.md) - Close findings H1, H2, M1–M4, L1–L6 and the notes of the payments security review, and add a reference D1/SQLite adapter.

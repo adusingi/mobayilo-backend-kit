@@ -3,7 +3,7 @@ type: Map
 title: "Map: shared Rust crates"
 description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-21T19:56:00+09:00" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T07:53:38+09:00" }
 ---
 
 # Map: shared Rust crates
@@ -13,12 +13,12 @@ generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-21T19:56:00+09:00"
 An audit on 2026-12-21 found the same backend functions written many times across the
 owner's projects: 8 Rust ZeptoMail senders, 6 magic-link implementations, 3 copies of the
 agent surface (MCP, UTCP, A2A card). The cause: shared code had no home that a project can
-depend on. This repository becomes that home. It is open source, and its website documents
-the backend crates beside the frontend packages: a design system for the backend.
+depend on. This repository is that home. It is open source: the backend counterpart of the
+design system for the frontend.
 
 ## Decisions (owner, 2026-12-21)
 
-- **D1 Home.** Shared Rust crates live in `crates/` of this public repository. Projects pin them by git tag.
+- **D1 Home.** Shared Rust crates live in `crates/` of the dedicated public repository `adusingi/mobayilo-backend-kit`. Projects pin them by git tag. (Changed by the owner on 2026-12-22. The first choice was the `design-system` repository; a dedicated repository keeps one licence, one language and a neutral home for other users. No dedicated website yet: the READMEs, plus one "Backend" page on the design-system site that links here.)
 - **D2 Stack rule.** Rust; ZeptoMail HTTP API at `https://api.zeptomail.com/v1.1/email` (configurable); Mailpit over HTTP in development; never SMTP; no Resend; no WorkOS.
 - **D3 Sign-in.** Magic link with a 6-digit code, always. The code: 10 minutes, 5 attempts, single use, bound to the browser that asked, stored only as a keyed digest.
 - **D4 Google sign-in.** An optional shared crate, later. Shown only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Not in the first release.

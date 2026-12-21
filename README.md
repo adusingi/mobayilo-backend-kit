@@ -1,0 +1,66 @@
+---
+type: Readme
+title: "mobayilo-backend-kit"
+description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
+tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T07:53:20+09:00" }
+---
+
+# mobayilo-backend-kit
+
+Open-source Rust building blocks from Mobayilo: sign-in, email and payments. The same
+code runs on Cloudflare Workers and on any Rust server.
+
+Each crate contains logic only. It opens no database connection, sends no HTTP request
+and starts no server. Your application does the I/O and passes the data in. This makes
+each crate small, easy to test, and usable on more than one platform.
+
+**Status:** before the first release. The contracts are frozen for the first release,
+but no version tag exists yet.
+
+## Crates
+
+- [`passwordless-auth`](crates/passwordless-auth/README.md) — sign-in by email with a 6-digit code and a link, sessions and sign-out.
+- [`passwordless-email`](crates/passwordless-email/) — the text of the sign-in email.
+- [`mail-delivery`](crates/mail-delivery/README.md) — email through the ZeptoMail HTTP API, and Mailpit in development.
+- [`stripe-protocol`](crates/stripe-protocol/README.md) — Stripe webhook signature check and request building.
+- [`topup-payments`](crates/topup-payments/README.md) — one-time purchases of credit, with refunds and disputes.
+- [`subscription-payments`](crates/subscription-payments/README.md) — subscriptions and the access decision.
+
+## Use a crate
+
+Add the crate from this repository by tag:
+
+```toml
+[dependencies]
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }
+```
+
+Then follow the numbered steps in the README of the crate. Working examples are in
+[`examples/`](examples/).
+
+## Databases
+
+- **Cloudflare D1 and SQLite:** supported. The SQL of each crate is written and tested for them.
+- **PostgreSQL:** not supported yet.
+
+## Security
+
+Each crate has a section "Risks you accept" in its README. Read it before you use the
+crate. The independent security reviews and the decisions are public in
+[`docs/rust-crates/`](docs/rust-crates/index.md). To report a weakness, see
+[SECURITY.md](SECURITY.md).
+
+## Checks
+
+```sh
+cargo fmt --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+cargo audit
+cargo deny check
+```
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE).

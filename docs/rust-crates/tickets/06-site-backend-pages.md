@@ -1,14 +1,16 @@
 ---
 type: Ticket
-title: "06 — Backend pages on the design-system site"
-description: Public documentation pages for the backend crates on the design-system website.
+title: "06 — Backend page on the design-system site"
+description: One public page on the design-system website that presents the backend crates and links to this repository.
 x-wayfinder-type: task
 x-wayfinder-status: open
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-21T19:56:00+09:00" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T07:53:38+09:00" }
 ---
 
-# 06 — Backend pages on the design-system site
+# 06 — Backend page on the design-system site
+
+> **Scope changed on 2026-12-22 (owner):** the crates moved to the dedicated repository `adusingi/mobayilo-backend-kit`. This ticket is now one "Backend" page on the design-system site that links to this repository. The root README, LICENSE, CONTRIBUTING and SECURITY files exist here already.
 
 Part of [the map](../map.md).
 

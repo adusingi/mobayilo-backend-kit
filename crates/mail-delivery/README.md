@@ -112,7 +112,7 @@ bounds it; read the stream in chunks if that matters to you.
 ## Native application
 
 ```toml
-mail-delivery = { git = "https://github.com/adusingi/design-system", tag = "<tag>", features = ["native"] }
+mail-delivery = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>", features = ["native"] }
 ```
 
 ```rust

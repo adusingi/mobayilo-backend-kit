@@ -21,7 +21,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
-repository = "https://github.com/adusingi/design-system"
+repository = "https://github.com/adusingi/mobayilo-backend-kit"
 publish = false
 
 # Shared dependency versions. Caret requirements: the committed Cargo.lock
