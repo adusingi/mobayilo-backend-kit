@@ -1,0 +1,14 @@
+[package]
+name = "passwordless-sqlite"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+passwordless-auth = { path = "../../crates/passwordless-auth" }
+ring = "=0.17.14"
+sqlx = { version = "=0.9.0", default-features = false, features = ["runtime-tokio", "sqlite"] }
+
+[dev-dependencies]
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }

@@ -1,0 +1,10 @@
+[package]
+name = "passwordless-auth"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+ring = "=0.17.14"
+subtle = "=2.6.1"

@@ -1,0 +1,13 @@
+[package]
+name = "topup-payments"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+stripe-protocol = { path = "../stripe-protocol" }
+
+[dev-dependencies]
+hmac = "=0.12.1"
+serde_json = "=1.0.154"
+sha2 = "=0.10.9"
