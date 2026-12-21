@@ -211,3 +211,14 @@ async fn an_owned_payment_for_a_missing_purchase_row_is_listed_for_review() {
     assert_eq!(rows[0].get::<String, _>("purchase_id"), "purchase_lost");
     assert_eq!(check_ledger(&pool).await, 0);
 }
+
+#[tokio::test]
+async fn r_n2_the_adapter_refuses_an_integer_that_d1_would_round() {
+    let pool = memory_db().await;
+    let too_big = Statement::new("SELECT ?1", vec![(1_i64 << 53).into()]);
+    assert_eq!(
+        run(&pool, &too_big).await.err(),
+        Some(crate::StorageError::Unavailable)
+    );
+    assert!(run_batch(&pool, &[too_big]).await.is_err());
+}

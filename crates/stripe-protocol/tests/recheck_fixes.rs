@@ -65,3 +65,13 @@ fn r_m1_an_owned_session_that_is_not_a_topup_is_ignored() {
     no_purchase["amount_total"] = json!(-1);
     assert!(fact("checkout.session.completed", no_purchase).is_err());
 }
+
+#[test]
+fn r_n2_statements_say_whether_d1_binds_their_integers_exactly() {
+    use stripe_protocol::sql::{MAX_SAFE_INTEGER, Statement, Value};
+    let statement = |number: i64| Statement::new("SELECT ?1, ?2", vec![number.into(), Value::Null]);
+    assert!(statement(MAX_SAFE_INTEGER).safe_for_d1());
+    assert!(statement(-MAX_SAFE_INTEGER).safe_for_d1());
+    assert!(!statement(MAX_SAFE_INTEGER + 1).safe_for_d1());
+    assert!(!statement(i64::MIN).safe_for_d1());
+}

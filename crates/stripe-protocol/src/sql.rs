@@ -5,7 +5,17 @@
 //! with numbered parameters (`?1`, `?2`, ...) and the values in that order.
 //! A host runs them with its own driver: `D1Database::prepare(..).bind(..)`
 //! and `batch` on a Cloudflare Worker, or one transaction on SQLite. The
-//! texts are written for SQLite (the dialect of D1).
+//! texts are written for SQLite (the dialect of D1). D1 and SQLite are
+//! supported; PostgreSQL is not supported in this release.
+//!
+//! **Integers on D1.** A Worker binds numbers as JavaScript doubles, which
+//! are exact only up to [`MAX_SAFE_INTEGER`]. Every integer that the
+//! contracts bind is far below it (times up to the year 9999, amounts and
+//! units up to `i32::MAX`, flags). An adapter checks it anyway with
+//! [`Statement::safe_for_d1`] and refuses a statement that is not.
+
+/// The largest integer that a JavaScript number holds exactly: 2^53 - 1.
+pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
 /// One SQL parameter value. Values are provider ids, amounts and times;
 /// never a secret and never an email.
@@ -65,6 +75,15 @@ impl Statement {
     /// The parameters; element `n` binds `?n+1`.
     pub fn params(&self) -> &[Value] {
         &self.params
+    }
+
+    /// True when every integer parameter is within ±[`MAX_SAFE_INTEGER`],
+    /// so a D1 binding (a JavaScript number) holds it exactly.
+    pub fn safe_for_d1(&self) -> bool {
+        self.params.iter().all(|value| match value {
+            Value::Integer(number) => number.unsigned_abs() <= MAX_SAFE_INTEGER.unsigned_abs(),
+            Value::Null | Value::Text(_) => true,
+        })
     }
 }
 
