@@ -3,7 +3,7 @@ type: Changelog
 title: subscription-payments changelog
 description: Changes of the subscription-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:29:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:45+09:00" }
 ---
 
 # Changelog
@@ -27,6 +27,10 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:29:32+09:00" 
 - Docs: `access` compares `now` (the wall clock) with database times; the clock
   difference moves the window by that much (F8). A failed refresh writes nothing
   and the host throttles it (F7b).
+- README: "the types allow no other order" holds with the crate's own request
+  (F4); "Risks you accept" names the held unsettled row that grants, the lost
+  recovery, failed refreshes and the two clocks.
+- The `compile_fail` doctests name their error codes (`E0451`, `E0308`, F9).
 
 ### Ticket 13 (third-round review)
 

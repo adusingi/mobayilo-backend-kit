@@ -3,7 +3,7 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:46:38+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:45+09:00" }
 ---
 
 # Changelog
@@ -32,6 +32,8 @@ The contract is frozen for the first release (README, "Contract status").
   the attack runs (L1); no limit counts all emails of the app, and the host control
   is a rate limit per client (L1); confirm cookies can fill the cookie jar (N3).
   The send-limit bounds moved to `docs/bounds.md`.
+- **Tests.** The four guards that survived the mutations of review 12 are pinned
+  (N4); the `compile_fail` doctests name their error codes (`E0382`, `E0599`).
 
 ### Changed (security review 10, ticket 12)
 
