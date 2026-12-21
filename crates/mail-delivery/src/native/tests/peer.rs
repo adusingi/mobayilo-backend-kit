@@ -130,14 +130,14 @@ pub(super) fn certificates() -> (OwnedDirectory, PathBuf, PathBuf, PathBuf) {
             "ec_paramgen_curve:P-256",
             "-nodes",
             "-subj",
-            "/CN=cpaas.zoho.com",
+            "/CN=api.zeptomail.com",
             "-keyout",
         ],
         &[&key, Path::new("-out"), &request],
     );
     fs::write(
         &extensions,
-        "subjectAltName=DNS:cpaas.zoho.com\nbasicConstraints=critical,CA:FALSE\n\
+        "subjectAltName=DNS:api.zeptomail.com\nbasicConstraints=critical,CA:FALSE\n\
          keyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n",
     )
     .unwrap();

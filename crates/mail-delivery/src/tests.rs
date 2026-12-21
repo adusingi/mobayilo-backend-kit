@@ -32,7 +32,7 @@ fn app_namespace_and_sender_are_separate_and_tracking_is_off() {
         .unwrap();
     let first_body: serde_json::Value = serde_json::from_slice(first.body()).unwrap();
     let second_body: serde_json::Value = serde_json::from_slice(second.body()).unwrap();
-    assert_eq!(first.endpoint(), PROVIDER_ENDPOINT);
+    assert_eq!(first.endpoint(), ZEPTOMAIL_ENDPOINT);
     assert_eq!(first_body["from"]["address"], "one@example.com");
     assert_eq!(second_body["from"]["address"], "two@example.com");
     assert_ne!(first.client_reference(), second.client_reference());

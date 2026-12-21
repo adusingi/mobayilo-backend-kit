@@ -1,6 +1,6 @@
 [package]
 name = "mail-delivery"
-description = "Prepares one transactional email request for the ZeptoMail HTTP API and classifies the response; optional native HTTPS transport."
+description = "Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the response; optional native transport."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
