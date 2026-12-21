@@ -19,8 +19,10 @@
 ///   (never the token).
 /// - `authentication_causes`: at most one session per challenge.
 /// - `passwordless_sends`: the send log for [`crate::SendLimits`], by keyed
-///   digest of the address and of the client (never the raw values), with
-///   the challenge that each send issued.
+///   digest of the address, the client and the principal (never the raw
+///   values), with the challenge that each send issued and whether its
+///   email carries a code (`with_code`). A link-only challenge has
+///   `attempt_limit = 0`, so no code is ever compared for it.
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS passwordless_challenges (
     app TEXT NOT NULL,
@@ -34,7 +36,7 @@ CREATE TABLE IF NOT EXISTS passwordless_challenges (
     session_digest BLOB NOT NULL UNIQUE CHECK(length(session_digest) = 32),
     expires_at INTEGER NOT NULL,
     attempts INTEGER NOT NULL CHECK(attempts >= 0 AND attempts <= attempt_limit),
-    attempt_limit INTEGER NOT NULL CHECK(attempt_limit >= 1),
+    attempt_limit INTEGER NOT NULL CHECK(attempt_limit >= 0),
     link_attempts INTEGER NOT NULL
         CHECK(link_attempts >= 0 AND link_attempts <= link_attempt_limit),
     link_attempt_limit INTEGER NOT NULL CHECK(link_attempt_limit >= 1),
@@ -65,13 +67,17 @@ CREATE TABLE IF NOT EXISTS passwordless_sends (
     app TEXT NOT NULL,
     address_digest BLOB NOT NULL CHECK(length(address_digest) = 32),
     client_digest BLOB NOT NULL CHECK(length(client_digest) = 32),
+    principal_digest BLOB NOT NULL CHECK(length(principal_digest) = 32),
     sent_at INTEGER NOT NULL,
-    challenge_id TEXT NOT NULL
+    challenge_id TEXT NOT NULL,
+    with_code INTEGER NOT NULL CHECK(with_code IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS passwordless_sends_address
     ON passwordless_sends(app, address_digest, sent_at);
 CREATE INDEX IF NOT EXISTS passwordless_sends_client
     ON passwordless_sends(app, client_digest, sent_at);
+CREATE INDEX IF NOT EXISTS passwordless_sends_principal
+    ON passwordless_sends(app, principal_digest, sent_at);
 CREATE INDEX IF NOT EXISTS passwordless_sends_challenge
     ON passwordless_sends(app, challenge_id);
 "#;

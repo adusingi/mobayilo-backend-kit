@@ -14,7 +14,7 @@ async fn m1_the_code_works_only_in_the_browser_that_asked_for_it() {
     let policy = ChallengePolicy::default();
     let attacker = ask(&fixture.first, "victim@example.com", policy).await;
     let victim = ask(&fixture.first, "victim@example.com", policy).await;
-    let stolen = victim.secrets.code();
+    let stolen = victim.secrets.code().unwrap();
     let outcome = redeem_and_rotate(
         &fixture.first,
         &keys(),
@@ -123,7 +123,7 @@ async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
     let token = issued.secrets.link_token();
     let used_up = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
     assert!(used_up.is_none(), "a used-up link opens no confirm page");
-    let owner = code(&issued, issued.secrets.code());
+    let owner = code(&issued, issued.secrets.code().unwrap());
     let outcome = redeem_and_rotate(&fixture.first, &keys(), owner).await;
     assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));
 }
@@ -135,7 +135,7 @@ async fn l1_the_signed_in_session_is_not_capped_by_the_pending_session() {
     let fixture = Fixture::new("l1").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let wanted = now_unix_seconds() + 30 * 86_400;
-    let mut request = code(&issued, issued.secrets.code());
+    let mut request = code(&issued, issued.secrets.code().unwrap());
     request.requested_session_expires_at = wanted;
     let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
     assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));

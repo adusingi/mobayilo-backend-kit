@@ -40,7 +40,7 @@ fn assert_binds(statement: &Statement<'_>) {
 fn every_builder_binds_every_numbered_parameter() {
     let key = keys(40);
     let (record, secrets, pending) = issued(&key);
-    let Verdict::Proven(proposal) = try_code(&key, &record, secrets.code(), 1_001) else {
+    let Verdict::Proven(proposal) = try_code(&key, &record, secrets.code().unwrap(), 1_001) else {
         panic!("the right code is proven");
     };
     let digest = [1_u8; 32];
@@ -59,8 +59,8 @@ fn every_builder_binds_every_numbered_parameter() {
     let confirmation = confirmed(record.identifier(), "ab", "user-1");
     let link = sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
     let mut statements: Vec<&Statement<'_>> = Vec::new();
-    let issue_first = sql::issue(&record, &send, Some(&digest), 1_000);
-    let issue_again = sql::issue(&record, &send, None, 1_000);
+    let issue_first = sql::issue(&record, &send, Some(&digest));
+    let issue_again = sql::issue(&record, &send, None);
     let confirm = sql::open_confirm("app-a", "sign-in", record.identifier(), "ab", 1_001).unwrap();
     let link_target = confirm.statement();
     let redeem = sql::redeem(proposal, &rotation);

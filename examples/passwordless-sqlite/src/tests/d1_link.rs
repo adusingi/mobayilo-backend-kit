@@ -79,7 +79,7 @@ async fn step<'a>(
         }
         Stage::Post => {
             let reserve = if kind == Kind::OwnerCode {
-                let code = world.owner.secrets.code();
+                let code = world.owner.secrets.code().unwrap();
                 sql::reserve_code("app-a", "sign-in", &world.owner_pending, code, now)
             } else {
                 let post = world.posts[index].get_or_init(|| post(world, index, kind));

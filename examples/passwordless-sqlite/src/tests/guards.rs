@@ -35,7 +35,7 @@ async fn a5_asking_again_supersedes_only_the_same_browsers_challenge() {
             principal: "victim@example.com",
             purpose: "sign-in",
             policy,
-            limits: SendLimits::new(100, 100, 100, 100, 100).unwrap(),
+            limits: SendLimits::new(100, 100, 100, 100, 100, 100).unwrap(),
             address: "victim@example.com",
             client: "client-2",
             previous_pending_token: Some(other.pending.token()),
@@ -44,8 +44,12 @@ async fn a5_asking_again_supersedes_only_the_same_browsers_challenge() {
     )
     .await;
     assert!(again.is_ok());
-    let outcome =
-        redeem_and_rotate(&fixture.first, &keys(), code(&owner, owner.secrets.code())).await;
+    let outcome = redeem_and_rotate(
+        &fixture.first,
+        &keys(),
+        code(&owner, owner.secrets.code().unwrap()),
+    )
+    .await;
     assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));
 }
 
@@ -57,8 +61,14 @@ async fn a5_a_redeem_batch_on_an_expired_challenge_changes_nothing() {
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let now = now_unix_seconds();
     let pending = session_digest(issued.pending.token());
-    let reserve =
-        sql::reserve_code("app-a", "sign-in", &pending, issued.secrets.code(), now).unwrap();
+    let reserve = sql::reserve_code(
+        "app-a",
+        "sign-in",
+        &pending,
+        issued.secrets.code().unwrap(),
+        now,
+    )
+    .unwrap();
     let row = bound(reserve.statement())
         .fetch_one(&fixture.first)
         .await

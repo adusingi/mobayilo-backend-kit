@@ -43,8 +43,8 @@ async fn parallel_batches_of_two_proven_reservations_create_one_session() {
     let fixture = Fixture::new("batch-race").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     // Both requests reserved and were proven before either batch ran.
-    let first = proven(&fixture.first, &issued, issued.secrets.code()).await;
-    let second = proven(&fixture.second, &issued, issued.secrets.code()).await;
+    let first = proven(&fixture.first, &issued, issued.secrets.code().unwrap()).await;
+    let second = proven(&fixture.second, &issued, issued.secrets.code().unwrap()).await;
     let (first, second) = tokio::join!(
         batch_redeem(&fixture.first, first),
         batch_redeem(&fixture.second, second),
@@ -59,7 +59,7 @@ async fn parallel_batches_of_two_proven_reservations_create_one_session() {
 async fn a_replayed_redeem_batch_changes_nothing() {
     let fixture = Fixture::new("batch-stale").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
-    let proposal = proven(&fixture.first, &issued, issued.secrets.code()).await;
+    let proposal = proven(&fixture.first, &issued, issued.secrets.code().unwrap()).await;
     let digest = session_digest(&random_hex().unwrap());
     let rotation = SessionRotation {
         new_token_digest: &digest,
@@ -85,7 +85,7 @@ async fn a3_a_late_redeem_batch_is_refused_at_the_time_of_the_batch() {
     let fixture = Fixture::new("batch-late").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let compared_at = now_unix_seconds();
-    let proposal = proven(&fixture.first, &issued, issued.secrets.code()).await;
+    let proposal = proven(&fixture.first, &issued, issued.secrets.code().unwrap()).await;
     // The challenge now expires one second after the comparison; the batch
     // runs once that second is over.
     sqlx::query("UPDATE passwordless_challenges SET expires_at = ?")
@@ -115,7 +115,7 @@ async fn eight_parallel_redemptions_of_one_challenge_create_one_session() {
         let request = if index.is_multiple_of(3) {
             link(&issued, &page)
         } else {
-            code(&issued, issued.secrets.code())
+            code(&issued, issued.secrets.code().unwrap())
         };
         crate::redeem_and_rotate(pool, &key, request)
     };

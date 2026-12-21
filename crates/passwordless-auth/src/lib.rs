@@ -35,7 +35,7 @@ pub mod sql;
 mod web;
 
 pub use evaluate::{ConsumeProposal, Verdict, evaluate};
-pub use issue::{DeliverySecrets, PendingSession, issue};
+pub use issue::{Delivery, DeliverySecrets, IssuedChallenge, PendingSession, issue};
 pub use keys::ChallengeKeys;
 pub use limits::{SendDecision, SendLimits, SendRefusal};
 pub use record::{ChallengePolicy, ChallengeRecord};

@@ -130,12 +130,12 @@ fn attack(issued: &Issued, wrong: usize) -> Vec<Guess> {
     let bound_cookie = session_digest(issued.pending.token());
     let mut guesses: Vec<Guess> = (0..wrong)
         .map(|offset| Guess {
-            code: wrong_code(issued.secrets.code(), offset as u32),
+            code: wrong_code(issued.secrets.code().unwrap(), offset as u32),
             cookie: bound_cookie,
         })
         .collect();
     guesses.push(Guess {
-        code: issued.secrets.code().to_owned(),
+        code: issued.secrets.code().unwrap().to_owned(),
         cookie: session_digest(&random_hex().unwrap()),
     });
     guesses
@@ -176,7 +176,7 @@ async fn h1_parallel_guesses_compare_at_most_five_proofs_and_reveal_nothing() {
     let late = crate::redeem_and_rotate(
         &fixture.first,
         &keys(),
-        code(&issued, issued.secrets.code()),
+        code(&issued, issued.secrets.code().unwrap()),
     )
     .await;
     assert!(matches!(late, crate::RedeemOutcome::Refused));
@@ -199,7 +199,7 @@ async fn h1_any_interleaving_compares_at_most_the_attempt_limit() {
         guesses.insert(
             place,
             Guess {
-                code: issued.secrets.code().to_owned(),
+                code: issued.secrets.code().unwrap().to_owned(),
                 cookie: session_digest(issued.pending.token()),
             },
         );

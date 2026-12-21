@@ -10,13 +10,13 @@ use passwordless_auth::session_digest;
 async fn five_wrong_attempts_then_the_right_code_creates_no_session() {
     let fixture = Fixture::new("five-attempts").await;
     let issued = ask(&fixture.first, "principal-a", ChallengePolicy::default()).await;
-    let wrong = wrong_code(issued.secrets.code(), 0);
+    let wrong = wrong_code(issued.secrets.code().unwrap(), 0);
     for expected in 1..=5 {
         let outcome = redeem_and_rotate(&fixture.first, &keys(), code(&issued, &wrong)).await;
         assert!(matches!(outcome, RedeemOutcome::Refused));
         assert_eq!(attempts(&fixture.first, &issued).await, expected);
     }
-    let right = code(&issued, issued.secrets.code());
+    let right = code(&issued, issued.secrets.code().unwrap());
     let outcome = redeem_and_rotate(&fixture.second, &keys(), right).await;
     assert!(matches!(outcome, RedeemOutcome::Refused));
     assert_eq!(attempts(&fixture.first, &issued).await, 5);
@@ -63,7 +63,12 @@ async fn asking_again_from_the_same_browser_supersedes_its_challenge() {
     )
     .await;
     assert!(matches!(stale, RedeemOutcome::Refused));
-    let fresh = redeem_and_rotate(&fixture.first, &keys(), code(&new, new.secrets.code())).await;
+    let fresh = redeem_and_rotate(
+        &fixture.first,
+        &keys(),
+        code(&new, new.secrets.code().unwrap()),
+    )
+    .await;
     assert!(matches!(fresh, RedeemOutcome::Authenticated(_)));
 }
 
@@ -109,7 +114,10 @@ async fn a_code_from_another_browser_is_refused_without_a_comparison() {
     let outcome = redeem_and_rotate(
         &fixture.first,
         &keys(),
-        with_browser(other_browser.pending.token(), issued.secrets.code()),
+        with_browser(
+            other_browser.pending.token(),
+            issued.secrets.code().unwrap(),
+        ),
     )
     .await;
     assert!(matches!(outcome, RedeemOutcome::Refused));

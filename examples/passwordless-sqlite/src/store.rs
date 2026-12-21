@@ -5,8 +5,8 @@
 use crate::StorageError;
 use passwordless_auth::sql::{self, SendSubject, Statement, Value};
 use passwordless_auth::{
-    ChallengeKeys, ChallengePolicy, ChallengeRecord, DeliverySecrets, PendingSession, SendLimits,
-    SendRefusal, issue, session_digest,
+    ChallengeKeys, ChallengePolicy, ChallengeRecord, DeliverySecrets, PendingSession, SendDecision,
+    SendLimits, SendRefusal, issue, session_digest,
 };
 use sqlx::sqlite::SqliteArguments;
 use sqlx::{Sqlite, SqlitePool};
@@ -93,14 +93,16 @@ pub struct Issued {
 
 /// Issues one challenge with the issue batch ([`sql::issue`]): the send
 /// limit, the supersede of the browser's previous challenge, and the insert,
-/// as one atomic unit. Any failure refuses: the limiter fails closed.
+/// as one atomic unit. Any failure refuses: the limiter fails closed. Only
+/// a send gives the secrets; `secrets.code()` is `None` when the email
+/// carries the link only.
 pub async fn issue_challenge(
     pool: &SqlitePool,
     keys: &ChallengeKeys,
     request: &IssueRequest<'_>,
 ) -> Result<Issued, SendRefusal> {
     let unavailable = SendRefusal::LimiterUnavailable;
-    let (record, secrets, pending) = issue(
+    let new = issue(
         keys,
         request.policy,
         request.app,
@@ -117,26 +119,55 @@ pub async fn issue_challenge(
         client_digest: &client,
     };
     let previous = request.previous_pending_token.map(session_digest);
-    let batch = sql::issue(&record, &send, previous.as_ref(), request.now);
-    let changes = run_batch(pool, &batch).await;
-    let sent = changes
-        .as_ref()
-        .ok()
-        .and_then(|changes| changes.first().copied());
-    if changes
-        .as_ref()
-        .is_ok_and(|changes| changes.get(2) != sent.as_ref())
-    {
-        return Err(unavailable);
+    let with_code = issue_batch(pool, &sql::issue(new.record(), &send, previous.as_ref())).await;
+    match request.limits.decide(new, with_code.as_deref()) {
+        SendDecision::Send(delivery) => {
+            let (record, secrets, pending) = delivery.into_parts();
+            Ok(Issued {
+                record,
+                secrets,
+                pending,
+            })
+        }
+        SendDecision::Refuse(refusal) => Err(refusal),
     }
-    match request.limits.decide(sent.ok_or(())) {
-        passwordless_auth::SendDecision::Send => Ok(Issued {
-            record,
-            secrets,
-            pending,
-        }),
-        passwordless_auth::SendDecision::Refuse(refusal) => Err(refusal),
+}
+
+/// Runs the issue batch as a D1 `batch` does (one transaction, no branch)
+/// and returns the `with_code` values of step 1. A challenge count that
+/// does not follow step 1 is an error.
+async fn issue_batch(
+    pool: &SqlitePool,
+    batch: &[Statement<'_>; 3],
+) -> Result<Vec<i64>, StorageError> {
+    let unavailable = |_| StorageError::Unavailable;
+    let mut tx = pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(unavailable)?;
+    let rows = bound(&batch[0])
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    let with_code = rows
+        .iter()
+        .map(|row| sqlx::Row::try_get::<i64, _>(row, "with_code"))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(unavailable)?;
+    bound(&batch[1])
+        .execute(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    let inserted = bound(&batch[2])
+        .execute(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    tx.commit().await.map_err(unavailable)?;
+    let expected = u64::try_from(with_code.len()).map_err(|_| StorageError::Unavailable)?;
+    if inserted.rows_affected() != expected {
+        return Err(StorageError::Unavailable);
     }
+    Ok(with_code)
 }
 
 /// What the link's confirm page shows and carries: the principal to show

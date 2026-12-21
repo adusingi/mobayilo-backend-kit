@@ -15,7 +15,7 @@ async fn independent_connections_code_code_race_creates_one_session() {
     let fixture = Fixture::new("code-code").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let key = keys();
-    let right = issued.secrets.code();
+    let right = issued.secrets.code().unwrap();
     let (first, second) = tokio::join!(
         redeem_and_rotate(&fixture.first, &key, code(&issued, right)),
         redeem_and_rotate(&fixture.second, &key, code(&issued, right)),
@@ -31,7 +31,11 @@ async fn independent_connections_code_link_race_creates_one_session() {
     let key = keys();
     let page = confirm(&fixture.first, &issued).await;
     let (first, second) = tokio::join!(
-        redeem_and_rotate(&fixture.first, &key, code(&issued, issued.secrets.code())),
+        redeem_and_rotate(
+            &fixture.first,
+            &key,
+            code(&issued, issued.secrets.code().unwrap())
+        ),
         redeem_and_rotate(&fixture.second, &key, link(&issued, &page)),
     );
     assert_eq!(signed_in(&[&first, &second]), 1);
@@ -42,8 +46,8 @@ async fn independent_connections_code_link_race_creates_one_session() {
 async fn concurrent_wrong_attempts_are_both_durable() {
     let fixture = Fixture::new("wrong-attempts").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
-    let wrong_first = wrong_code(issued.secrets.code(), 0);
-    let wrong_second = wrong_code(issued.secrets.code(), 1);
+    let wrong_first = wrong_code(issued.secrets.code().unwrap(), 0);
+    let wrong_second = wrong_code(issued.secrets.code().unwrap(), 1);
     let key = keys();
     let _ = tokio::join!(
         redeem_and_rotate(&fixture.first, &key, code(&issued, &wrong_first)),
@@ -58,7 +62,11 @@ async fn expiry_during_a_lock_wait_refuses() {
     let issued = prepared(&fixture, Duration::from_secs(1)).await;
     let blocker = fixture.first.begin_with("BEGIN IMMEDIATE").await.unwrap();
     let key = keys();
-    let redeem = redeem_and_rotate(&fixture.second, &key, code(&issued, issued.secrets.code()));
+    let redeem = redeem_and_rotate(
+        &fixture.second,
+        &key,
+        code(&issued, issued.secrets.code().unwrap()),
+    );
     tokio::pin!(redeem);
     tokio::select! {
         _ = &mut redeem => panic!("redemption did not wait for the write lock"),

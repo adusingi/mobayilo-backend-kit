@@ -16,7 +16,8 @@ WHERE app = ?1 AND session_digest = ?2 AND consumed_at IS NULL \
 AND EXISTS (SELECT 1 FROM passwordless_sends WHERE app = ?1 AND challenge_id = ?4)";
 
 /// Issue, step 3: inserts the new challenge, only if step 1 recorded the
-/// send. `?1` app, `?2` purpose, `?3` identifier, `?4` principal,
+/// send. Its code limit is 0 when step 1 decided that the email carries
+/// only the link, so no code is ever compared for it. `?1` app, `?2` purpose, `?3` identifier, `?4` principal,
 /// `?5` code digest, `?6` link digest, `?7` pending-session digest,
 /// `?8` expires at, `?9` attempt limit (for the code, and separately for
 /// the link), `?10` link lookup digest.
@@ -24,8 +25,9 @@ pub const INSERT_CHALLENGE: &str = "INSERT INTO passwordless_challenges \
 (app, purpose, identifier, principal, revision, code_digest, link_digest, link_lookup, \
 session_digest, expires_at, attempts, attempt_limit, link_attempts, link_attempt_limit, \
 consumed_at, claim_digest, reservation) \
-SELECT ?1, ?2, ?3, ?4, 0, ?5, ?6, ?10, ?7, ?8, 0, ?9, 0, ?9, NULL, NULL, NULL \
-WHERE EXISTS (SELECT 1 FROM passwordless_sends WHERE app = ?1 AND challenge_id = ?3)";
+SELECT ?1, ?2, ?3, ?4, 0, ?5, ?6, ?10, ?7, ?8, 0, \
+CASE WHEN s.with_code = 1 THEN ?9 ELSE 0 END, 0, ?9, NULL, NULL, NULL \
+FROM passwordless_sends AS s WHERE s.app = ?1 AND s.challenge_id = ?3";
 
 /// Redeem, step 1: the claim. Consumes the challenge only if it is still
 /// unconsumed and unexpired **at the time of the database when the batch
@@ -85,10 +87,11 @@ pub struct SessionRotation<'a> {
 
 /// The three statements of one issue, for ONE D1 `batch` or one
 /// transaction: [`super::RECORD_SEND`], [`SUPERSEDE_CHALLENGES`],
-/// [`INSERT_CHALLENGE`]. The send limit is part of the issue: steps 2 and 3
-/// do nothing unless step 1 wrote its row. Pass the changed-row count of
-/// step 1 to [`crate::SendLimits::decide`]; send the email only on
-/// [`crate::SendDecision::Send`], and set the pending cookie only then.
+/// [`INSERT_CHALLENGE`], all at the issue time of `record`. The send limit
+/// is part of the issue: steps 2 and 3 do nothing unless step 1 wrote its
+/// row. Pass the `with_code` values that step 1 returned to
+/// [`crate::SendLimits::decide`]; only its [`crate::SendDecision::Send`]
+/// gives the code, the link and the pending cookie.
 ///
 /// `previous_pending` is [`crate::session_digest`] of the pending cookie
 /// that the browser already holds, if any; its challenge stops working.
@@ -96,12 +99,12 @@ pub fn issue<'a>(
     record: &'a ChallengeRecord,
     send: &SendSubject<'a>,
     previous_pending: Option<&'a [u8; 32]>,
-    now: i64,
 ) -> [Statement<'a>; 3] {
     let app = Value::Text(record.app());
     let identifier = Value::Text(record.identifier());
+    let now = record.issued_at();
     [
-        record_send(record.app(), send, record.identifier(), now),
+        record_send(record, send),
         Statement::new(
             SUPERSEDE_CHALLENGES,
             vec![

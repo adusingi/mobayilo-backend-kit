@@ -9,7 +9,7 @@ use passwordless_auth::sql;
 
 async fn signed_in(fixture: &Fixture, principal: &str) -> SessionBearer {
     let issued = ask(&fixture.first, principal, ChallengePolicy::default()).await;
-    let request = code(&issued, issued.secrets.code());
+    let request = code(&issued, issued.secrets.code().unwrap());
     match redeem_and_rotate(&fixture.first, &keys(), request).await {
         RedeemOutcome::Authenticated(bearer) => bearer,
         RedeemOutcome::Refused => panic!("the right code signs in"),

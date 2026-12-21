@@ -8,15 +8,16 @@ use crate::{ChallengeKeys, ChallengePolicy, ChallengeRecord, Error, session_dige
 /// Code and link delivered to the same recipient. Deliberately without
 /// `Debug`, `Display`, `Clone`, or serialization.
 pub struct DeliverySecrets {
-    code: String,
+    code: Option<String>,
     link: String,
 }
 
 impl DeliverySecrets {
     /// The six-digit code, uniform over `000000` to `999999`; leading zeros
-    /// are part of it.
-    pub fn code(&self) -> &str {
-        &self.code
+    /// are part of it. `None`: the email carries only the link (the code
+    /// cap of [`crate::SendLimits`] is reached), and says so.
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
     }
 
     /// The link token: 32 random bytes as 64 lowercase hexadecimal characters.
@@ -26,8 +27,9 @@ impl DeliverySecrets {
 }
 
 /// The pending session of the browser that asked: the code works only with
-/// this token. The host puts it in a `Secure; HttpOnly; SameSite=Lax` cookie
-/// that expires with the challenge. Deliberately without `Debug`, `Display`,
+/// this token. The host sets it with [`Delivery::pending_cookie`]
+/// (`__Host-` prefix, `Secure; HttpOnly; SameSite=Lax`, expires with the
+/// challenge). Deliberately without `Debug`, `Display`,
 /// `Clone`, or serialization; the challenge row keeps only its SHA-256.
 pub struct PendingSession {
     token: String,
@@ -41,12 +43,83 @@ impl PendingSession {
     }
 }
 
+/// A new challenge before the send limit decided: the row for
+/// [`crate::sql::issue`], and the secrets, which only a
+/// [`crate::SendDecision::Send`] releases. Deliberately without `Debug`,
+/// `Clone`, or serialization.
+pub struct IssuedChallenge {
+    record: ChallengeRecord,
+    secrets: DeliverySecrets,
+    pending: PendingSession,
+}
+
+impl IssuedChallenge {
+    /// The row to store with [`crate::sql::issue`].
+    pub fn record(&self) -> &ChallengeRecord {
+        &self.record
+    }
+}
+
+/// What to send after [`crate::SendLimits::decide`] said `Send`: the email
+/// secrets and the pending cookie. Deliberately without `Debug` and `Clone`.
+pub struct Delivery {
+    record: ChallengeRecord,
+    secrets: DeliverySecrets,
+    pending: PendingSession,
+}
+
+impl Delivery {
+    pub(crate) fn new(issued: IssuedChallenge, with_code: bool) -> Self {
+        let IssuedChallenge {
+            record,
+            mut secrets,
+            pending,
+        } = issued;
+        if !with_code {
+            secrets.code = None;
+        }
+        Self {
+            record,
+            secrets,
+            pending,
+        }
+    }
+
+    /// The stored challenge (its id goes into the link).
+    pub fn record(&self) -> &ChallengeRecord {
+        &self.record
+    }
+
+    /// The code (if this email carries one) and the link token.
+    pub fn secrets(&self) -> &DeliverySecrets {
+        &self.secrets
+    }
+
+    /// The pending session of the browser that asked.
+    pub fn pending(&self) -> &PendingSession {
+        &self.pending
+    }
+
+    /// The `Set-Cookie` value of [`crate::PENDING_COOKIE`] for the asking
+    /// browser; it expires with the challenge.
+    pub fn pending_cookie(&self) -> String {
+        let lifetime = self.record.expires_at - self.record.issued_at;
+        crate::set_cookie(crate::PENDING_COOKIE, self.pending.token(), lifetime)
+    }
+
+    /// The three parts, for a host that keeps them apart.
+    pub fn into_parts(self) -> (ChallengeRecord, DeliverySecrets, PendingSession) {
+        (self.record, self.secrets, self.pending)
+    }
+}
+
 /// Creates one challenge row, its two alternative delivery proofs, and the
-/// pending session of the asking browser. `now` and the stored expiry are
-/// Unix seconds supplied by the host.
+/// pending session of the asking browser. `now` is Unix seconds (see
+/// [`crate::LATEST_UNIX_SECONDS`]); it is also the time of the issue batch.
 ///
 /// The record holds only keyed digests of the code and link and the SHA-256
-/// of the pending token; the secrets are returned once and are not kept.
+/// of the pending token and of the link. The secrets are released only by
+/// [`crate::SendLimits::decide`], once, and are not kept.
 pub fn issue(
     keys: &ChallengeKeys,
     policy: ChallengePolicy,
@@ -54,7 +127,7 @@ pub fn issue(
     principal: &str,
     purpose: &str,
     now: i64,
-) -> Result<(ChallengeRecord, DeliverySecrets, PendingSession), Error> {
+) -> Result<IssuedChallenge, Error> {
     validate_scope(app)?;
     validate_scope(principal)?;
     validate_scope(purpose)?;
@@ -76,15 +149,20 @@ pub fn issue(
         link_digest: digest(&keys.link, &link),
         link_lookup: session_digest(&link),
         session_digest: session_digest(&pending),
+        principal_digest: keys.limit_subject(app, "principal", principal),
         identifier,
+        issued_at: now,
         expires_at,
         attempt_limit: policy.attempts(),
     };
-    Ok((
+    Ok(IssuedChallenge {
         record,
-        DeliverySecrets { code, link },
-        PendingSession { token: pending },
-    ))
+        secrets: DeliverySecrets {
+            code: Some(code),
+            link,
+        },
+        pending: PendingSession { token: pending },
+    })
 }
 
 pub(crate) fn validate_scope(value: &str) -> Result<(), Error> {

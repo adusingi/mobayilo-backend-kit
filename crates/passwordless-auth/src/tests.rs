@@ -18,16 +18,14 @@ fn keys(byte: u8) -> ChallengeKeys {
     ChallengeKeys::new(&[byte; 32]).unwrap()
 }
 
+/// A challenge whose email carries the code and the link.
 fn issued(key: &ChallengeKeys) -> (ChallengeRecord, DeliverySecrets, PendingSession) {
-    issue(
-        key,
-        ChallengePolicy::default(),
-        "app-a",
-        "user-1",
-        "sign-in",
-        1_000,
-    )
-    .unwrap()
+    let policy = ChallengePolicy::default();
+    let new = issue(key, policy, "app-a", "user-1", "sign-in", 1_000).unwrap();
+    match SendLimits::default().decide::<()>(new, Ok(&[1])) {
+        SendDecision::Send(delivery) => delivery.into_parts(),
+        SendDecision::Refuse(_) => panic!("one row with a code is a send"),
+    }
 }
 
 /// The row that the database returns for `reserve` on `record` after
@@ -74,8 +72,14 @@ fn try_code(key: &ChallengeKeys, record: &ChallengeRecord, code: &str, now: i64)
 #[test]
 fn defaults_issue_six_digits_a_256_bit_link_and_a_pending_session() {
     let (record, secrets, pending) = issued(&keys(7));
-    assert_eq!(secrets.code().len(), 6);
-    assert!(secrets.code().bytes().all(|byte| byte.is_ascii_digit()));
+    assert_eq!(secrets.code().unwrap().len(), 6);
+    assert!(
+        secrets
+            .code()
+            .unwrap()
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+    );
     assert_eq!(secrets.link_token().len(), 64);
     assert_eq!(pending.token().len(), 64);
     assert_ne!(pending.token(), secrets.link_token());
@@ -89,7 +93,7 @@ fn code_and_link_are_alternative_proofs_of_one_row() {
     let key = keys(8);
     let (record, secrets, _) = issued(&key);
     assert!(matches!(
-        try_code(&key, &record, secrets.code(), 1_001),
+        try_code(&key, &record, secrets.code().unwrap(), 1_001),
         Verdict::Proven(_)
     ));
     let confirmation = confirmed(record.identifier(), secrets.link_token(), "user-1");
@@ -106,19 +110,23 @@ fn code_and_link_are_alternative_proofs_of_one_row() {
 fn malformed_wrong_and_expired_proofs_give_the_same_refusal() {
     let key = keys(9);
     let (record, secrets, _) = issued(&key);
-    let wrong = if secrets.code() == "000000" {
+    let wrong = if secrets.code().unwrap() == "000000" {
         "000001"
     } else {
         "000000"
     };
-    for (code, now) in [("123", 1_001), (wrong, 1_001), (secrets.code(), 1_600)] {
+    for (code, now) in [
+        ("123", 1_001),
+        (wrong, 1_001),
+        (secrets.code().unwrap(), 1_600),
+    ] {
         assert!(matches!(
             try_code(&key, &record, code, now),
             Verdict::Refused
         ));
     }
     // A code presented as a link is compared with the link key: refused.
-    let confirmation = confirmed(record.identifier(), secrets.code(), "user-1");
+    let confirmation = confirmed(record.identifier(), secrets.code().unwrap(), "user-1");
     let reserve = crate::sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
     let row = row(&reserve, &record, true, 1);
     assert!(matches!(
@@ -136,7 +144,7 @@ fn only_the_row_that_the_reservation_wrote_can_be_compared() {
             "app-a",
             "sign-in",
             record.session_digest(),
-            secrets.code(),
+            secrets.code().unwrap(),
             now,
         )
         .unwrap()
