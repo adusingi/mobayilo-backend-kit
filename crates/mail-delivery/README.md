@@ -1,0 +1,132 @@
+---
+type: Reference
+title: mail-delivery
+description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:29:27+09:00" }
+---
+
+# mail-delivery
+
+`mail-delivery` sends one transactional email over HTTP. It never uses SMTP.
+
+- **Production:** the ZeptoMail HTTP API, default endpoint
+  `https://api.zeptomail.com/v1.1/email`, header `Authorization: Zoho-enczapikey <token>`.
+- **Development:** a local Mailpit, `POST <base>/api/v1/send`. Loopback hosts only.
+
+The crate does no I/O by default. The transport port has three steps:
+
+1. `MailTransport::prepare(&message)` validates the message and returns a
+   `PreparedRequest`: URL, headers and a bounded JSON body.
+2. Your host sends that `POST` with its own client: a Worker `fetch`, the
+   `native` feature, or a test fake.
+3. `PreparedRequest::classify(status, content_length, body)` returns a
+   `DeliveryOutcome`: `Accepted` (with the provider id), `Rejected` (HTTP
+   status only) or `Unknown` (with a reason). `Unknown` is not safe to resend.
+
+Default features build for `wasm32-unknown-unknown` and have no Workers
+dependency. The `native` feature adds `NativeTransport` (reqwest with rustls).
+
+## Selection rule
+
+`MailTransport::from_vars(var, namespace)` reads your settings:
+
+1. ZeptoMail when `ZEPTOMAIL_SEND_MAIL_TOKEN` is set. It wins over Mailpit.
+2. Else Mailpit when `MAILPIT_URL` is set.
+3. Else `MailTransport::NotConfigured`. Every `prepare` on it fails with
+   `InvalidInput::NotConfigured`, so mail is never dropped in silence.
+
+A setting that is present but invalid is an error. It never falls through to
+the next provider.
+
+## Configuration
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `ZEPTOMAIL_SEND_MAIL_TOKEN` | for ZeptoMail | The "Send Mail" token. A leading `Zoho-enczapikey ` is removed. Keep it in a secret store. |
+| `EMAIL_FROM` | yes, for both | Sender mailbox, verified in the ZeptoMail account. Canonical lowercase. |
+| `MAILPIT_URL` | for Mailpit | Mailpit base URL, for example `http://127.0.0.1:8025`. Host must be `127.0.0.1`, `[::1]` or `localhost`. |
+
+The ZeptoMail endpoint is code configuration, not a variable:
+`MailConfig::with_endpoint(ZeptoMailEndpoint::parse(url)?)`. A variable could
+send the token to another host after one wrong setting.
+
+## Cloudflare Worker
+
+```rust
+use mail_delivery::{DeliveryOutcome, MailTransport, Message, UnknownReason, MAX_RESPONSE_BYTES};
+use worker::{Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
+
+async fn send(env: &Env, message: &Message) -> worker::Result<DeliveryOutcome> {
+    let var = |name: &str| env.secret(name).or_else(|_| env.var(name)).ok().map(|v| v.to_string());
+    let transport = MailTransport::from_vars(var, "my-app").map_err(|e| e.to_string())?;
+    let request = transport.prepare(message).map_err(|e| e.to_string())?;
+    let headers = Headers::new();
+    for (name, value) in request.headers() {
+        headers.set(name, value)?;
+    }
+    let mut init = RequestInit::new();
+    init.with_method(Method::Post).with_headers(headers).with_redirect(RequestRedirect::Manual)
+        .with_body(Some(js_sys::Uint8Array::from(request.body()).into()));
+    let Ok(mut response) = Fetch::Request(Request::new_with_init(request.endpoint(), &init)?).send().await
+    else { return Ok(DeliveryOutcome::Unknown { reason: UnknownReason::Network }) };
+    let length = response.headers().get("content-length")?.and_then(|v| v.parse::<u64>().ok());
+    if length.is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
+        return Ok(request.classify(response.status_code(), length, &[]));
+    }
+    let body = response.bytes().await.unwrap_or_default();
+    Ok(request.classify(response.status_code(), length, &body))
+}
+```
+
+Set the token with `wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`. Use
+`RequestRedirect::Manual`: a redirect must never carry the token to another host.
+Without a `content-length`, `bytes()` reads the whole answer before `classify`
+bounds it; read the stream in chunks if that matters to you.
+
+## Native application
+
+```toml
+mail-delivery = { git = "https://github.com/adusingi/design-system", tag = "<tag>", features = ["native"] }
+```
+
+```rust
+use mail_delivery::{MailTransport, Message, NativeTransport};
+use std::time::Duration;
+
+let transport = MailTransport::from_vars(|name| std::env::var(name).ok(), "my-app")?;
+if !transport.is_configured() {
+    eprintln!("mail is not configured: sign-in email cannot be sent");
+}
+let mailer = NativeTransport::new(transport)?;
+let message = Message::new("sign-in:7f3a", "reader@example.com", "Sign in", "Code 012345", None)?;
+let outcome = mailer.send(&message, Duration::from_secs(5)).await?;
+```
+
+`NativeTransport` makes one attempt: no proxy, no redirect, no retry, a 2 s
+connect timeout and at most 8 s in total. It is HTTPS only, except for an
+`http` endpoint on a loopback host.
+
+## Security notes
+
+- The token has no `Display`. `Debug` of `MailConfig`, `MailpitConfig` and
+  `MailTransport` shows only the endpoint and the namespace.
+  `Message` and `PreparedRequest` have no `Debug`.
+- `InvalidInput` names the field that failed, never the value.
+  `DeliveryOutcome` holds only a status, a reason or the provider id.
+  The crate does not log.
+- `PreparedRequest::authorization`, `headers` and `body` return secret and
+  private data for your HTTP client only. Never log them.
+- Endpoints are checked with an allowlist: `https`, a lowercase host, an
+  optional port and a plain path. User info, query, fragment, percent escapes
+  and dot segments are refused. `http` is allowed only on a loopback host.
+- Mailpit accepts only a loopback base URL. A deployed app with `MAILPIT_URL`
+  set by mistake gets an error, and it never sends to a mail sink.
+- Sender and recipient must be canonical lowercase mailboxes on a real domain.
+  `localhost`, `.test` and `.invalid` are refused. Open and click tracking are off.
+- Message (16 KiB), request and response (16 KiB) sizes are bounded.
+- The token stays in memory as a plain `String`; the crate does not zero it.
+
+## Measurements
+
+CPU time per send and Wasm size are measured in the example Worker
+(ticket 05) and recorded here then.
