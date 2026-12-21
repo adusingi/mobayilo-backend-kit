@@ -82,7 +82,7 @@ async fn start(
             let body = object(*stripe.lock().unwrap()).to_string().into_bytes();
             fetched_tx.send(()).unwrap();
             go_finish.await.unwrap();
-            Some(body)
+            Some((200, body))
         };
         if kind == REFRESH {
             refresh_subscription(&pool, APP, "cus_user", "sub_1", at, fetch)
@@ -216,7 +216,7 @@ async fn check(
         }
         let body = object(last).to_string().into_bytes();
         let refresh = refresh_subscription(&pool, APP, "cus_user", "sub_1", NOW, async |_: &_| {
-            Some(body)
+            Some((200, body))
         });
         assert_eq!(refresh.await.answer, Answer::Accept);
         let rows = stored(&pool).await;

@@ -141,7 +141,7 @@ async fn r_m1_both_endpoints_accept_every_event_of_the_other_product() {
 
         let raw = event(&id, kind, DAHLIA, object.clone());
         let fresh = subscription_object("active").to_string().into_bytes();
-        let fetch = async |_: &stripe_protocol::Request| Some(fresh.clone());
+        let fetch = async |_: &stripe_protocol::Request| Some((200, fresh.clone()));
         let header = sign(&raw);
         let subscription = handle_subscription_event(pool, app, &raw, &header, NOW, fetch);
         let answer = subscription.await.answer;

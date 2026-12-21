@@ -22,8 +22,9 @@ pub enum HoldReason {
     UnknownPrice,
     /// The subscription contradicts the host's customer row.
     Mismatch(Mismatch),
-    /// The answer is Stripe JSON, but not a subscription this crate can
-    /// use: another shape or status, no marker, or another id.
+    /// The answer is a 2xx subscription object, but not one this crate can
+    /// use: another shape or status, no marker, or another id. An error
+    /// answer of Stripe is never this: it is an `Err`.
     Unreadable,
 }
 
@@ -42,16 +43,21 @@ pub enum RefreshOutcome {
     Hold(HoldReason, SubscriptionBatch),
 }
 
-/// Decides a refresh from Stripe's answer `raw` to `pending.request()`
+/// Decides a refresh from Stripe's answer to `pending.request()`
 /// ([`crate::subscription_lookup_request`], made from the binding that
 /// [`crate::sql::select_customer`] read BEFORE the fetch, exactly as for
-/// an event). `now` is the host's time, for audit only.
+/// an event): its HTTP `status` and its body `raw`. `now` is the host's
+/// time, for audit only.
 ///
-/// `Err` means the answer is not a readable Stripe answer (for example a
-/// cut-off body) or the host's input is wrong: show a temporary error and
-/// try again later, not in a loop.
+/// `Err` means the answer is not a subscription object: a status other
+/// than 2xx or Stripe's error JSON ([`Error::ProviderAnswer`], for example
+/// a 429, a 5xx or a 401), a cut-off body, or wrong host input. Nothing is
+/// written and the row keeps asking for a refresh: show a temporary error
+/// and try again later, not in a loop. Only a 2xx subscription that cannot
+/// be stored is a [`RefreshOutcome::Hold`] (finding F1).
 pub fn decide_refresh(
     pending: &PendingLookup,
+    status: u16,
     raw: &[u8],
     ownership: Ownership<'_>,
     known_prices: &[&str],
@@ -59,7 +65,7 @@ pub fn decide_refresh(
 ) -> Result<RefreshOutcome, Error> {
     let binding = pending.binding();
     let hold = |reason| RefreshOutcome::Hold(reason, hold_subscription(binding));
-    let Ok(fact) = read_answer(raw, pending, ownership)? else {
+    let Ok(fact) = read_answer(status, raw, pending, ownership)? else {
         return Ok(hold(HoldReason::Unreadable));
     };
     Ok(match decide(binding, &fact, known_prices, now, None)? {

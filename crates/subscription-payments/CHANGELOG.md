@@ -3,12 +3,21 @@ type: Changelog
 title: subscription-payments changelog
 description: Changes of the subscription-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:29:32+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 14 (final reviews)
+
+- An error answer of Stripe is a failure, never a hold (F1):
+  `parse_subscription_from_own_stripe_call(status, raw, &pending, ownership)` and
+  `decide_refresh(&pending, status, raw, ownership, known_prices, now)` take the
+  HTTP status. A status other than 2xx, or a body whose `object` is not
+  `subscription`, is the new `Error::ProviderAnswer` (`answer()` is `Retry`);
+  nothing is written. `HoldReason::Unreadable` is only a 2xx subscription.
 
 ### Ticket 13 (third-round review)
 

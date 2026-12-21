@@ -3,7 +3,7 @@ type: Guide
 title: subscription-payments
 description: Monthly Stripe subscriptions for Rust and Cloudflare Workers — verify first, decide on a fresh lookup, store one guarded row per subscription in D1 or SQLite, and one access rule.
 tags: [rust, payments, stripe, subscriptions, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:29:32+09:00" }
 ---
 
 # subscription-payments
@@ -41,9 +41,12 @@ SQLite are supported. PostgreSQL is not supported in this release.**
   returns to `incomplete`, and `current_period_start` only moves forward. If
   nothing decides, the row is `unsettled` and `access` answers `RefreshFirst`
   (never `Denied`); `decide_refresh` settles it.
-- **A refresh always ends.** `decide_refresh` reads Stripe's answer and gives a
-  batch in every case: `Apply`, or `Hold` when the answer cannot be stored (a price
-  you do not sell, a contradiction, a shape the crate does not read). `Hold` marks
+- **A refresh always ends.** `decide_refresh` reads Stripe's 2xx subscription and
+  gives a batch in every case: `Apply`, or `Hold` when it cannot be stored (a price
+  you do not sell, a contradiction, a shape the crate does not read). An error
+  answer (a status other than 2xx, or Stripe's error JSON: a 429, a 5xx, a 401) is
+  `Err(Error::ProviderAnswer)`: nothing is written and the row still asks for a
+  refresh. `Hold` marks
   the row `held`: `access` then judges the stored state alone and never asks for a
   refresh of it, so a row costs at most one Stripe call per write. The next write
   clears `held`. Every batch reads back the row's `unsettled` and `held` flags in
@@ -108,7 +111,9 @@ README.
      `query.binding(|column| /* the row's value of that column */)?`.
    - `let pending = subscription_lookup_request(binding)`; send
      `pending.request()`; on a transport failure answer 500.
-     `parse_subscription_from_own_stripe_call(&body, &pending, ownership)`.
+     `parse_subscription_from_own_stripe_call(status, &body, &pending, ownership)`
+     with the HTTP status of the answer: a non-2xx answer is a failure
+     (`Err`, answer 500).
    - `decide_lifecycle(&event, &fresh, known_prices, now)`: `Ignore` → 200;
      `Review` → 200 and alert; `Apply(batch)` → one `db.batch(..)` → 200, or 500 if
      it fails. More than one row in the last result: a duplicate, alert.
@@ -118,9 +123,10 @@ README.
    `access(&rows, now, grace, PastDuePolicy::default())`. On `RefreshFirst`, for
    each row that is unsettled or over its period: `sql::select_customer(customer,
    subscription)` and its binding, `subscription_lookup_request(binding)`, the
-   fetch, then `decide_refresh(&pending, &body, ownership, known_prices, now)` and
-   its batch (`Apply` or `Hold`; on `Hold`, alert an operator); then check again,
-   once. If the refresh fails (`Err`, or the transport), show a temporary error
+   fetch, then `decide_refresh(&pending, status, &body, ownership, known_prices,
+   now)` and its batch (`Apply` or `Hold`; on `Hold`, alert an operator); then check
+   again, once. A non-2xx answer is a failure. If the refresh fails (`Err`, which
+   includes every error answer of Stripe, or the transport), show a temporary error
    rather than a denial, and do not refresh in a loop. `sql::SELECT_HELD_SUBSCRIPTIONS`
    lists the held rows for the operator.
 6. **Portal.** `portal_request(PortalRequest { customer_id, origin, return_path })`.
