@@ -1,3 +1,12 @@
+//! Contract tests of the public API: request building, signature checks and
+//! top-up facts, with payloads signed at test time.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails loudly on an unexpected error; that is the intent"
+)]
+
 use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -124,7 +133,7 @@ fn ownership_cannot_overwrite_purchase_identity_but_consumer_markers_work() {
     ));
 
     let request = build(Ownership {
-        metadata_key: "mobayilo_application",
+        metadata_key: "example_app",
         metadata_value: "rust_personal_payments_v1",
     })
     .unwrap();
@@ -136,7 +145,7 @@ fn ownership_cannot_overwrite_purchase_identity_but_consumer_markers_work() {
     assert!(
         request
             .body
-            .contains("mobayilo_application%5D=rust_personal_payments_v1")
+            .contains("example_app%5D=rust_personal_payments_v1")
     );
 }
 
