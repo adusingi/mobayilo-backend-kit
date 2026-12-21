@@ -37,8 +37,9 @@
 //! Time: the host binds `now` in Unix **seconds**, below
 //! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
 //! `Math.floor(Date.now() / 1000)`); a builder refuses milliseconds. The
-//! redeem claim and the sign-out read the time of the database instead, so
-//! a delayed batch cannot use a stale clock.
+//! redeem claim, the expiry of the new session (the clock of the database
+//! plus a [`crate::SessionLifetime`]) and the sign-out read the time of the
+//! database instead, so a delayed batch cannot use a stale clock.
 //!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement uses every
 //! number from 1 to its parameter count.

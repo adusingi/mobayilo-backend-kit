@@ -3,12 +3,46 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:46:56+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+The contract is frozen for the first release (README, "Contract status").
+
+### Changed (security review 10, ticket 12)
+
+- **Codes are rationed (M1).** `SendLimits::default()` allows 3 emails with a code
+  per address and per principal a day (was 10) and 1 000 for the whole app an hour
+  (`with_app_code_mails_per_hour`, `DEFAULT_APP_CODE_MAILS_PER_HOUR`). New
+  `CodePolicy` (`Rationed`, `LinkOnly`) and `with_code_policy`. `RECORD_SEND` has 13
+  parameters (`?13` the app ration; `LinkOnly` binds 0 for `?11` and `?13`). New
+  index `passwordless_sends_codes`. `decide`: any single row other than `1` sends the
+  link only (was a refusal for an unexpected value); more than one row or an error
+  still refuses.
+- **Sign out everywhere ends open challenges (L1).** `retire_principal_sessions`
+  returns `[Statement; 2]` for one batch: `RETIRE_PRINCIPAL_SESSIONS` and the new
+  `CONSUME_PRINCIPAL_CHALLENGES`.
+- **Lifetimes in seconds with hard maxima (L2, N3).** `SessionRotation::lifetime:
+  SessionLifetime` (1 s to `MAX_SESSION_LIFETIME`, 400 days) replaces
+  `requested_expires_at`; `INSERT_SIGNED_IN_SESSION` sets the expiry to the database
+  clock plus `?6`. `ChallengePolicy::new` refuses a lifetime above
+  `MAX_CHALLENGE_LIFETIME` (1 hour).
+- **The crate reads the confirm request (L3).** `sql::open_confirm(app, purpose,
+  method, query, now)` takes the raw query and opens the page only for `GET`;
+  `LinkConfirmation::from_post(method, cookie_header, form_body)` replaces
+  `LinkConfirmation::new` and parses the raw `Cookie` header and form body (cookie
+  and form nonces are distinct internal types). New `Error::InvalidRequest`;
+  `OpenConfirm::identifier`, `OpenConfirm::link_token`,
+  `LinkConfirmation::clear_cookie`. `LinkConfirmation` has no lifetime parameter.
+- **One confirm cookie per challenge (N5).** `CONFIRM_COOKIE_PREFIX` plus the
+  challenge id replaces `CONFIRM_COOKIE`.
+- **Documentation.** `decide` states that it trusts its input (N1). README: bounds
+  for any 24-hour window and the formula for N accounts (N2, M1), confirm-page
+  guidance (button names the address, double-click, mail scanners, logs, clocks;
+  L4, N4), "Risks you accept".
 
 ### Changed (security review 08, ticket 10)
 
