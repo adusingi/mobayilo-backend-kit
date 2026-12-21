@@ -1,3 +1,10 @@
+//! Consumer test: renders a sign-in email through the public API only.
+
+#![allow(
+    clippy::expect_used,
+    reason = "a test fails loudly on an unexpected error; that is the intent"
+)]
+
 use passwordless_email::{Branding, Email, SignIn, render};
 
 struct PendingDelivery {
