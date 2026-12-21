@@ -42,7 +42,7 @@ ticket can change. The owner decisions D1 to D7 are in [the map](map.md).
 
 - **Decision:** the application gives a duration, at most 400 days. The database adds it to its own clock. A sign-in challenge lives at most 1 hour.
 - **Reason:** an end time in milliseconds made a session that never ended (third review, finding L2).
-- **Note:** the worker of ticket 12 chose this form. The CTO session reviews it at the merge of ticket 12.
+- **Note:** the worker of ticket 12 chose this form. The CTO session reviewed and accepted it at the merge of ticket 12.
 
 ## Payments (`topup-payments`, `subscription-payments`)
 
