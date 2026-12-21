@@ -9,15 +9,23 @@
 )]
 
 mod binding;
+mod disputes;
 mod endpoints;
 mod exactly_once;
+mod file_db;
 mod ordering;
 mod past_due;
 mod prune;
 mod refunds;
+mod revision;
+mod settle;
+mod subscription_rows;
 mod subscriptions;
+mod terminal;
+mod window;
 
 use crate::{initialize, run, run_batch};
+use file_db::file_db;
 use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -29,6 +37,7 @@ use std::str::FromStr;
 use std::time::Duration;
 use stripe_protocol::sql::Statement;
 use stripe_protocol::{Ownership, ReturnOrigin, SupportedVersion, verify_topup_event};
+use subscription_rows::{binding_at, stored_subscriptions};
 use topup_payments::sql::{self, Plan, plan_event};
 use topup_payments::{PreparePurchase, PurchaseRecord, prepare_purchase};
 
@@ -140,48 +149,6 @@ fn planned_lookup(object: &Value) -> Vec<Statement> {
     topup_payments::sql::plan_lookup(&lookup, NOW)
         .unwrap()
         .into_statements()
-}
-
-/// A file database with the given number of independent connections.
-struct FileDb {
-    pools: Vec<SqlitePool>,
-    _directory: Directory,
-}
-
-struct Directory(PathBuf);
-
-impl Drop for Directory {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-async fn file_db(connections: usize) -> FileDb {
-    let mut bytes = [0_u8; 8];
-    getrandom::fill(&mut bytes).unwrap();
-    let name: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    let directory = Directory(std::env::temp_dir().join(format!("payments-sqlite-{name}")));
-    std::fs::create_dir(&directory.0).unwrap();
-    let path = directory.0.join("payments.sqlite3");
-    let mut pools = Vec::new();
-    for _ in 0..connections {
-        let options = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))
-            .unwrap()
-            .create_if_missing(true)
-            .foreign_keys(true)
-            .busy_timeout(Duration::from_secs(10));
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect_with(options)
-            .await
-            .unwrap();
-        pools.push(pool);
-    }
-    prepare(&pools[0]).await;
-    FileDb {
-        pools,
-        _directory: directory,
-    }
 }
 
 /// An in-memory database with one connection, for many sequential orders.

@@ -8,6 +8,7 @@
 //! every change of Stripe's state interleave in all orders, and the host
 //! clocks of the deliveries disagree.
 
+mod gaps;
 mod schedules;
 
 use super::*;
@@ -15,7 +16,7 @@ use crate::{SubscriptionApp, handle_subscription_event, refresh_subscription};
 use schedules::{Step, sampled, schedules};
 use std::sync::{Arc, Mutex};
 use stripe_protocol::Answer;
-use subscription_payments::sql::{insert_customer, select_user_subscriptions};
+use subscription_payments::sql::insert_customer;
 use subscription_payments::{Access, PastDuePolicy, Status, StoredSubscription, access};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -24,22 +25,31 @@ const DAHLIA: &str = "2026-08-26.dahlia";
 const APP: SubscriptionApp<'static> = SubscriptionApp {
     secrets: &[SECRET],
     ownership: OWNER,
-    known_prices: &["price_pro"],
+    known_prices: &["price_pro", "price_team"],
 };
 const MONTH: i64 = 2_592_000;
+/// A delivery kind that is not an event: the host's refresh, which reads
+/// its row and fetches exactly as a delivery does.
+const REFRESH: &str = "refresh";
 
-/// Stripe's subscription at one moment: its status and its billing period
-/// (0 is the first month, 1 the next one).
+/// Stripe's subscription at one moment: its status, its billing period
+/// (0 is the first month, 1 the next one), its price and whether it ends
+/// at the period end.
 #[derive(Clone, Copy, Debug)]
-struct State(&'static str, i64);
+struct State(&'static str, i64, &'static str, bool);
+
+/// A state on the usual price, not set to end.
+const fn at(status: &'static str, period: i64) -> State {
+    State(status, period, "price_pro", false)
+}
 
 fn object(state: State) -> Value {
     let start = NOW - 100 + state.1 * MONTH;
     json!({"object": "subscription", "id": "sub_1", "customer": "cus_user",
         "metadata": {"user_id": "user_42", "application_owner": "example_app"},
         "livemode": false, "created": NOW - 100, "status": state.0,
-        "cancel_at_period_end": false,
-        "items": {"data": [{"quantity": 1, "price": {"id": "price_pro"},
+        "cancel_at_period_end": state.3,
+        "items": {"data": [{"quantity": 1, "price": {"id": state.2},
             "current_period_start": start, "current_period_end": start + MONTH}]}})
 }
 
@@ -74,9 +84,15 @@ async fn start(
             go_finish.await.unwrap();
             Some(body)
         };
-        handle_subscription_event(&pool, APP, &raw, &header, at, fetch)
-            .await
-            .answer
+        if kind == REFRESH {
+            refresh_subscription(&pool, APP, "cus_user", "sub_1", at, fetch)
+                .await
+                .answer
+        } else {
+            handle_subscription_event(&pool, APP, &raw, &header, at, fetch)
+                .await
+                .answer
+        }
     });
     at_fetch.await.unwrap();
     Running {
@@ -88,21 +104,16 @@ async fn start(
 }
 
 async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
-    run(pool, &select_user_subscriptions("user_42"))
+    stored_subscriptions(pool).await
+}
+
+/// The stored price and `cancel_at_period_end` of the row.
+async fn settled_terms(pool: &SqlitePool) -> (String, bool) {
+    let row = sqlx::query("SELECT price_id, cancel_at_period_end FROM subscriptions")
+        .fetch_one(pool)
         .await
-        .unwrap()
-        .iter()
-        .map(|row| StoredSubscription {
-            subscription_id: row.get("subscription_id"),
-            customer_id: row.get("customer_id"),
-            price_id: row.get("price_id"),
-            status: Status::parse(row.get("status")).unwrap(),
-            current_period_end: row.get("current_period_end"),
-            trial_used: row.get::<i64, _>("trial_used") == 1,
-            unsettled: row.get::<i64, _>("unsettled") == 1,
-            past_due_since: row.get("past_due_since"),
-        })
-        .collect()
+        .unwrap();
+    (row.get(0), row.get::<i64, _>(1) == 1)
 }
 
 /// A fresh in-memory database with the subscription schema only.
@@ -198,6 +209,9 @@ async fn check(
             assert_eq!(result, Access::RefreshFirst, "{rows:?} {schedule:?}");
         } else {
             assert_eq!(rows[0].status.as_str(), last.0, "{rows:?} {schedule:?}");
+            if !rows[0].status.terminal() {
+                assert_eq!(settled_terms(&pool).await, (last.2.into(), last.3));
+            }
             assert_eq!(result, expected, "{rows:?} {schedule:?}");
         }
         let body = object(last).to_string().into_bytes();
@@ -220,7 +234,7 @@ async fn check(
 async fn r_m2_a_stale_incomplete_never_denies_a_paying_customer() {
     // The normal Checkout sequence: created (incomplete), then updated
     // (active) after the first invoice is paid.
-    let timeline = [State("incomplete", 0), State("active", 0)];
+    let timeline = [at("incomplete", 0), at("active", 0)];
     let deliveries = [
         ("customer.subscription.created", 0),
         ("customer.subscription.updated", 1),
@@ -234,7 +248,7 @@ async fn r_m2_a_stale_incomplete_never_denies_a_paying_customer() {
 
 #[tokio::test]
 async fn r_m2_a_newer_unpaid_never_loses_to_an_older_active() {
-    let timeline = [State("active", 0), State("unpaid", 0)];
+    let timeline = [at("active", 0), at("unpaid", 0)];
     let deliveries = [
         ("customer.subscription.updated", 0),
         ("customer.subscription.updated", 1),
@@ -247,7 +261,7 @@ async fn r_m2_a_newer_unpaid_never_loses_to_an_older_active() {
 
 #[tokio::test]
 async fn r_m2_a_payment_after_unpaid_restores_access_in_every_order() {
-    let timeline = [State("unpaid", 0), State("active", 0)];
+    let timeline = [at("unpaid", 0), at("active", 0)];
     let deliveries = [
         ("customer.subscription.updated", 0),
         ("customer.subscription.updated", 1),
@@ -261,7 +275,7 @@ async fn r_m2_a_payment_after_unpaid_restores_access_in_every_order() {
 async fn r_m2_renewals_failures_and_recovery_over_two_periods() {
     // A renewal fails (past_due in the next period), then the payment is
     // retried and succeeds. 1,500 random schedules of about 33 million.
-    let timeline = [State("active", 0), State("past_due", 1), State("active", 1)];
+    let timeline = [at("active", 0), at("past_due", 1), at("active", 1)];
     let deliveries = [
         ("customer.subscription.updated", 0),
         ("customer.subscription.updated", 1),

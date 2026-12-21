@@ -95,12 +95,16 @@ ON CONFLICT(payment_id) DO UPDATE SET unsupported = 1, updated_at = excluded.upd
 
 /// Dispute batch, step 2: an open dispute may move to any state; a closed
 /// one (`won`, `lost`, `inquiry_closed`) is final, so a late event cannot
-/// reopen it. `?1` dispute id, `?2` payment id, `?3` currency, `?4` amount,
-/// `?5` status, `?6` now.
+/// reopen it. An unreadable dispute is stored as `open` with no currency
+/// and amount (P-L3); a later readable event fills them in. `?1` dispute
+/// id, `?2` payment id, `?3` currency or NULL, `?4` amount or NULL, `?5`
+/// status, `?6` now.
 pub const UPSERT_DISPUTE: &str = "INSERT INTO topup_disputes \
 (dispute_id, payment_id, currency, amount_minor, status, updated_at) \
 VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
 ON CONFLICT(dispute_id) DO UPDATE SET \
+currency = coalesce(excluded.currency, topup_disputes.currency), \
+amount_minor = coalesce(excluded.amount_minor, topup_disputes.amount_minor), \
 status = CASE WHEN topup_disputes.status = 'open' THEN excluded.status \
 ELSE topup_disputes.status END, updated_at = excluded.updated_at";
 

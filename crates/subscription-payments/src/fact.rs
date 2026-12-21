@@ -105,7 +105,8 @@ impl SubscriptionFact {
         &self.user_id
     }
 
-    /// The price id (`price_...`) of the only item.
+    /// The price id (`price_...`) of the only item; empty for a terminal
+    /// subscription without items (the stored price is then kept).
     pub fn price_id(&self) -> &str {
         &self.price_id
     }
@@ -126,7 +127,9 @@ impl SubscriptionFact {
     }
 
     /// Start of the current billing period, from the subscription item. It
-    /// only moves forward, so it orders two fetched states (R-M2).
+    /// only moves forward, so it orders two fetched states (R-M2). For a
+    /// terminal subscription without items, both period bounds are its end
+    /// (`ended_at`, else `canceled_at`, else `created`).
     pub fn current_period_start(&self) -> i64 {
         self.current_period_start
     }
@@ -151,8 +154,8 @@ impl SubscriptionFact {
 /// [`Error::InvalidProviderFact`]; a shape this crate does not support
 /// (another status, several items, a quantity other than one) is
 /// [`Error::Unsupported`], except for a terminal status (`canceled`,
-/// `incomplete_expired`): it is read from its first item, so an end of
-/// access is never dropped.
+/// `incomplete_expired`): it is read from its first item, or without one
+/// when it has none, so an end of access is never dropped.
 pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
     if string(value, "object")? != "subscription" {
         return Err(Error::InvalidProviderFact);
@@ -164,11 +167,39 @@ pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
         .and_then(Value::as_array)
         .ok_or(Error::InvalidProviderFact)?;
     // A terminal status needs no item data to be honoured (R-L3): the first
-    // item is read only to fill the row, whatever the quantity or count.
+    // item is read only to fill the row, whatever the quantity or count,
+    // and a terminal subscription without items is applied too.
     let item = match items.as_slice() {
-        [item, ..] if status.terminal() => item,
-        [item] if number(item, "quantity")? == 1 => item,
+        [item, ..] if status.terminal() => Some(item),
+        [] if status.terminal() => None,
+        [item] if number(item, "quantity")? == 1 => Some(item),
         _ => return Err(Error::Unsupported),
+    };
+    let (price_id, current_period_start, current_period_end) = match item {
+        Some(item) => (
+            item.get("price")
+                .and_then(|price| price.get("id"))
+                .and_then(Value::as_str)
+                .filter(|value| prefixed_id(value, "price_"))
+                .ok_or(Error::InvalidProviderFact)?
+                .into(),
+            number(item, "current_period_start")?,
+            number(item, "current_period_end")?,
+        ),
+        None => {
+            let ended = [value.get("ended_at"), value.get("canceled_at")]
+                .into_iter()
+                .map(optional_time)
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .flatten()
+                .next();
+            let end = match ended {
+                Some(end) => end,
+                None => number(value, "created")?,
+            };
+            (String::new(), end, end)
+        }
     };
     let fact = SubscriptionFact {
         subscription_id: id(value, "id", "sub_")?,
@@ -180,13 +211,7 @@ pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
             .filter(|value| provider_id(value))
             .ok_or(Error::InvalidProviderFact)?
             .into(),
-        price_id: item
-            .get("price")
-            .and_then(|price| price.get("id"))
-            .and_then(Value::as_str)
-            .filter(|value| prefixed_id(value, "price_"))
-            .ok_or(Error::InvalidProviderFact)?
-            .into(),
+        price_id,
         livemode: value
             .get("livemode")
             .and_then(Value::as_bool)
@@ -195,8 +220,8 @@ pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
         status,
         trial_start: optional_time(value.get("trial_start"))?,
         trial_end: optional_time(value.get("trial_end"))?,
-        current_period_start: number(item, "current_period_start")?,
-        current_period_end: number(item, "current_period_end")?,
+        current_period_start,
+        current_period_end,
         cancel_at_period_end: value
             .get("cancel_at_period_end")
             .and_then(Value::as_bool)

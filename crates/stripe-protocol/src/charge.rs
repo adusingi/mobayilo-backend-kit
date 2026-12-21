@@ -77,6 +77,15 @@ pub enum ChargeChange {
     /// one of ours, the SQL contract withholds its credit and flags it for
     /// review.
     Unsupported,
+    /// A `charge.dispute.*` object with a PaymentIntent but a shape this
+    /// crate does not support. The SQL contract withholds the credit as for
+    /// [`ChargeChange::Unsupported`] and also stores the dispute as open,
+    /// so an operator cannot release the credit while it may be open
+    /// (finding P-L3).
+    UnsupportedDispute {
+        /// The dispute id when the object has one, whatever its prefix.
+        dispute_id: Option<String>,
+    },
 }
 
 /// A refund or dispute fact for one PaymentIntent.
@@ -118,7 +127,11 @@ pub(crate) fn charge_fact(
             }
             refund_failed(object)
         }
-        _ => dispute(object, livemode),
+        _ => dispute(object, livemode).or_else(|| {
+            Some(ChargeChange::UnsupportedDispute {
+                dispute_id: optional_id(object.get("id")).ok().flatten(),
+            })
+        }),
     }
     .unwrap_or(ChargeChange::Unsupported);
     Ok(ChargeFact {

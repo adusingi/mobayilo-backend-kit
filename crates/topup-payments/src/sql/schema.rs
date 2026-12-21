@@ -12,6 +12,7 @@
 /// - `topup_charges`: refund state per PaymentIntent, also for payments that
 ///   no purchase has bound yet (a refund can arrive before the completion).
 /// - `topup_disputes`: disputes per PaymentIntent; a closed state is final.
+///   An unreadable dispute is stored as `open` with no currency and amount.
 /// - `topup_refund_failures`: failed refunds, notices for the operator.
 /// - `topup_receipts`: every stored event and lookup, for audit. Exactly-once
 ///   does not depend on it: the guards are on the purchase row.
@@ -66,8 +67,8 @@ CREATE TABLE IF NOT EXISTS topup_charges (
 CREATE TABLE IF NOT EXISTS topup_disputes (
     dispute_id TEXT PRIMARY KEY,
     payment_id TEXT NOT NULL,
-    currency TEXT NOT NULL,
-    amount_minor INTEGER NOT NULL,
+    currency TEXT,
+    amount_minor INTEGER,
     status TEXT NOT NULL CHECK(status IN ('open', 'won', 'lost', 'inquiry_closed')),
     updated_at INTEGER NOT NULL
 );

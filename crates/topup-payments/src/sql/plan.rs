@@ -223,6 +223,31 @@ fn charge_batch(receipt: Statement, fact: &ChargeFact, cause: &str, now: i64) ->
             ),
             flag(),
         ]),
+        ChargeChange::UnsupportedDispute { dispute_id } => {
+            // Stored as open (the safe side), named by its event when it
+            // has no id; a readable event or an operator closes it (P-L3).
+            let dispute_id = dispute_id
+                .clone()
+                .unwrap_or_else(|| format!("unknown_{cause}"));
+            statements.extend([
+                Statement::new(
+                    MARK_UNSUPPORTED,
+                    vec![payment.into(), Value::flag(fact.livemode), now.into()],
+                ),
+                Statement::new(
+                    UPSERT_DISPUTE,
+                    vec![
+                        Value::Text(dispute_id),
+                        payment.into(),
+                        Value::Null,
+                        Value::Null,
+                        "open".into(),
+                        now.into(),
+                    ],
+                ),
+                flag(),
+            ]);
+        }
     }
     statements.extend(settle(None, Some(payment), cause, now));
     Batch { statements }

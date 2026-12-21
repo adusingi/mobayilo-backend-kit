@@ -3,12 +3,23 @@ type: Changelog
 title: stripe-protocol changelog
 description: Changes of the stripe-protocol crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 13 (third-round review)
+
+The contract is frozen for the first release. No release exists yet: drop and
+recreate every table made by an earlier contract (`sql::SCHEMA` changed). From the
+first release on, every schema change comes with a numbered migration.
+
+- Added `ChargeChange::UnsupportedDispute { dispute_id }`: an unreadable dispute
+  object keeps its id, so the SQL contract can store the dispute as open (P-L3).
+- `sql::Statement` and `sql::Value` `Debug` print the SQL text and the kind and
+  length of each parameter, never a bound value (P-N1).
 
 ### Ticket 11 (second-round review)
 

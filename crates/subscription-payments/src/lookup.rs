@@ -3,23 +3,25 @@
 
 use crate::fact::parse_fact;
 use crate::fields::prefixed_id;
-use crate::{Error, SubscriptionFact, VERSION};
+use crate::{CustomerBinding, Error, PendingLookup, SubscriptionFact, VERSION};
 use serde_json::Value;
 use stripe_protocol::{Ownership, Request};
 
 /// The subscription as Stripe returns it now, for the decision after an
-/// event. It has no public constructor: only
-/// [`parse_subscription_from_own_stripe_call`] makes one, so code cannot
-/// stand an event's own (possibly stale) snapshot in for it by mistake.
+/// event, with the binding that was read before the fetch. It has no
+/// public constructor: only [`parse_subscription_from_own_stripe_call`]
+/// makes one, so code cannot stand an event's own (possibly stale)
+/// snapshot in for it by mistake, nor pair it with a revision read later.
 /// The type cannot prove where the parsed bytes came from (see that
 /// function).
 ///
 /// ```compile_fail
-/// let fresh = subscription_payments::FetchedSubscription { fact: todo!() };
+/// let fresh = subscription_payments::FetchedSubscription { fact: todo!(), binding: todo!() };
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchedSubscription {
     fact: SubscriptionFact,
+    binding: CustomerBinding,
 }
 
 impl FetchedSubscription {
@@ -27,21 +29,16 @@ impl FetchedSubscription {
     pub fn fact(&self) -> &SubscriptionFact {
         &self.fact
     }
-}
 
-/// `GET /v1/subscriptions/{id}`: the request whose answer
-/// [`parse_subscription_from_own_stripe_call`] reads. Send it with the secret key after
-/// every subscription event, before [`crate::decide_lifecycle`].
-pub fn subscription_lookup_request(subscription_id: &str) -> Result<Request, Error> {
-    if !prefixed_id(subscription_id, "sub_") {
-        return Err(Error::InvalidInput);
+    /// The binding of the request whose answer this is.
+    pub fn binding(&self) -> &CustomerBinding {
+        &self.binding
     }
-    Ok(get(format!("/v1/subscriptions/{subscription_id}")))
 }
 
-/// Reads Stripe's answer to `request` (from [`subscription_lookup_request`]).
-/// The subscription must be the one the request names and carry this
-/// application's marker.
+/// Reads Stripe's answer to `pending` (from
+/// [`crate::subscription_lookup_request`]). The subscription must be the
+/// one the request names and carry this application's marker.
 ///
 /// **What this proves, and what it cannot.** It proves that `raw` is a
 /// well-formed subscription of this application with the id the request
@@ -49,30 +46,40 @@ pub fn subscription_lookup_request(subscription_id: &str) -> Result<Request, Err
 /// they are fresh: the event's own `data.object` passes every check, and
 /// storing it brings back the stale-snapshot problem (finding M3). Pass
 /// only the body that the host's own HTTPS client received from
-/// `api.stripe.com` for `request`, sent with the secret key after the
-/// binding was read.
+/// `api.stripe.com` for `pending.request()`.
 pub fn parse_subscription_from_own_stripe_call(
     raw: &[u8],
-    request: &Request,
+    pending: &PendingLookup,
     ownership: Ownership<'_>,
 ) -> Result<FetchedSubscription, Error> {
+    let fact = read_answer(raw, pending, ownership)??;
+    Ok(FetchedSubscription {
+        fact,
+        binding: pending.binding().clone(),
+    })
+}
+
+/// The answer to `pending`: the outer error when the answer is not a
+/// readable JSON answer of the pinned version (the transport or the host
+/// is wrong; retry later), the inner one when Stripe's subscription cannot
+/// be used (its shape, its marker or its id).
+pub(crate) fn read_answer(
+    raw: &[u8],
+    pending: &PendingLookup,
+    ownership: Ownership<'_>,
+) -> Result<Result<SubscriptionFact, Error>, Error> {
     ownership.validate().map_err(|_| Error::InvalidInput)?;
-    let Some(asked) = request
-        .path
-        .strip_prefix("/v1/subscriptions/")
-        .filter(|_| request.method == "GET")
-    else {
-        return Err(Error::InvalidInput);
-    };
-    let value = body(raw, request)?;
+    let value = body(raw, pending.request())?;
     if !crate::event::is_owned(&value, ownership) {
-        return Err(Error::InvalidProviderFact);
+        return Ok(Err(Error::InvalidProviderFact));
     }
-    let fact = parse_fact(&value)?;
-    if fact.subscription_id() != asked {
-        return Err(Error::InvalidProviderFact);
-    }
-    Ok(FetchedSubscription { fact })
+    Ok(parse_fact(&value).and_then(|fact| {
+        if fact.subscription_id() == pending.binding().subscription_id() {
+            Ok(fact)
+        } else {
+            Err(Error::InvalidProviderFact)
+        }
+    }))
 }
 
 /// `GET /v1/subscriptions?customer=..&status=all&limit=100`, one page of a

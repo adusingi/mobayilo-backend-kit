@@ -13,6 +13,7 @@ fn row(status: Status, past_due_since: Option<i64>) -> StoredSubscription {
         current_period_end: NOW + 60 * DAY,
         trial_used: false,
         unsettled: false,
+        held: false,
         past_due_since,
     }
 }
@@ -121,4 +122,27 @@ fn r_n6_a_refused_customer_request_can_be_corrected_under_a_new_key() {
         request("first@example.com", 0),
         Err(Error::InvalidInput)
     ));
+}
+
+#[test]
+fn p_n_a_terminal_subscription_without_items_is_applied() {
+    for status in ["canceled", "incomplete_expired"] {
+        let mut ended = subscription("sub_1", status, NOW - 10);
+        ended["items"]["data"] = json!([]);
+        ended["ended_at"] = json!(NOW - 5);
+        let event = verified(
+            "evt_end",
+            "customer.subscription.deleted",
+            NOW,
+            ended.clone(),
+        );
+        assert_eq!(
+            applied_status(&decide(&event, &ended)).as_deref(),
+            Some(status)
+        );
+    }
+    // A live subscription without items stays unsupported (2xx, alert).
+    let mut live = subscription("sub_1", "active", NOW - 10);
+    live["items"]["data"] = json!([]);
+    assert!(matches!(fetch(&live), Err(Error::Unsupported)));
 }

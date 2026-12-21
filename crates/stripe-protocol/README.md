@@ -3,7 +3,7 @@ type: Guide
 title: stripe-protocol
 description: Stripe webhook signature verification, typed top-up, refund and dispute facts, canonical request encoding and the shared SQL statement type, for Rust and Cloudflare Workers.
 tags: [rust, payments, stripe, webhooks, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
 ---
 
 # stripe-protocol
@@ -34,7 +34,9 @@ database, no runtime. It builds for `wasm32-unknown-unknown` with default featur
   The top-up endpoint never answers 5xx for the subscription endpoint's events.
 - **Refunds and disputes never fail for another application's charge.** They are
   matched by `payment_intent`; no PaymentIntent, or another application's marker, is
-  `Ignored`; a shape this crate does not support is `ChargeChange::Unsupported`.
+  `Ignored`; a shape this crate does not support is `ChargeChange::Unsupported`,
+  or `ChargeChange::UnsupportedDispute` (with the dispute id when it has one) for a
+  dispute event, so the dispute can still be stored as open.
 - **A lookup is not a webhook.** `parse_session_from_own_stripe_call` makes a
   `SessionLookup`, a different type from `VerifiedTopupEvent`, and only as the answer
   to the request the host sent (same session id, or same purchase id for a creation).
@@ -47,7 +49,9 @@ database, no runtime. It builds for `wasm32-unknown-unknown` with default featur
   `ReturnOrigin`. Idempotency keys are `{application}_{kind}_{attempt}`.
   `checkout_request_matches` checks every field that `checkout_request` writes.
 - **No customer data in `Debug`.** `Request` prints the body length only;
-  `VerifiedEnvelope` does not print the object. Errors carry no input.
+  `VerifiedEnvelope` does not print the object; `sql::Statement` and `sql::Value`
+  print the SQL text and the kind of each parameter, never a bound value. Errors
+  carry no input.
 - **Typed answers.** `Error::answer()` gives `Answer::Reject` (400) for a bad
   signature and `Answer::Retry` (5xx) for faults on our side.
 
@@ -96,6 +100,19 @@ fn read(raw: &[u8], header: &str, secrets: &[&[u8]], now: i64) -> Result<(), u16
   supported in this release. A D1 adapter refuses a statement for which
   `Statement::safe_for_d1()` is false (an integer that a JavaScript number would
   round); no statement of the contracts comes near that limit.
+
+## Risks you accept
+
+- **The bytes of "your own" call.** A parser of a lookup answer cannot prove that
+  its bytes came from Stripe. Pass only the body that your own HTTPS call received.
+- **A stale Stripe answer** is not modelled: the crate trusts what Stripe says.
+- **Leaked secrets.** Anyone with a webhook signing secret can sign events. Keep the
+  secrets in Worker secrets and rotate them if they leak.
+- **PostgreSQL is not supported.**
+
+## Contract
+
+The public API is frozen for the first release.
 
 ## Build and test
 

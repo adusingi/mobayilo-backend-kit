@@ -5,12 +5,11 @@
 use super::*;
 use crate::{SubscriptionApp, handle_subscription_event};
 use stripe_protocol::Answer;
-use subscription_payments::sql::{insert_customer, select_user_subscriptions};
+use subscription_payments::sql::insert_customer;
 use subscription_payments::{
-    Access, CustomerBinding, LifecycleIgnore, LifecycleOutcome, PastDuePolicy, Status,
-    StoredSubscription, SubscriptionEvent, access, decide_lifecycle,
-    parse_subscription_from_own_stripe_call, subscription_lookup_request,
-    verify_subscription_event,
+    Access, LifecycleIgnore, LifecycleOutcome, PastDuePolicy, Status, StoredSubscription,
+    SubscriptionEvent, access, decide_lifecycle, parse_subscription_from_own_stripe_call,
+    subscription_lookup_request, verify_subscription_event,
 };
 
 const DAHLIA: &str = "2026-08-26.dahlia";
@@ -39,42 +38,22 @@ async fn with_customer() -> SqlitePool {
 }
 
 async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
-    run(pool, &select_user_subscriptions("user_42"))
-        .await
-        .unwrap()
-        .iter()
-        .map(|row| StoredSubscription {
-            subscription_id: row.get("subscription_id"),
-            customer_id: row.get("customer_id"),
-            price_id: row.get("price_id"),
-            status: Status::parse(row.get("status")).unwrap(),
-            current_period_end: row.get("current_period_end"),
-            trial_used: row.get::<i64, _>("trial_used") == 1,
-            unsettled: row.get::<i64, _>("unsettled") == 1,
-            past_due_since: row.get("past_due_since"),
-        })
-        .collect()
+    stored_subscriptions(pool).await
 }
 
 /// The batch of one event, decided with a state fetched at `fetched_at`
 /// (host time, audit only) after the row's `revision` was read.
-fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64) -> Vec<Statement> {
+pub(super) fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64) -> Vec<Statement> {
     let raw = event("evt_sub", kind, DAHLIA, fresh.clone());
     let SubscriptionEvent::Lifecycle(event) =
         verify_subscription_event(&raw, &sign(&raw), &[SECRET], NOW, OWNER).unwrap()
     else {
         panic!("ours");
     };
-    let request = subscription_lookup_request(event.subscription_id()).unwrap();
+    let pending = subscription_lookup_request(binding_at(event.subscription_id(), revision));
     let body = fresh.to_string().into_bytes();
-    let fresh = parse_subscription_from_own_stripe_call(&body, &request, OWNER).unwrap();
-    let binding = CustomerBinding {
-        customer_id: "cus_user",
-        user_id: "user_42",
-        livemode: false,
-        revision,
-    };
-    match decide_lifecycle(&event, Some(binding), &fresh, PRICES, fetched_at).unwrap() {
+    let fresh = parse_subscription_from_own_stripe_call(&body, &pending, OWNER).unwrap();
+    match decide_lifecycle(&event, &fresh, PRICES, fetched_at).unwrap() {
         LifecycleOutcome::Apply(batch) => batch.statements().to_vec(),
         other => panic!("{other:?}"),
     }

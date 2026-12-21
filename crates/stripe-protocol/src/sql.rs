@@ -18,8 +18,10 @@
 pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
 /// One SQL parameter value. Values are provider ids, amounts and times;
-/// never a secret and never an email.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// never a secret and never an email. A stored request body can hold the
+/// host's free metadata, so `Debug` prints only the kind and the length of
+/// a value, never the value itself (finding P-N1).
+#[derive(Clone, PartialEq, Eq)]
 pub enum Value {
     /// SQL `NULL`.
     Null,
@@ -41,6 +43,16 @@ impl Value {
     }
 }
 
+impl std::fmt::Debug for Value {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Null => formatter.write_str("Null"),
+            Self::Integer(_) => formatter.write_str("Integer(..)"),
+            Self::Text(text) => write!(formatter, "Text({} bytes)", text.len()),
+        }
+    }
+}
+
 impl From<&str> for Value {
     fn from(value: &str) -> Self {
         Self::Text(value.into())
@@ -54,6 +66,8 @@ impl From<i64> for Value {
 }
 
 /// A statement and its parameters, in the order of `?1`, `?2`, ...
+/// `Debug` prints the SQL text and the kind of each parameter, never a
+/// bound value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Statement {
     sql: &'static str,
