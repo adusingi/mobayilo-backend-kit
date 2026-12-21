@@ -2,7 +2,7 @@
 //! M1 (browser binding per challenge) and L1 (session lifetime).
 
 use super::*;
-use crate::{RedeemOutcome, link_target, redeem_and_rotate};
+use crate::{RedeemOutcome, confirm_page, redeem_and_rotate};
 
 /// M1: the attacker asked for the victim's address from his own browser and
 /// kept the pending cookie. The victim then asked from hers. The victim's
@@ -36,12 +36,11 @@ async fn m1_the_code_works_only_in_the_browser_that_asked_for_it() {
 async fn m1_a_link_in_another_browser_needs_the_confirmed_address() {
     let fixture = Fixture::new("m1-link").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
-    let now = now_unix_seconds();
-    let id = issued.record.identifier();
-    let shown = link_target(&fixture.first, "app-a", "sign-in", id, now).await;
-    assert_eq!(shown.as_deref(), Some("principal-a"));
     for unconfirmed in ["", "principal-b"] {
-        let outcome = redeem_and_rotate(&fixture.first, &keys(), link(&issued, unconfirmed)).await;
+        let page = confirm(&fixture.first, &issued).await;
+        assert_eq!(page.principal, "principal-a");
+        let request = posted(&issued, unconfirmed, &page.nonce, &page.nonce);
+        let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
         assert!(matches!(outcome, RedeemOutcome::Refused));
     }
     assert_eq!(
@@ -49,22 +48,70 @@ async fn m1_a_link_in_another_browser_needs_the_confirmed_address() {
         0,
         "never compared"
     );
-    let confirmed = redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await;
+    let page = confirm(&fixture.first, &issued).await;
+    let confirmed = redeem_and_rotate(&fixture.first, &keys(), link(&issued, &page)).await;
     assert!(matches!(confirmed, RedeemOutcome::Authenticated(_)));
-    let after = link_target(&fixture.first, "app-a", "sign-in", id, now).await;
-    assert_eq!(after, None, "a used link shows no address");
+    let (id, token) = (issued.record.identifier(), issued.secrets.link_token());
+    let now = now_unix_seconds();
+    let after = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
+    assert!(after.is_none(), "a used link shows no address");
+}
+
+/// A1 (review 08): login CSRF. The attacker asks for a link for his own
+/// address and opens its confirm page himself, so he knows the id, the
+/// token, the principal and his own nonce. The victim's browser then
+/// posts these fields cross-site. It carries no `SameSite=Lax` cookie, so
+/// nothing is reserved. If he first made the victim's browser open the
+/// page (a top-level `GET` sets her cookie), he still cannot post her
+/// nonce: he cannot read her page.
+#[tokio::test]
+async fn a1_a_forged_confirm_post_reserves_nothing() {
+    let fixture = Fixture::new("a1").await;
+    let policy = ChallengePolicy::default();
+    let attacker = ask(&fixture.first, "attacker@example.com", policy).await;
+    let his = confirm(&fixture.first, &attacker).await;
+    let who = his.principal.as_str();
+    let forged = [
+        posted(&attacker, who, "", &his.nonce),
+        posted(&attacker, who, "", ""),
+    ];
+    for request in forged {
+        let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
+        assert!(matches!(outcome, RedeemOutcome::Refused));
+    }
+    let hers = confirm(&fixture.first, &attacker).await;
+    let forged = [
+        posted(&attacker, who, &hers.nonce, &his.nonce),
+        posted(&attacker, who, "", &his.nonce),
+        posted(&attacker, who, &his.nonce, &his.nonce),
+    ];
+    for request in forged {
+        let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
+        assert!(matches!(outcome, RedeemOutcome::Refused));
+    }
+    assert_eq!(link_attempts(&fixture.first, &attacker).await, 0);
+    assert_eq!(counts(&fixture.first, &attacker).await, (0, 0, 0));
+    // The page that the browser opened itself works, once.
+    let own = redeem_and_rotate(&fixture.first, &keys(), link(&attacker, &hers)).await;
+    assert!(matches!(own, RedeemOutcome::Authenticated(_)));
 }
 
 /// N2 (review 08): someone who has only the challenge id (for example from
-/// a log that keeps `id=` and drops `token=`) uses up the link attempts,
-/// but the code of the browser that asked still works.
+/// a log that keeps `id=` and drops `token=`) cannot open the confirm page,
+/// see the principal or reserve anything. And wrong link tokens, even from
+/// a valid confirm page, use up only the link attempts: the code of the
+/// browser that asked still works.
 #[tokio::test]
 async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
     let fixture = Fixture::new("n2").await;
     let issued = ask(&fixture.first, "principal-a", ChallengePolicy::default()).await;
+    let (id, now) = (issued.record.identifier(), now_unix_seconds());
     let wrong = "0".repeat(64);
-    for _ in 0..6 {
-        let mut request = link(&issued, "principal-a");
+    let stranger = confirm_page(&fixture.first, "app-a", "sign-in", id, &wrong, now).await;
+    assert!(stranger.is_none(), "the id alone opens no confirm page");
+    for _ in 0..5 {
+        let page = confirm(&fixture.first, &issued).await;
+        let mut request = link(&issued, &page);
         if let Presented::Link { token, .. } = &mut request.presented {
             *token = &wrong;
         }
@@ -73,6 +120,9 @@ async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
     }
     assert_eq!(link_attempts(&fixture.first, &issued).await, 5);
     assert_eq!(attempts(&fixture.first, &issued).await, 0);
+    let token = issued.secrets.link_token();
+    let used_up = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
+    assert!(used_up.is_none(), "a used-up link opens no confirm page");
     let owner = code(&issued, issued.secrets.code());
     let outcome = redeem_and_rotate(&fixture.first, &keys(), owner).await;
     assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));

@@ -19,20 +19,13 @@ AND EXISTS (SELECT 1 FROM passwordless_sends WHERE app = ?1 AND challenge_id = ?
 /// send. `?1` app, `?2` purpose, `?3` identifier, `?4` principal,
 /// `?5` code digest, `?6` link digest, `?7` pending-session digest,
 /// `?8` expires at, `?9` attempt limit (for the code, and separately for
-/// the link).
+/// the link), `?10` link lookup digest.
 pub const INSERT_CHALLENGE: &str = "INSERT INTO passwordless_challenges \
-(app, purpose, identifier, principal, revision, code_digest, link_digest, \
+(app, purpose, identifier, principal, revision, code_digest, link_digest, link_lookup, \
 session_digest, expires_at, attempts, attempt_limit, link_attempts, link_attempt_limit, \
 consumed_at, claim_digest, reservation) \
-SELECT ?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8, 0, ?9, 0, ?9, NULL, NULL, NULL \
+SELECT ?1, ?2, ?3, ?4, 0, ?5, ?6, ?10, ?7, ?8, 0, ?9, 0, ?9, NULL, NULL, NULL \
 WHERE EXISTS (SELECT 1 FROM passwordless_sends WHERE app = ?1 AND challenge_id = ?3)";
-
-/// The confirm page of a link: the principal to show, while the challenge
-/// can still be used. It reads no digest and compares nothing.
-/// `?1` app, `?2` purpose, `?3` identifier, `?4` now. Returns `principal`.
-pub const SELECT_LINK_TARGET: &str = "SELECT principal FROM passwordless_challenges \
-WHERE app = ?1 AND purpose = ?2 AND identifier = ?3 AND consumed_at IS NULL \
-AND expires_at > ?4 AND link_attempts < link_attempt_limit";
 
 /// Redeem, step 1: the claim. Consumes the challenge only if it is still
 /// unconsumed and unexpired **at the time of the database when the batch
@@ -130,27 +123,10 @@ pub fn issue<'a>(
                 Value::Blob(record.session_digest()),
                 Value::Integer(record.expires_at()),
                 Value::Integer(i64::from(record.attempt_limit())),
+                Value::Blob(&record.link_lookup),
             ],
         ),
     ]
-}
-
-/// [`SELECT_LINK_TARGET`] with its parameters.
-pub fn select_link_target<'a>(
-    app: &'a str,
-    purpose: &'a str,
-    identifier: &'a str,
-    now: i64,
-) -> Statement<'a> {
-    Statement::new(
-        SELECT_LINK_TARGET,
-        vec![
-            Value::Text(app),
-            Value::Text(purpose),
-            Value::Text(identifier),
-            Value::Integer(now),
-        ],
-    )
 }
 
 /// One redemption: it owns the [`ConsumeProposal`], so a proposal builds

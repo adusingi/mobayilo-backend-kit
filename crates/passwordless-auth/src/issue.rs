@@ -58,9 +58,7 @@ pub fn issue(
     validate_scope(app)?;
     validate_scope(principal)?;
     validate_scope(purpose)?;
-    if now < 0 {
-        return Err(Error::InvalidPolicy);
-    }
+    validate_now(now)?;
     let lifetime = i64::try_from(policy.lifetime().as_secs()).map_err(|_| Error::InvalidPolicy)?;
     let expires_at = now.checked_add(lifetime).ok_or(Error::InvalidPolicy)?;
     let identifier = generate_identifier()?;
@@ -76,6 +74,7 @@ pub fn issue(
         purpose: purpose.to_owned(),
         code_digest: digest(&keys.code, &code),
         link_digest: digest(&keys.link, &link),
+        link_lookup: session_digest(&link),
         session_digest: session_digest(&pending),
         identifier,
         expires_at,
@@ -94,4 +93,14 @@ pub(crate) fn validate_scope(value: &str) -> Result<(), Error> {
             .bytes()
             .all(|byte| byte.is_ascii_graphic() && byte != 0);
     valid.then_some(()).ok_or(Error::InvalidScope)
+}
+
+/// `now` must be Unix seconds: not negative and below
+/// [`crate::LATEST_UNIX_SECONDS`]. A value in milliseconds (`Date.now()`)
+/// is refused, so the mistake fails closed.
+pub(crate) fn validate_now(now: i64) -> Result<(), Error> {
+    (0..crate::LATEST_UNIX_SECONDS)
+        .contains(&now)
+        .then_some(())
+        .ok_or(Error::InvalidPolicy)
 }

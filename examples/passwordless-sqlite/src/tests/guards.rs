@@ -5,7 +5,7 @@ use super::*;
 use crate::redeem::reserved_row;
 use crate::store::bound;
 use crate::{RedeemOutcome, redeem_and_rotate, run_batch};
-use passwordless_auth::sql::{self, SessionRotation};
+use passwordless_auth::sql::{self, LinkConfirmation, SessionRotation};
 use passwordless_auth::{Verdict, evaluate, session_digest};
 
 /// Moves the challenge of `issued` into the past: it expired 10 s ago.
@@ -90,16 +90,12 @@ async fn a5_a_redeem_batch_on_an_expired_challenge_changes_nothing() {
 async fn a5_an_expired_link_reserves_nothing_and_counts_no_attempt() {
     let fixture = Fixture::new("a5-link").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
+    let page = confirm(&fixture.first, &issued).await;
     expire(&fixture.first, &issued).await;
-    let reserve = sql::reserve_link(
-        "app-a",
-        "sign-in",
-        issued.record.identifier(),
-        issued.secrets.link_token(),
-        "principal-a",
-        now_unix_seconds(),
-    )
-    .unwrap();
+    let id = issued.record.identifier();
+    let token = issued.secrets.link_token();
+    let confirmation = LinkConfirmation::new(id, token, &page.principal, &page.nonce, &page.nonce);
+    let reserve = sql::reserve_link("app-a", "sign-in", &confirmation, now_unix_seconds()).unwrap();
     let row = bound(reserve.statement())
         .fetch_optional(&fixture.first)
         .await

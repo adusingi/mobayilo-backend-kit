@@ -19,7 +19,9 @@
 //!    [`reserve_link`]). Each slot is one increment that no statement takes
 //!    back, so at most `attempt_limit` proofs are ever compared. The browser
 //!    binding is in the `WHERE` clause, so a proof from another browser is
-//!    never compared.
+//!    never compared. A link reserves only with the one-time nonce of the
+//!    newest confirm page of the same browser ([`open_confirm`],
+//!    [`LinkConfirmation`]), so a forged cross-site `POST` reserves nothing.
 //! 3. **Redeem** is one atomic batch ([`redeem`]): the claim, then the
 //!    session insert and its cause, which select the claim that the first
 //!    statement wrote, so they do nothing when the claim fails.
@@ -41,6 +43,7 @@ macro_rules! db_now {
 }
 
 mod challenge;
+mod confirm;
 mod reserve;
 mod schema;
 mod sends;
@@ -48,9 +51,9 @@ mod session;
 
 pub use challenge::{
     CONSUME_CHALLENGE, INSERT_AUTHENTICATION_CAUSE, INSERT_CHALLENGE, INSERT_SIGNED_IN_SESSION,
-    Redeem, SELECT_LINK_TARGET, SUPERSEDE_CHALLENGES, SessionRotation, issue, redeem,
-    select_link_target,
+    Redeem, SUPERSEDE_CHALLENGES, SessionRotation, issue, redeem,
 };
+pub use confirm::{LinkConfirmation, OPEN_CONFIRM, OpenConfirm, open_confirm};
 pub use reserve::{
     RESERVE_CODE_ATTEMPT, RESERVE_LINK_ATTEMPT, Reserve, reserve_code, reserve_link,
 };

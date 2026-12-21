@@ -20,7 +20,9 @@ mod redeem;
 mod store;
 
 pub use redeem::redeem_and_rotate;
-pub use store::{IssueRequest, Issued, initialize, issue_challenge, link_target, run_batch};
+pub use store::{
+    ConfirmPage, IssueRequest, Issued, confirm_page, initialize, issue_challenge, run_batch,
+};
 
 /// A database failure whose raw engine text is intentionally not exposed by
 /// this reusable boundary.
@@ -85,14 +87,18 @@ pub enum Presented<'a> {
         code: &'a str,
     },
     /// The link, after the confirm page showed the address and the user
-    /// pressed its button; any browser.
+    /// pressed its button; any browser, but the one that opened that page.
     Link {
-        /// The challenge id from the link.
+        /// The challenge id from the form.
         challenge_id: &'a str,
-        /// The link token from the link.
+        /// The link token from the form.
         token: &'a str,
-        /// The principal that the confirm page showed (see [`link_target`]).
+        /// The principal that the confirm page showed (see [`confirm_page`]).
         shown_principal: &'a str,
+        /// The nonce from the `__Host-sign-in-confirm` cookie (`""`: none).
+        cookie_nonce: &'a str,
+        /// The nonce from the form.
+        form_nonce: &'a str,
     },
 }
 

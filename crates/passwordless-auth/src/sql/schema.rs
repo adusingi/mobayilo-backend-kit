@@ -8,7 +8,10 @@
 ///   no pending row in `browser_sessions`). `attempts` counts code proofs
 ///   and `link_attempts` link proofs, each against its own limit, so link
 ///   guesses by challenge id cannot use up the code of the browser that
-///   asked. `reservation` is the marker of
+///   asked. `link_lookup` is the SHA-256 of the 256-bit link token: only
+///   a holder of the whole link can open its confirm page (like a session
+///   token, it is found by its hash; it cannot be guessed). `confirm_digest` is the SHA-256 of the one-time nonce of the
+///   newest link confirm page. `reservation` is the marker of
 ///   the last reserved attempt. `claim_digest` is the token digest of the
 ///   session that a redemption created; it links the statements of one
 ///   redemption batch.
@@ -27,6 +30,7 @@ CREATE TABLE IF NOT EXISTS passwordless_challenges (
     revision INTEGER NOT NULL,
     code_digest BLOB NOT NULL CHECK(length(code_digest) = 32),
     link_digest BLOB NOT NULL CHECK(length(link_digest) = 32),
+    link_lookup BLOB NOT NULL UNIQUE CHECK(length(link_lookup) = 32),
     session_digest BLOB NOT NULL UNIQUE CHECK(length(session_digest) = 32),
     expires_at INTEGER NOT NULL,
     attempts INTEGER NOT NULL CHECK(attempts >= 0 AND attempts <= attempt_limit),
@@ -37,6 +41,7 @@ CREATE TABLE IF NOT EXISTS passwordless_challenges (
     consumed_at INTEGER,
     claim_digest BLOB UNIQUE CHECK(claim_digest IS NULL OR length(claim_digest) = 32),
     reservation INTEGER,
+    confirm_digest BLOB CHECK(confirm_digest IS NULL OR length(confirm_digest) = 32),
     PRIMARY KEY(app, purpose, identifier)
 );
 CREATE TABLE IF NOT EXISTS browser_sessions (

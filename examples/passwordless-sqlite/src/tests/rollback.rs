@@ -54,7 +54,8 @@ async fn a_unique_cause_failure_rolls_back_the_claim_and_the_session() {
     .execute(&fixture.first)
     .await
     .unwrap();
-    let refused = redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await;
+    let page = confirm(&fixture.first, &issued).await;
+    let refused = redeem_and_rotate(&fixture.first, &keys(), link(&issued, &page)).await;
     assert!(matches!(refused, RedeemOutcome::Refused));
     assert_eq!(counts(&fixture.first, &issued).await, (0, 1, 1));
 }

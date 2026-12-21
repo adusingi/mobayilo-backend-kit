@@ -5,6 +5,7 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
+mod confirm;
 mod known_answers;
 mod limits;
 mod policy;
@@ -52,6 +53,16 @@ fn row(
     }
 }
 
+/// The confirm `POST` of a link, with the same nonce in cookie and form.
+fn confirmed<'a>(
+    identifier: &'a str,
+    token: &'a str,
+    shown: &'a str,
+) -> crate::sql::LinkConfirmation<'a> {
+    let nonce = "c".repeat(64);
+    crate::sql::LinkConfirmation::new(identifier, token, shown, &nonce, &nonce)
+}
+
 /// Reserves one attempt for `code` on `record` and compares it at `now`.
 fn try_code(key: &ChallengeKeys, record: &ChallengeRecord, code: &str, now: i64) -> Verdict {
     let reserve =
@@ -81,15 +92,8 @@ fn code_and_link_are_alternative_proofs_of_one_row() {
         try_code(&key, &record, secrets.code(), 1_001),
         Verdict::Proven(_)
     ));
-    let reserve = crate::sql::reserve_link(
-        "app-a",
-        "sign-in",
-        record.identifier(),
-        secrets.link_token(),
-        "user-1",
-        1_001,
-    )
-    .unwrap();
+    let confirmation = confirmed(record.identifier(), secrets.link_token(), "user-1");
+    let reserve = crate::sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
     let row = row(&reserve, &record, true, 1);
     let Verdict::Proven(proposal) = evaluate(&key, reserve.reserved(row).unwrap(), 1_001) else {
         panic!("the link is proven");
@@ -114,15 +118,8 @@ fn malformed_wrong_and_expired_proofs_give_the_same_refusal() {
         ));
     }
     // A code presented as a link is compared with the link key: refused.
-    let reserve = crate::sql::reserve_link(
-        "app-a",
-        "sign-in",
-        record.identifier(),
-        secrets.code(),
-        "user-1",
-        1_001,
-    )
-    .unwrap();
+    let confirmation = confirmed(record.identifier(), secrets.code(), "user-1");
+    let reserve = crate::sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
     let row = row(&reserve, &record, true, 1);
     assert!(matches!(
         evaluate(&key, reserve.reserved(row).unwrap(), 1_001),
@@ -168,15 +165,8 @@ fn a_link_reservation_accepts_only_the_shown_principal_and_identifier() {
         (record.identifier(), "user-2"),
         ("12345678-1234-4234-8234-123456789abc", "user-1"),
     ] {
-        let reserve = crate::sql::reserve_link(
-            "app-a",
-            "sign-in",
-            identifier,
-            secrets.link_token(),
-            shown,
-            1_001,
-        )
-        .unwrap();
+        let confirmation = confirmed(identifier, secrets.link_token(), shown);
+        let reserve = crate::sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
         let row = row(&reserve, &record, true, 1);
         assert!(reserve.reserved(row).is_err());
     }

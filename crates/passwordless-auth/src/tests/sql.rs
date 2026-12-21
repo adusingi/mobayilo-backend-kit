@@ -56,19 +56,13 @@ fn every_builder_binds_every_numbered_parameter() {
     };
     let pending_digest = session_digest(pending.token());
     let code = sql::reserve_code("app-a", "sign-in", &pending_digest, "123456", 1_001).unwrap();
-    let link = sql::reserve_link(
-        "app-a",
-        "sign-in",
-        record.identifier(),
-        "ab",
-        "user-1",
-        1_001,
-    )
-    .unwrap();
+    let confirmation = confirmed(record.identifier(), "ab", "user-1");
+    let link = sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
     let mut statements: Vec<&Statement<'_>> = Vec::new();
     let issue_first = sql::issue(&record, &send, Some(&digest), 1_000);
     let issue_again = sql::issue(&record, &send, None, 1_000);
-    let link_target = sql::select_link_target("app-a", "sign-in", record.identifier(), 1_001);
+    let confirm = sql::open_confirm("app-a", "sign-in", record.identifier(), "ab", 1_001).unwrap();
+    let link_target = confirm.statement();
     let redeem = sql::redeem(proposal, &rotation);
     let redeem = redeem.statements();
     let signed_in = sql::select_signed_in_session("app-a", &digest, 1_001);
@@ -92,7 +86,7 @@ const STATEMENTS: &[&str] = &[
     sql::INSERT_CHALLENGE,
     sql::RESERVE_CODE_ATTEMPT,
     sql::RESERVE_LINK_ATTEMPT,
-    sql::SELECT_LINK_TARGET,
+    sql::OPEN_CONFIRM,
     sql::CONSUME_CHALLENGE,
     sql::INSERT_SIGNED_IN_SESSION,
     sql::INSERT_AUTHENTICATION_CAUSE,
@@ -147,4 +141,6 @@ fn only_a_reservation_returns_a_proof_digest() {
     }
     assert!(sql::RESERVE_CODE_ATTEMPT.contains("session_digest = ?3"));
     assert!(sql::RESERVE_LINK_ATTEMPT.contains("principal = ?4"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("AND confirm_digest = ?7"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("confirm_digest = NULL"));
 }

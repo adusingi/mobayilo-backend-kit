@@ -29,9 +29,10 @@ async fn independent_connections_code_link_race_creates_one_session() {
     let fixture = Fixture::new("code-link").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let key = keys();
+    let page = confirm(&fixture.first, &issued).await;
     let (first, second) = tokio::join!(
         redeem_and_rotate(&fixture.first, &key, code(&issued, issued.secrets.code())),
-        redeem_and_rotate(&fixture.second, &key, link(&issued, "principal-a")),
+        redeem_and_rotate(&fixture.second, &key, link(&issued, &page)),
     );
     assert_eq!(signed_in(&[&first, &second]), 1);
     assert_eq!(counts(&fixture.first, &issued).await, (1, 1, 1));
@@ -72,12 +73,13 @@ async fn expiry_during_a_lock_wait_refuses() {
 async fn restart_preserves_replay_rejection() {
     let fixture = Fixture::new("restart").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
-    let first = redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await;
+    let page = confirm(&fixture.first, &issued).await;
+    let first = redeem_and_rotate(&fixture.first, &keys(), link(&issued, &page)).await;
     assert!(matches!(first, RedeemOutcome::Authenticated(_)));
     fixture.first.close().await;
     fixture.second.close().await;
     let reopened = fixture.reopen().await;
-    let replay = redeem_and_rotate(&reopened, &keys(), link(&issued, "principal-a")).await;
+    let replay = redeem_and_rotate(&reopened, &keys(), link(&issued, &page)).await;
     assert!(matches!(replay, RedeemOutcome::Refused));
     reopened.close().await;
 }

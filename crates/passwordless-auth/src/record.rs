@@ -55,6 +55,7 @@ pub struct ChallengeRecord {
     pub(crate) identifier: String,
     pub(crate) code_digest: ProofDigest,
     pub(crate) link_digest: ProofDigest,
+    pub(crate) link_lookup: [u8; 32],
     pub(crate) session_digest: [u8; 32],
     pub(crate) expires_at: i64,
     pub(crate) attempt_limit: u32,

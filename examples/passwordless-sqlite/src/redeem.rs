@@ -53,6 +53,7 @@ pub(crate) async fn redeem_inner(
     let TestHook::None = hook;
     let (app, purpose) = (request.app, request.purpose);
     let pending_digest;
+    let confirmation;
     let reserve = match request.presented {
         Presented::Code {
             pending_token,
@@ -65,14 +66,18 @@ pub(crate) async fn redeem_inner(
             challenge_id,
             token,
             shown_principal,
-        } => sql::reserve_link(
-            app,
-            purpose,
-            challenge_id,
-            token,
-            shown_principal,
-            now_unix_seconds(),
-        ),
+            cookie_nonce,
+            form_nonce,
+        } => {
+            confirmation = sql::LinkConfirmation::new(
+                challenge_id,
+                token,
+                shown_principal,
+                cookie_nonce,
+                form_nonce,
+            );
+            sql::reserve_link(app, purpose, &confirmation, now_unix_seconds())
+        }
     }
     .ok()?;
     // Unit 1: the reservation, committed on its own. No row: nothing to compare.

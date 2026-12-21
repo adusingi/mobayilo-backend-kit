@@ -105,6 +105,7 @@ async fn eight_parallel_redemptions_of_one_challenge_create_one_session() {
     let fixture = Fixture::new("eight-way").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let key = keys();
+    let page = confirm(&fixture.first, &issued).await;
     let attempt = |index: usize| {
         let pool = if index.is_multiple_of(2) {
             &fixture.first
@@ -112,7 +113,7 @@ async fn eight_parallel_redemptions_of_one_challenge_create_one_session() {
             &fixture.second
         };
         let request = if index.is_multiple_of(3) {
-            link(&issued, "principal-a")
+            link(&issued, &page)
         } else {
             code(&issued, issued.secrets.code())
         };

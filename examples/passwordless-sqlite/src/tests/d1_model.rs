@@ -142,7 +142,7 @@ fn attack(issued: &Issued, wrong: usize) -> Vec<Guess> {
 }
 
 /// A small deterministic generator (no extra dependency).
-fn lcg(seed: u64) -> impl FnMut(&[usize]) -> usize {
+pub(super) fn lcg(seed: u64) -> impl FnMut(&[usize]) -> usize {
     let mut state = seed;
     move |_| {
         state = state
