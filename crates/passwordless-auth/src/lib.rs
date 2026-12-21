@@ -50,7 +50,8 @@ pub use record::{ChallengePolicy, ChallengeRecord};
 pub use reservation::{Reservation, ReservedRow};
 pub use session::{MAX_SESSION_LIFETIME, SessionLifetime, csrf_matches, session_digest};
 pub use web::{
-    CONFIRM_COOKIE_PREFIX, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie,
+    CONFIRM_COOKIE_PREFIX, MAX_CONFIRM_FORM_BYTES, MAX_COOKIE_HEADER_BYTES, PENDING_COOKIE,
+    clear_cookie, request_is_same_origin, set_cookie,
 };
 
 /// The default challenge lifetime: ten minutes (map decision D3).

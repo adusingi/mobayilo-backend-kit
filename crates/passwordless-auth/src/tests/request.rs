@@ -10,10 +10,11 @@ const ID: &str = "12345678-1234-4234-8234-123456789abc";
 const OTHER_ID: &str = "87654321-4321-4321-9321-cba987654321";
 
 #[test]
-fn l3_a_cookie_header_filled_from_the_form_binds_nothing() {
+fn l3_a_urlencoded_form_or_a_bare_nonce_as_the_cookie_header_binds_nothing() {
     // The review's misuse: the attacker posts his own id, token, principal
-    // and nonce cross-site; a host that hands the form where the cookie
-    // header goes, or the bare nonce, still binds no nonce.
+    // and nonce cross-site; a host that hands a urlencoded form where the
+    // cookie header goes, or the bare nonce, still binds no nonce. A
+    // crafted `text/plain` body is refused (`tests/request_limits.rs`).
     let nonce = "c".repeat(64);
     let body = format!("id={ID}&token=t&principal=user-1&nonce={nonce}");
     for header in [body.as_str(), nonce.as_str(), &format!("nonce={nonce}")] {

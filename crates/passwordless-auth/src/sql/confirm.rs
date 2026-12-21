@@ -5,8 +5,11 @@
 
 use super::{Statement, Value};
 use crate::random::{TOKEN_HEX, generate_secret_hex, valid_identifier};
-use crate::request::{cookie, fields};
-use crate::web::{CONFIRM_COOKIE_PREFIX, clear_cookie, set_cookie};
+use crate::request::{cookie, fields, urlencoded};
+use crate::web::{
+    CONFIRM_COOKIE_PREFIX, MAX_CONFIRM_FORM_BYTES, MAX_COOKIE_HEADER_BYTES, clear_cookie,
+    set_cookie,
+};
 use crate::{DEFAULT_LIFETIME, Error, csrf_matches, session_digest};
 
 /// The confirm page (`GET`): stores the SHA-256 of a fresh one-time nonce
@@ -170,15 +173,21 @@ impl LinkConfirmation {
     /// fields `id`, `token`, `principal` and `nonce`. The cookie nonce comes
     /// only from the header and the form nonce only from the body.
     ///
-    /// A method other than `POST`, a missing or repeated field, an id that
+    /// A method other than `POST`, a body above [`MAX_CONFIRM_FORM_BYTES`]
+    /// or with a byte that a urlencoded form serializer never sends (a raw
+    /// `;`, space, CR or LF), a `Cookie` header above
+    /// [`MAX_COOKIE_HEADER_BYTES`], a missing or repeated field, an id that
     /// is not a challenge id, or a principal that is not 1 to 255 visible
-    /// ASCII bytes: [`Error::InvalidRequest`]; give the neutral refusal.
+    /// ASCII bytes: [`Error::InvalidRequest`]; give the neutral refusal. A
+    /// `Cookie` header with a control byte binds no nonce.
     pub fn from_post(
         method: &str,
         cookie_header: Option<&str>,
         form_body: &str,
     ) -> Result<Self, Error> {
-        if method != "POST" {
+        let too_large = form_body.len() > MAX_CONFIRM_FORM_BYTES
+            || cookie_header.is_some_and(|header| header.len() > MAX_COOKIE_HEADER_BYTES);
+        if method != "POST" || too_large || !urlencoded(form_body) {
             return Err(Error::InvalidRequest);
         }
         let names = ["id", "token", "principal", "nonce"];

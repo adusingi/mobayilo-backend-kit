@@ -18,6 +18,12 @@ The contract is frozen for the first release (README, "Contract status").
   is replaced by `IssuedChallenge::decide(self, rows)`, which takes no limits: the
   `SendLimits` of the `SendSubject` that built the issue batch are the only source
   of the code policy. A second, different value no longer compiles.
+- **The confirm `POST` reads only what a browser sends (N1, N2).**
+  `LinkConfirmation::from_post` refuses a body with a byte that a urlencoded form
+  serializer never sends (a raw `;`, space, CR or LF), a body above
+  `MAX_CONFIRM_FORM_BYTES` (4 KiB) and a `Cookie` header above
+  `MAX_COOKIE_HEADER_BYTES` (32 KiB). A `Cookie` header with a control byte binds
+  no nonce. A crafted `text/plain` body passed as the header binds nothing.
 
 ### Changed (security review 10, ticket 12)
 

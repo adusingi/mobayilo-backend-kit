@@ -10,6 +10,7 @@ mod known_answers;
 mod limits;
 mod policy;
 mod request;
+mod request_limits;
 mod sql;
 
 use super::*;

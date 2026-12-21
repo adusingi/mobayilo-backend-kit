@@ -54,10 +54,24 @@ fn hex_digit(byte: u8) -> Option<u8> {
     }
 }
 
+/// True when `body` holds only the bytes that a browser's
+/// `application/x-www-form-urlencoded` serializer sends: letters, digits,
+/// `*-._`, `+` for a space, `%XX`, `&` and `=` (review 12, N1). A raw `;`,
+/// space, CR or LF means another encoding (for example `text/plain`).
+pub(crate) fn urlencoded(body: &str) -> bool {
+    body.bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || b"*-._+%&=".contains(&byte))
+}
+
 /// The value of the one cookie called `name` in a raw `Cookie` request
 /// header (`a=1; b=2`). `None` when it is absent or present more than once
-/// (an ambiguous header binds nothing).
+/// (an ambiguous header binds nothing), or when the header holds a control
+/// byte such as CR or LF, which a browser's `Cookie` header never holds
+/// (review 12, N1).
 pub(crate) fn cookie<'a>(header: &'a str, name: &str) -> Option<&'a str> {
+    if header.bytes().any(|byte| byte.is_ascii_control()) {
+        return None;
+    }
     let mut values = header
         .split(';')
         .filter_map(|pair| pair.trim().split_once('='))
