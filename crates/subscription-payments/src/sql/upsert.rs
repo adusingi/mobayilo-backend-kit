@@ -88,7 +88,9 @@ macro_rules! fetched {
 /// read: then `unsettled = 0`), or newer by Stripe's facts (a later
 /// `current_period_start`, or leaving `incomplete`). An older period or a
 /// return to `incomplete` changes nothing. A different state that neither
-/// rule orders sets `unsettled = 1` and keeps the stored state.
+/// rule orders sets `unsettled = 1` and keeps the stored state. Every
+/// write clears `held` ([`super::HOLD_SUBSCRIPTION`]): something changed,
+/// so a refresh may settle the row again.
 ///
 /// `past_due_since` is the start of the grace window of
 /// [`crate::PastDuePolicy`] (finding P-M2): the DATABASE clock at the
@@ -133,7 +135,7 @@ unsettled = CASE WHEN ",
     " THEN 0 WHEN ",
     applies!(),
     " THEN subscriptions.unsettled ELSE 1 END, \
-revision = subscriptions.revision + 1 \
+revision = subscriptions.revision + 1, held = 0 \
 WHERE subscriptions.status NOT IN ('canceled', 'incomplete_expired') \
 AND subscriptions.user_id = excluded.user_id \
 AND subscriptions.customer_id = excluded.customer_id AND (",

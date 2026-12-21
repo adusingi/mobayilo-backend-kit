@@ -26,12 +26,6 @@ const OWNER: Ownership<'static> = Ownership {
     metadata_value: "example_app",
 };
 const ORIGIN: ReturnOrigin<'static> = ReturnOrigin::ProductionHttps("https://app.example");
-const BINDING: CustomerBinding<'static> = CustomerBinding {
-    customer_id: "cus_user",
-    user_id: "user_42",
-    livemode: false,
-    revision: 0,
-};
 const PRICES: &[&str] = &["price_pro"];
 
 fn subscription(id: &str, status: &str, created: i64) -> Value {
@@ -81,11 +75,35 @@ fn sign(raw: &[u8]) -> String {
     format!("t={NOW},v1={signature}")
 }
 
+/// The row that `sql::select_customer` returns for `cus_user` and
+/// `subscription_id` before its subscription row exists.
+fn row(subscription_id: &str, name: &str) -> Option<sql::Value> {
+    Some(match name {
+        "customer_id" => "cus_user".into(),
+        "subscription_id" => subscription_id.into(),
+        "user_id" => "user_42".into(),
+        "livemode" | "revision" => 0.into(),
+        _ => return None,
+    })
+}
+
+/// The host's binding for `subscription_id`, read from its row.
+fn binding(subscription_id: &str) -> CustomerBinding {
+    sql::select_customer("cus_user", subscription_id)
+        .unwrap()
+        .binding(|name| row(subscription_id, name))
+        .unwrap()
+}
+
+/// The lookup request made from that binding.
+fn pending(subscription_id: &str) -> PendingLookup {
+    subscription_lookup_request(binding(subscription_id))
+}
+
 /// The host's own lookup of the subscription: the only way to a fresh state.
 fn fetch(value: &Value) -> Result<FetchedSubscription, Error> {
-    let id = value["id"].as_str().unwrap();
-    let request = subscription_lookup_request(id).unwrap();
-    parse_subscription_from_own_stripe_call(&serde_json::to_vec(value).unwrap(), &request, OWNER)
+    let pending = pending(value["id"].as_str().unwrap());
+    parse_subscription_from_own_stripe_call(&serde_json::to_vec(value).unwrap(), &pending, OWNER)
 }
 
 fn parse(value: &Value) -> SubscriptionFact {
@@ -105,7 +123,7 @@ fn verified(id: &str, kind: &str, created: i64, object: Value) -> VerifiedLifecy
 
 /// The decision for `event` with the fresh state `value`.
 fn decide(event: &VerifiedLifecycleEvent, value: &Value) -> LifecycleOutcome {
-    decide_lifecycle(event, Some(BINDING), &fetch(value).unwrap(), PRICES, NOW).unwrap()
+    decide_lifecycle(event, &fetch(value).unwrap(), PRICES, NOW).unwrap()
 }
 
 /// The status that an `Apply` outcome stores.

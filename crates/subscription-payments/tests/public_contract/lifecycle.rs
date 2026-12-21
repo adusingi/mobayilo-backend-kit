@@ -16,16 +16,11 @@ fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
         .unwrap()
         .remove("current_period_end");
     assert!(fetch(&old_shape).is_err());
-    let mut request = subscription_lookup_request("sub_current").unwrap();
-    request.version = SupportedVersion::Checkout2024_06_20;
-    assert!(matches!(
-        parse_subscription_from_own_stripe_call(
-            &serde_json::to_vec(&value).unwrap(),
-            &request,
-            OWNER
-        ),
-        Err(Error::InvalidVersion)
-    ));
+    // The lookup request pins the version; it cannot be changed.
+    assert_eq!(
+        pending("sub_current").request().version,
+        SupportedVersion::Subscription2026_08_26Dahlia
+    );
 
     // The owned configuration is now checked by the decision against the
     // host's own customer row and price list (finding H2), not by the parser.
@@ -46,7 +41,7 @@ fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
             _ => unreachable!(),
         }
         let outcome = fetch(&wrong)
-            .and_then(|fresh| decide_lifecycle(&event, Some(BINDING), &fresh, PRICES, NOW));
+            .and_then(|fresh| decide_lifecycle(&event, &fresh, PRICES, NOW));
         assert!(
             !matches!(outcome, Ok(LifecycleOutcome::Apply(_))),
             "{mutation}: {outcome:?}"

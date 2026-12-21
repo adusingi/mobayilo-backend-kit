@@ -14,13 +14,15 @@ fn h2_foreign_or_changed_price_events_are_not_hard_errors() {
         verify(&raw).unwrap(),
         SubscriptionEvent::Ignored(Ignored::NotOwned)
     ));
-    // Ours, but a customer this host has no row for: ignored (2xx).
+    // Ours, but a customer this host has no row for: the host answers
+    // `UnknownCustomer` (2xx) without a fetch; a row of another customer
+    // cannot stand in for it.
     let value = subscription("sub_current", "active", NOW - 10);
     let event = verified("evt_x", "customer.subscription.updated", NOW, value.clone());
-    let fresh = fetch(&value).unwrap();
+    let query = sql::select_customer("cus_other", "sub_current").unwrap();
     assert_eq!(
-        decide_lifecycle(&event, None, &fresh, PRICES, NOW).unwrap(),
-        LifecycleOutcome::Ignore(LifecycleIgnore::UnknownCustomer)
+        query.binding(|name| row("sub_current", name)),
+        Err(Error::InvalidInput)
     );
     // A plan switch to a price the host does not sell: ignored, but a
     // cancellation on that price is still applied.
@@ -54,7 +56,7 @@ fn m3_only_a_lookup_of_the_same_subscription_is_a_fresh_state() {
         value.clone(),
     );
     // The answer must be for the subscription the request named.
-    let request = subscription_lookup_request("sub_other").unwrap();
+    let request = pending("sub_other");
     let raw = serde_json::to_vec(&value).unwrap();
     assert!(matches!(
         parse_subscription_from_own_stripe_call(&raw, &request, OWNER),
@@ -63,7 +65,7 @@ fn m3_only_a_lookup_of_the_same_subscription_is_a_fresh_state() {
     // A fresh state of another subscription cannot decide this event.
     let other = fetch(&subscription("sub_other", "active", NOW - 10)).unwrap();
     assert!(matches!(
-        decide_lifecycle(&event, Some(BINDING), &other, PRICES, NOW),
+        decide_lifecycle(&event, &other, PRICES, NOW),
         Err(Error::InvalidInput)
     ));
 }
@@ -169,6 +171,7 @@ fn l6_n4_a_second_subscription_keeps_access_when_the_first_ends() {
         current_period_end: end,
         trial_used: false,
         unsettled: false,
+        held: false,
         past_due_since: None,
     };
     let both = [

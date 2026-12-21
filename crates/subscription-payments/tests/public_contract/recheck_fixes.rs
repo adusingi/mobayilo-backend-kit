@@ -13,6 +13,7 @@ fn row(status: Status, past_due_since: Option<i64>) -> StoredSubscription {
         current_period_end: NOW + 60 * DAY,
         trial_used: false,
         unsettled: false,
+        held: false,
         past_due_since,
     }
 }

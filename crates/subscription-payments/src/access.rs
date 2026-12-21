@@ -21,6 +21,10 @@ pub struct StoredSubscription {
     /// True while the order of two fetches is not decided: the stored
     /// state may be stale, so [`access`] answers `RefreshFirst`.
     pub unsettled: bool,
+    /// True when a refresh could not store Stripe's state (P-L2): an
+    /// operator must look. [`access`] reads the stored state and never
+    /// asks for a refresh of a held row; the next write clears it.
+    pub held: bool,
     /// The start of the grace window of a `past_due` status: the database
     /// clock when the row first stored `past_due` since its last paying
     /// state (P-M2). Read only for a `past_due` status; `None` for a
@@ -38,6 +42,7 @@ impl From<&SubscriptionFact> for StoredSubscription {
             current_period_end: fact.current_period_end(),
             trial_used: fact.used_trial(),
             unsettled: false,
+            held: false,
             // Only the database knows when it first stored `past_due`.
             past_due_since: None,
         }
@@ -52,8 +57,10 @@ pub enum Access {
     /// The stored state cannot decide: a subscription is `unsettled` (the
     /// order of two fetches was not decided), or its status grants access
     /// but its stored period ended more than `grace` ago (an event was
-    /// probably lost). Refresh it ([`crate::subscription_lookup_request`],
-    /// [`crate::decide_refresh`]) and ask again before you deny access.
+    /// probably lost). Refresh it ([`crate::sql::select_customer`],
+    /// [`crate::subscription_lookup_request`], [`crate::decide_refresh`])
+    /// and ask again before you deny access. Never for a `held` row, so
+    /// one refresh per write of a row is the most this asks for.
     RefreshFirst,
     /// No subscription grants access.
     Denied,
@@ -111,6 +118,19 @@ fn decide(
     if subscription.status.terminal() {
         return Access::Denied;
     }
+    if subscription.held {
+        // No refresh can settle it: the stored state decides, and what
+        // would need a refresh is denied (P-L2).
+        let stored = StoredSubscription {
+            held: false,
+            unsettled: false,
+            ..subscription.clone()
+        };
+        return match decide(&stored, now, grace, policy) {
+            Access::RefreshFirst => Access::Denied,
+            other => other,
+        };
+    }
     if subscription.unsettled {
         return Access::RefreshFirst;
     }
@@ -138,6 +158,8 @@ fn decide(
 /// keeps access when the first ends. An unsettled subscription that is not
 /// terminal never grants and never denies: it asks for a refresh, as a
 /// granting status whose period ended does (an event was probably lost).
+/// A `held` row is judged by its stored state alone: where it would ask
+/// for a refresh, it is denied.
 pub fn access(
     subscriptions: &[StoredSubscription],
     now: i64,

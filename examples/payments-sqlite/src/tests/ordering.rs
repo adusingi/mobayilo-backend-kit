@@ -15,7 +15,7 @@ use crate::{SubscriptionApp, handle_subscription_event, refresh_subscription};
 use schedules::{Step, sampled, schedules};
 use std::sync::{Arc, Mutex};
 use stripe_protocol::Answer;
-use subscription_payments::sql::{insert_customer, select_user_subscriptions};
+use subscription_payments::sql::insert_customer;
 use subscription_payments::{Access, PastDuePolicy, Status, StoredSubscription, access};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -88,21 +88,7 @@ async fn start(
 }
 
 async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
-    run(pool, &select_user_subscriptions("user_42"))
-        .await
-        .unwrap()
-        .iter()
-        .map(|row| StoredSubscription {
-            subscription_id: row.get("subscription_id"),
-            customer_id: row.get("customer_id"),
-            price_id: row.get("price_id"),
-            status: Status::parse(row.get("status")).unwrap(),
-            current_period_end: row.get("current_period_end"),
-            trial_used: row.get::<i64, _>("trial_used") == 1,
-            unsettled: row.get::<i64, _>("unsettled") == 1,
-            past_due_since: row.get("past_due_since"),
-        })
-        .collect()
+    stored_subscriptions(pool).await
 }
 
 /// A fresh in-memory database with the subscription schema only.

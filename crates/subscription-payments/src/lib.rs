@@ -10,23 +10,29 @@
 //!
 //! A webhook is handled in three steps: [`verify_subscription_event`]
 //! (signature and ids, nothing from the database), the host's own customer
-//! row and a fresh [`FetchedSubscription`], then the pure
-//! [`decide_lifecycle`], whose batch is the [`sql`] contract.
+//! row ([`sql::select_customer`], read into a [`CustomerBinding`]) and a
+//! fresh [`FetchedSubscription`] from the lookup made from that binding,
+//! then the pure [`decide_lifecycle`], whose batch is the [`sql`]
+//! contract. [`decide_refresh`] does the same without an event.
 //!
-//! Modules: `fact` parses subscription objects, `lookup` the answers to the
+//! Modules: `fact` parses subscription objects, `binding` reads the
+//! customer row and makes the lookup, `lookup` reads the answers to the
 //! host's own requests, `event` verifies webhooks, `lifecycle` decides,
-//! `access` is the access rule, `requests` builds provider requests,
-//! `checkout` plans the customer and Checkout steps, [`sql`] stores state.
+//! `refresh` decides a refresh, `access` is the access rule, `requests`
+//! builds provider requests, `checkout` plans the customer and Checkout
+//! steps, [`sql`] stores state.
 
 use stripe_protocol::{Answer, IDEMPOTENCY_WINDOW_SECONDS, SupportedVersion};
 
 mod access;
+mod binding;
 mod checkout;
 mod event;
 mod fact;
 mod fields;
 mod lifecycle;
 mod lookup;
+mod refresh;
 mod requests;
 pub mod sql;
 
@@ -42,14 +48,13 @@ pub use event::{
     verify_subscription_event,
 };
 pub use fact::{Status, SubscriptionFact};
-pub use lifecycle::{
-    CustomerBinding, LifecycleIgnore, LifecycleOutcome, Mismatch, decide_lifecycle, decide_refresh,
-};
+pub use binding::{CustomerBinding, PendingLookup, subscription_lookup_request};
+pub use lifecycle::{LifecycleIgnore, LifecycleOutcome, Mismatch, decide_lifecycle};
 pub use lookup::{
     FetchedSubscription, SubscriptionPage, parse_subscription_from_own_stripe_call,
     parse_subscription_page_from_own_stripe_call, subscription_list_request,
-    subscription_lookup_request,
 };
+pub use refresh::{HoldReason, RefreshOutcome, decide_refresh};
 pub use requests::{
     CheckoutRequest, CustomerRequest, PortalRequest, checkout_request, customer_request,
     portal_request,
