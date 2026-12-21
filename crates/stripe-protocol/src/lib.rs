@@ -15,6 +15,7 @@ mod checkout;
 mod envelope;
 mod json;
 mod topup;
+mod topup_object;
 
 pub use checkout::{
     Checkout, ExpectedCheckoutRequest, Ownership, ReturnOrigin, checkout_request,
