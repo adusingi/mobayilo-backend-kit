@@ -12,7 +12,9 @@ use crate::{ChallengeRecord, Error, SendLimits};
 /// `?5` identifier of the new challenge, `?6` principal digest,
 /// `?7` address and client per hour, `?8` address and client per day,
 /// `?9` client per hour, `?10` client per day, `?11` code mails per address
-/// and per principal per day, `?12` mails per address per day.
+/// and per principal per day, `?12` mails per address per day, `?13` code
+/// mails of the whole app per hour. With [`crate::CodePolicy::LinkOnly`]
+/// the builder binds 0 for `?11` and `?13`, so no send carries a code.
 /// Returns `with_code`: no row means "refuse"; see [`SendLimits::decide`].
 pub const RECORD_SEND: &str = "INSERT INTO passwordless_sends \
 (app, address_digest, client_digest, principal_digest, sent_at, challenge_id, with_code) \
@@ -21,6 +23,8 @@ SELECT ?1, ?2, ?3, ?6, ?4, ?5, \
 AND with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
 AND (SELECT count(*) FROM passwordless_sends WHERE app = ?1 AND principal_digest = ?6 \
 AND with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
+AND (SELECT count(*) FROM passwordless_sends WHERE app = ?1 \
+AND with_code = 1 AND sent_at > ?4 - 3600) < ?13 \
 WHERE (SELECT count(*) FROM passwordless_sends \
 WHERE app = ?1 AND address_digest = ?2 AND client_digest = ?3 AND sent_at > ?4 - 3600) < ?7 \
 AND (SELECT count(*) FROM passwordless_sends \
@@ -73,6 +77,8 @@ pub(crate) fn record_send<'a>(
 ) -> Statement<'a> {
     let limits = send.limits;
     let limit = |value: u32| Value::Integer(i64::from(value));
+    let rationed = limits.code_policy() == crate::CodePolicy::Rationed;
+    let code = |value: u32| limit(if rationed { value } else { 0 });
     Statement::new(
         RECORD_SEND,
         vec![
@@ -86,8 +92,9 @@ pub(crate) fn record_send<'a>(
             limit(limits.address_client_per_day()),
             limit(limits.client_per_hour()),
             limit(limits.client_per_day()),
-            limit(limits.code_mails_per_day()),
+            code(limits.code_mails_per_day()),
             limit(limits.mails_per_address_per_day()),
+            code(limits.app_code_mails_per_hour()),
         ],
     )
 }

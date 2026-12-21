@@ -43,10 +43,75 @@ fn only_one_returned_row_allows_a_send_and_it_says_whether_a_code_goes() {
         )
     );
     assert_eq!(refusal(decide(Ok(&[]))), Some(SendRefusal::LimitReached));
-    for unexpected in [&[1, 1][..], &[2], &[-1]] {
-        let decision = decide(Ok(unexpected));
-        assert_eq!(refusal(decision), Some(SendRefusal::LimiterUnavailable));
+    // Review 10 (M1): an unexpected single value degrades to the link only;
+    // more than one row means no clear stored challenge, so it refuses.
+    for unexpected in [&[2][..], &[-1]] {
+        let SendDecision::Send(delivery) = decide(Ok(unexpected)) else {
+            panic!("one row: a challenge is stored");
+        };
+        assert!(delivery.secrets().code().is_none());
     }
+    let decision = decide(Ok(&[1, 1]));
+    assert_eq!(refusal(decision), Some(SendRefusal::LimiterUnavailable));
+}
+
+#[test]
+fn m1_the_link_only_policy_drops_the_code_even_on_a_row_with_code() {
+    let new = issue(
+        &keys(33),
+        ChallengePolicy::default(),
+        "app-a",
+        "user-1",
+        "sign-in",
+        1_000,
+    );
+    let limits = SendLimits::default().with_code_policy(CodePolicy::LinkOnly);
+    let SendDecision::Send(delivery) = limits.decide::<()>(new.unwrap(), Ok(&[1])) else {
+        panic!("one row is a send");
+    };
+    assert!(delivery.secrets().code().is_none());
+    assert_eq!(delivery.secrets().link_token().len(), 64);
+}
+
+#[test]
+fn m1_the_defaults_ration_codes_per_address_and_for_the_app() {
+    let limits = SendLimits::default();
+    assert_eq!(limits.code_mails_per_day(), 3);
+    assert_eq!(limits.app_code_mails_per_hour(), 1_000);
+    assert_eq!(limits.code_policy(), CodePolicy::Rationed);
+    assert!(limits.with_app_code_mails_per_hour(0).is_err());
+    let set = limits.with_app_code_mails_per_hour(7).unwrap();
+    assert_eq!(set.app_code_mails_per_hour(), 7);
+    let new = SendLimits::new(1, 1, 2, 3, 4, 5).unwrap();
+    assert_eq!(
+        new.app_code_mails_per_hour(),
+        DEFAULT_APP_CODE_MAILS_PER_HOUR
+    );
+}
+
+#[test]
+fn m1_the_link_only_policy_binds_no_code_ration() {
+    let (record, _, _) = issued(&keys(34));
+    let digest = [1_u8; 32];
+    let rationed = crate::sql::SendSubject {
+        limits: SendLimits::default(),
+        address_digest: &digest,
+        client_digest: &digest,
+    };
+    let integer =
+        |statement: &crate::sql::Statement<'_>, index: usize| match statement.params()[index] {
+            crate::sql::Value::Integer(value) => value,
+            _ => panic!("?{} is an integer", index + 1),
+        };
+    let batch = crate::sql::issue(&record, &rationed, None);
+    assert_eq!((integer(&batch[0], 10), integer(&batch[0], 12)), (3, 1_000));
+    let link_only = crate::sql::SendSubject {
+        limits: SendLimits::default().with_code_policy(CodePolicy::LinkOnly),
+        ..rationed
+    };
+    let batch = crate::sql::issue(&record, &link_only, None);
+    assert_eq!((integer(&batch[0], 10), integer(&batch[0], 12)), (0, 0));
+    assert_eq!(integer(&batch[0], 11), 50, "the mail cap stays");
 }
 
 #[test]
