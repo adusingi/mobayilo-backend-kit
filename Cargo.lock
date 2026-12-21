@@ -827,6 +827,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "payments-sqlite"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "hmac",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "stripe-protocol",
+ "tokio",
+ "topup-payments",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

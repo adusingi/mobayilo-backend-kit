@@ -7,8 +7,9 @@ use serde_json::Value;
 use sha2::Sha256;
 
 /// Signature-verified, version-checked provider envelope. This is the reusable
-/// seam for later protocol parsers, including subscriptions.
-#[derive(Clone, Debug)]
+/// seam for later protocol parsers, including subscriptions. Its `Debug`
+/// does not print the object, which can hold customer data.
+#[derive(Clone)]
 pub struct VerifiedEnvelope {
     pub(crate) id: String,
     pub(crate) payload_digest: String,
@@ -58,6 +59,35 @@ impl VerifiedEnvelope {
     }
 }
 
+impl std::fmt::Debug for VerifiedEnvelope {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("VerifiedEnvelope")
+            .field("id", &self.id)
+            .field("event_type", &self.event_type)
+            .field("version", &self.version)
+            .field("livemode", &self.livemode)
+            .finish_non_exhaustive()
+    }
+}
+
+fn usable_secret(secret: &[u8]) -> bool {
+    (16..=256).contains(&secret.len())
+}
+
+/// Checks the configured webhook secrets at start-up: 1 to 4 secrets, each
+/// 16 to 256 bytes. A failure is a configuration fault
+/// ([`Error::InvalidInput`]), not an attack; report it before serving.
+pub fn check_secrets(secrets: &[&[u8]]) -> Result<(), Error> {
+    if secrets.is_empty()
+        || secrets.len() > 4
+        || !secrets.iter().all(|secret| usable_secret(secret))
+    {
+        return Err(Error::InvalidInput);
+    }
+    Ok(())
+}
+
 /// Verifies the raw body with any currently accepted secret, bounds timestamp
 /// skew, and requires the explicitly selected event schema.
 ///
@@ -65,7 +95,10 @@ impl VerifiedEnvelope {
 /// is the HMAC-SHA256, under one of 1 to 4 secrets (16 to 256 bytes each), of
 /// `"{t}."` followed by the exact raw body, and `t` is within
 /// [`SIGNATURE_TOLERANCE_SECONDS`] of `now`. Signatures are compared with the
-/// constant-time `verify_slice` of `hmac`. Pass the body bytes as received,
+/// constant-time `verify_slice` of `hmac`. A secret outside 16 to 256 bytes
+/// is skipped, so one bad secret in a rotation does not stop the others; if
+/// no secret is usable the result is [`Error::InvalidInput`] (configuration).
+/// Pass the body bytes as received,
 /// before any JSON parsing. It does not stop replay inside the tolerance
 /// window: the host must deduplicate on [`VerifiedEnvelope::id`].
 pub fn verify_envelope(
@@ -75,12 +108,13 @@ pub fn verify_envelope(
     now: i64,
     version: SupportedVersion,
 ) -> Result<VerifiedEnvelope, Error> {
-    if raw.len() > MAX_BODY_BYTES
-        || signature_header.len() > 4096
-        || secrets.is_empty()
+    if secrets.is_empty()
         || secrets.len() > 4
-        || now < 0
+        || !secrets.iter().any(|secret| usable_secret(secret))
     {
+        return Err(Error::InvalidInput);
+    }
+    if raw.len() > MAX_BODY_BYTES || signature_header.len() > 4096 || now < 0 {
         return Err(Error::Signature);
     }
     let mut timestamp = None;
@@ -120,10 +154,7 @@ pub fn verify_envelope(
         return Err(Error::Signature);
     }
     let mut valid = false;
-    for secret in secrets {
-        if !(16..=256).contains(&secret.len()) {
-            return Err(Error::Signature);
-        }
+    for secret in secrets.iter().filter(|secret| usable_secret(secret)) {
         let mut mac = Hmac::<Sha256>::new_from_slice(secret).map_err(|_| Error::Signature)?;
         mac.update(format!("{timestamp}.").as_bytes());
         mac.update(raw);

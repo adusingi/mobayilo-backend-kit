@@ -1,0 +1,93 @@
+//! The statement type of the SQL contracts in `topup-payments` and
+//! `subscription-payments`.
+//!
+//! The crates do no I/O. They return each statement as a constant SQL text
+//! with numbered parameters (`?1`, `?2`, ...) and the values in that order.
+//! A host runs them with its own driver: `D1Database::prepare(..).bind(..)`
+//! and `batch` on a Cloudflare Worker, or one transaction on SQLite. The
+//! texts are written for SQLite (the dialect of D1).
+
+/// One SQL parameter value. Values are provider ids, amounts and times;
+/// never a secret and never an email.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    /// SQL `NULL`.
+    Null,
+    /// A 64-bit integer (Unix seconds, amounts in minor units, units, flags).
+    Integer(i64),
+    /// UTF-8 text (ids, states, currency).
+    Text(String),
+}
+
+impl Value {
+    /// `Text` for `Some`, `Null` for `None`.
+    pub fn optional(value: Option<&str>) -> Self {
+        value.map_or(Self::Null, |text| Self::Text(text.into()))
+    }
+
+    /// `Integer(1)` for true, `Integer(0)` for false.
+    pub fn flag(value: bool) -> Self {
+        Self::Integer(i64::from(value))
+    }
+}
+
+impl From<&str> for Value {
+    fn from(value: &str) -> Self {
+        Self::Text(value.into())
+    }
+}
+
+impl From<i64> for Value {
+    fn from(value: i64) -> Self {
+        Self::Integer(value)
+    }
+}
+
+/// A statement and its parameters, in the order of `?1`, `?2`, ...
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Statement {
+    sql: &'static str,
+    params: Vec<Value>,
+}
+
+impl Statement {
+    /// Pairs a constant SQL text with its parameters. Element `n` of `params`
+    /// binds `?n+1`.
+    pub fn new(sql: &'static str, params: Vec<Value>) -> Self {
+        Self { sql, params }
+    }
+
+    /// The SQL text: one of the documented constants of the contract.
+    pub fn sql(&self) -> &'static str {
+        self.sql
+    }
+
+    /// The parameters; element `n` binds `?n+1`.
+    pub fn params(&self) -> &[Value] {
+        &self.params
+    }
+}
+
+/// The highest `?N` in `sql`, for tests that check that a statement binds
+/// exactly the parameters it uses.
+pub fn highest_parameter(sql: &str) -> usize {
+    let bytes = sql.as_bytes();
+    let mut highest = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'?' {
+            let start = index + 1;
+            let mut end = start;
+            while end < bytes.len() && bytes[end].is_ascii_digit() {
+                end += 1;
+            }
+            if let Ok(number) = sql[start..end].parse::<usize>() {
+                highest = highest.max(number);
+            }
+            index = end;
+        } else {
+            index += 1;
+        }
+    }
+    highest
+}

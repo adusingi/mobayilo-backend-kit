@@ -1,0 +1,160 @@
+//! M1 and M4: a refund or dispute takes the credit back, also when it
+//! arrives before the completion; a failed refund is a notice.
+
+use super::*;
+
+fn completed() -> Vec<Statement> {
+    planned(&topup_event(
+        "evt_completed",
+        "checkout.session.completed",
+        session("paid"),
+    ))
+}
+
+fn refunded(id: &str, amount: i64) -> Vec<Statement> {
+    planned(&topup_event(id, "charge.refunded", refund(amount)))
+}
+
+fn disputed(id: &str, kind: &str, status: &str) -> Vec<Statement> {
+    planned(&topup_event(id, kind, dispute("dp_1", status)))
+}
+
+#[tokio::test]
+async fn m1_a_refund_before_the_completion_withholds_the_credit_in_every_order() {
+    let deliveries = [
+        vec![Unit::Batch(refunded("evt_refund", 500))],
+        vec![Unit::Read, Unit::Batch(completed())],
+        vec![
+            Unit::Read,
+            Unit::Batch(planned(&topup_event(
+                "evt_async",
+                "checkout.session.async_payment_succeeded",
+                session("paid"),
+            ))),
+        ],
+        vec![Unit::Batch(planned_lookup(&session("paid")))],
+    ];
+    let balances = every_interleaving(&deliveries).await;
+    assert_eq!(balances.len(), 180);
+    assert!(balances.iter().all(|balance| *balance == 0), "{balances:?}");
+}
+
+#[tokio::test]
+async fn m1_the_refund_first_order_is_stored_by_payment_and_read_at_completion() {
+    let pool = memory_db().await;
+    run_batch(&pool, &refunded("evt_refund", 500))
+        .await
+        .unwrap();
+    assert_eq!(check_ledger(&pool).await, 0);
+    let results = run_batch(&pool, &completed()).await.unwrap();
+    assert_eq!(
+        results[2].len(),
+        1,
+        "the completion still binds the payment"
+    );
+    assert!(results.last().unwrap().is_empty(), "and writes no credit");
+    let state: String = sqlx::query_scalar("SELECT state FROM topup_purchases")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(state, "paid");
+    assert_eq!(check_ledger(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn partial_refunds_reverse_the_refunded_share_once_in_any_order() {
+    // 200 of 500 refunded: 40 of 100 units go back; then 500 of 500: all.
+    let deliveries = [
+        vec![Unit::Batch(completed())],
+        vec![Unit::Batch(refunded("evt_refund_200", 200))],
+        vec![Unit::Batch(refunded("evt_refund_200", 200))],
+    ];
+    let balances = every_interleaving(&deliveries).await;
+    assert!(
+        balances.iter().all(|balance| *balance == 60),
+        "{balances:?}"
+    );
+    let deliveries = [
+        vec![Unit::Batch(completed())],
+        vec![Unit::Batch(refunded("evt_refund_200", 200))],
+        vec![Unit::Batch(refunded("evt_refund_500", 500))],
+    ];
+    let balances = every_interleaving(&deliveries).await;
+    assert!(balances.iter().all(|balance| *balance == 0), "{balances:?}");
+}
+
+#[tokio::test]
+async fn m4_an_open_dispute_withdraws_the_credit_and_a_won_dispute_restores_it() {
+    let pool = memory_db().await;
+    run_batch(&pool, &completed()).await.unwrap();
+    assert_eq!(check_ledger(&pool).await, UNITS);
+    let opened = disputed("evt_dispute", "charge.dispute.created", "needs_response");
+    let reversal = run_batch(&pool, &opened).await.unwrap();
+    assert_eq!(reversal.last().unwrap().len(), 1);
+    assert_eq!(check_ledger(&pool).await, 0);
+    assert!(needs_review(&pool).await, "a dispute asks for the operator");
+    run_batch(&pool, &opened).await.unwrap();
+    assert_eq!(check_ledger(&pool).await, 0, "a retry changes nothing");
+    let won = disputed("evt_won", "charge.dispute.closed", "won");
+    run_batch(&pool, &won).await.unwrap();
+    assert_eq!(check_ledger(&pool).await, UNITS);
+    // A late "created" after the close cannot reopen the dispute.
+    run_batch(&pool, &opened).await.unwrap();
+    assert_eq!(check_ledger(&pool).await, UNITS);
+}
+
+#[tokio::test]
+async fn m4_a_lost_dispute_keeps_the_credit_withdrawn_in_every_order() {
+    let deliveries = [
+        vec![Unit::Batch(completed())],
+        vec![Unit::Batch(disputed(
+            "evt_dispute",
+            "charge.dispute.created",
+            "needs_response",
+        ))],
+        vec![Unit::Batch(disputed(
+            "evt_lost",
+            "charge.dispute.closed",
+            "lost",
+        ))],
+    ];
+    let balances = every_interleaving(&deliveries).await;
+    assert!(balances.iter().all(|balance| *balance == 0), "{balances:?}");
+}
+
+#[tokio::test]
+async fn m4_a_failed_refund_is_a_notice_and_never_restores_credit_by_itself() {
+    let pool = memory_db().await;
+    run_batch(&pool, &completed()).await.unwrap();
+    run_batch(&pool, &refunded("evt_refund", 500))
+        .await
+        .unwrap();
+    assert_eq!(check_ledger(&pool).await, 0);
+    assert!(!needs_review(&pool).await);
+    let failed = json!({"object": "refund", "id": "re_1", "amount": 500, "currency": "usd",
+        "payment_intent": "pi_1", "status": "failed"});
+    run_batch(
+        &pool,
+        &planned(&topup_event("evt_failed", "refund.failed", failed)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(check_ledger(&pool).await, 0);
+    assert!(needs_review(&pool).await, "the operator decides");
+}
+
+#[tokio::test]
+async fn m2_an_unsupported_charge_of_our_payment_withholds_credit_and_flags_review() {
+    let pool = memory_db().await;
+    run_batch(&pool, &completed()).await.unwrap();
+    let mut partial = refund(300);
+    partial["amount_captured"] = json!(300);
+    run_batch(
+        &pool,
+        &planned(&topup_event("evt_odd", "charge.refunded", partial)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(check_ledger(&pool).await, 0);
+    assert!(needs_review(&pool).await);
+}

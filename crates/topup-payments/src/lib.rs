@@ -1,27 +1,24 @@
 //! Durable, provider-neutral lifecycle contracts for one-time top-ups.
 //!
-//! The host owns authentication, account mapping, IDs, clocks, persistence,
-//! transport, product prices and grants, secrets, and refund policy. This
-//! module prepares the canonical Checkout request, controls safe retry, binds
-//! verified provider facts, and presents one atomic adapter operation.//!
-//! Modules: `purchase` prepares the durable row and chooses the next Checkout
-//! action, `decision` binds a verified event to that row, `store` is the
-//! atomic persistence seam.
+//! The host owns authentication, account mapping, IDs, clocks, transport,
+//! secrets and its database driver. This crate prepares the canonical
+//! Checkout request, controls safe retry, and gives the exact SQL that
+//! stores each verified event as one atomic unit, so that a payment is
+//! credited at most once and a refund or dispute takes the credit back.
+//!
+//! Modules: `purchase` prepares the durable row and chooses the next
+//! Checkout action; [`sql`] is the storage contract for D1 and SQLite.
 
 use stripe_protocol::IDEMPOTENCY_WINDOW_SECONDS;
 
-mod decision;
 mod purchase;
-mod store;
+pub mod sql;
 
-pub use decision::{
-    AtomicDecision, EconomicClaim, Effect, Mismatch, Receipt, RecordReason, decide,
-};
 pub use purchase::{
-    CheckoutAction, PreparePurchase, PurchaseRecord, PurchaseState, checkout_action,
+    CheckoutAction, PreparePurchase, PurchaseRecord, PurchaseState, TopupConfig, checkout_action,
     prepare_purchase,
 };
-pub use store::{ApplyError, AtomicStore, apply_atomically};
+pub use stripe_protocol::Answer;
 
 /// Do not send a creation retry during the final part of the provider's
 /// documented minimum idempotency retention window.
@@ -35,12 +32,20 @@ pub const MAX_EPOCH_SECONDS: i64 = 253_402_300_799;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// Fixed error categories; no variant carries the rejected value.
 pub enum Error {
-    /// A host value failed validation (also every `stripe_protocol` error).
+    /// A host value failed validation.
     InvalidInput,
     /// A timestamp is negative, above [`MAX_EPOCH_SECONDS`], or before the purchase.
     InvalidTime,
     /// A stored purchase row or its canonical request is inconsistent.
     InvalidCanonicalRequest,
+}
+
+impl Error {
+    /// The webhook answer: always [`Answer::Retry`], because every variant
+    /// is a fault on our side.
+    pub const fn answer(self) -> Answer {
+        Answer::Retry
+    }
 }
 
 impl std::fmt::Display for Error {

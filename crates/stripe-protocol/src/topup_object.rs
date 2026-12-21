@@ -2,7 +2,7 @@
 
 use crate::checkout::currency;
 use crate::json::{number, optional_id, required_id, string};
-use crate::{Error, Ownership, RefundFact, SessionFact, SessionState};
+use crate::{Error, Ownership, SessionFact, SessionState};
 use serde_json::Value;
 
 pub(crate) fn validate_object_mode(
@@ -19,18 +19,14 @@ pub(crate) fn validate_object_mode(
     Ok(())
 }
 
-pub(crate) fn is_owned(value: &Value, ownership: Ownership<'_>) -> Result<bool, Error> {
-    let Some(metadata) = value.get("metadata") else {
-        return Ok(false);
-    };
-    let metadata = metadata.as_object().ok_or(Error::Envelope)?;
-    match metadata.get(ownership.metadata_key) {
-        None => Ok(false),
-        Some(value) => value
-            .as_str()
-            .map(|value| value == ownership.metadata_value)
-            .ok_or(Error::Envelope),
-    }
+/// True only if the object's metadata holds this application's marker. Any
+/// other shape (no metadata, another value, not a string) is "not ours".
+pub(crate) fn is_owned(value: &Value, ownership: Ownership<'_>) -> bool {
+    value
+        .get("metadata")
+        .and_then(|metadata| metadata.get(ownership.metadata_key))
+        .and_then(Value::as_str)
+        == Some(ownership.metadata_value)
 }
 
 pub(crate) fn session_fact(value: &Value) -> Result<SessionFact, Error> {
@@ -69,32 +65,5 @@ pub(crate) fn session_fact(value: &Value) -> Result<SessionFact, Error> {
             .and_then(Value::as_bool)
             .ok_or(Error::Envelope)?,
         state,
-    })
-}
-
-pub(crate) fn refund_fact(value: &Value) -> Result<RefundFact, Error> {
-    let amount = number(value, "amount")?;
-    let captured = number(value, "amount_captured")?;
-    let refunded = number(value, "amount_refunded")?;
-    let currency_value = string(value, "currency")?;
-    if value.get("paid").and_then(Value::as_bool) != Some(true)
-        || value.get("captured").and_then(Value::as_bool) != Some(true)
-        || amount <= 0
-        || captured != amount
-        || refunded <= 0
-        || refunded > captured
-        || !currency(currency_value)
-    {
-        return Err(Error::Envelope);
-    }
-    Ok(RefundFact {
-        payment_id: required_id(value, "payment_intent")?,
-        currency: currency_value.into(),
-        charged_minor: captured,
-        refunded_minor: refunded,
-        livemode: value
-            .get("livemode")
-            .and_then(Value::as_bool)
-            .ok_or(Error::Envelope)?,
     })
 }

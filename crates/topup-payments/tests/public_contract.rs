@@ -1,5 +1,7 @@
-//! Contract tests of the public API: safe retry, fact binding and the atomic
-//! seam, with payloads signed at test time.
+//! Contract tests of the public API: safe retry, the stored-request check and
+//! the shape of the SQL contract, with payloads signed at test time. The
+//! tests that run the SQL (fact binding, exactly-once credit, refunds) are in
+//! `examples/payments-sqlite`, on a real SQLite database.
 
 #![allow(
     clippy::unwrap_used,
@@ -11,10 +13,11 @@ use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use std::collections::BTreeMap;
-use stripe_protocol::{Ownership, ReturnOrigin, SupportedVersion, verify_topup_event};
+use stripe_protocol::{Ignored, Ownership, ReturnOrigin, SupportedVersion, verify_topup_event};
+use topup_payments::sql::{self, Plan, plan_event};
 use topup_payments::{
-    AtomicStore, CheckoutAction, Effect, Mismatch, PreparePurchase, PurchaseRecord, PurchaseState,
-    RecordReason, SAFE_RETRY_SECONDS, apply_atomically, checkout_action, decide, prepare_purchase,
+    CheckoutAction, Error, PreparePurchase, PurchaseRecord, PurchaseState, SAFE_RETRY_SECONDS,
+    TopupConfig, checkout_action, prepare_purchase,
 };
 
 const NOW: i64 = 1_800_000_000;
@@ -22,6 +25,10 @@ const SECRET: &[u8] = b"whsec_topup_public_contract";
 const OWNER: Ownership<'static> = Ownership {
     metadata_key: "application_owner",
     metadata_value: "topup_contract",
+};
+const CONFIG: TopupConfig<'static> = TopupConfig {
+    ownership: OWNER,
+    origin: ReturnOrigin::ProductionHttps("https://app.example"),
 };
 
 fn sign(raw: &[u8]) -> String {
@@ -45,9 +52,9 @@ fn prepared(customer_id: Option<&str>, product_code: &str, amount: i64) -> Purch
         amount_minor: amount,
         currency: "usd",
         product_code,
+        credit_units: 500,
         product_name: "Contract product",
         created_at: NOW,
-        idempotency_key: "idem_purchase_contract",
         livemode: false,
         origin: ReturnOrigin::ProductionHttps("https://app.example"),
         success_path: "/checkout/success",
@@ -108,12 +115,12 @@ fn durable_identity_and_request_are_ready_before_send() {
     let purchase = prepared(Some("cus_contract"), "credit_pack_500", 500);
     assert_eq!(
         purchase.canonical_request.idempotency_key.as_deref(),
-        Some("idem_purchase_contract")
+        Some("topup_contract_topup_purchase_contract")
     );
     assert_eq!(purchase.canonical_request.version.as_str(), "2024-06-20");
     assert_eq!(purchase.amount_minor, 500);
     assert!(matches!(
-        checkout_action(&purchase, NOW).unwrap(),
+        checkout_action(&purchase, NOW, CONFIG).unwrap(),
         CheckoutAction::SendSameRequest(request)
             if std::ptr::eq(request, &purchase.canonical_request)
     ));
@@ -125,124 +132,119 @@ fn durable_identity_and_request_are_ready_before_send() {
 #[test]
 fn lost_response_reuses_exact_request_then_requires_reconciliation() {
     let purchase = prepared(None, "event_pack_1", 900);
-    let first = match checkout_action(&purchase, NOW + SAFE_RETRY_SECONDS - 1).unwrap() {
+    let first = match checkout_action(&purchase, NOW + SAFE_RETRY_SECONDS - 1, CONFIG).unwrap() {
         CheckoutAction::SendSameRequest(request) => request,
         action => panic!("unexpected action: {action:?}"),
     };
     assert!(std::ptr::eq(first, &purchase.canonical_request));
     assert_eq!(
-        checkout_action(&purchase, NOW + SAFE_RETRY_SECONDS).unwrap(),
+        checkout_action(&purchase, NOW + SAFE_RETRY_SECONDS, CONFIG).unwrap(),
         CheckoutAction::Reconcile
     );
-    assert!(checkout_action(&purchase, NOW - 1).is_err());
-    assert!(checkout_action(&purchase, i64::MAX).is_err());
+    assert!(checkout_action(&purchase, NOW - 1, CONFIG).is_err());
+    assert!(checkout_action(&purchase, i64::MAX, CONFIG).is_err());
 }
 
 #[test]
-fn customer_binding_is_explicit_for_both_consumers() {
-    let credit = prepared(Some("cus_contract"), "credit_pack_500", 500);
-    let pack = prepared(None, "event_pack_1", 900);
-    let owned_customer = session_event(
-        "evt_customer",
-        json!("cus_contract"),
-        500,
-        "target_contract",
-        "complete",
-        "paid",
-    );
-    assert!(matches!(
-        decide(Some(&credit), &owned_customer).unwrap().effect,
-        Effect::Credit { .. }
-    ));
-    assert_eq!(
-        decide(Some(&pack), &owned_customer).unwrap().effect,
-        Effect::Reject(Mismatch::Customer)
-    );
-
-    let absent_customer = session_event(
-        "evt_absent_customer",
-        Value::Null,
-        900,
-        "target_contract",
-        "complete",
-        "paid",
-    );
-    assert!(matches!(
-        decide(Some(&pack), &absent_customer).unwrap().effect,
-        Effect::Credit { .. }
-    ));
-}
-
-#[test]
-fn mismatched_verified_facts_never_credit_and_paid_never_moves_backwards() {
-    let mut purchase = prepared(None, "event_pack_1", 900);
-    let mismatch = session_event(
-        "evt_mismatch",
-        Value::Null,
-        900,
-        "another_target",
-        "complete",
-        "paid",
-    );
-    assert_eq!(
-        decide(Some(&purchase), &mismatch).unwrap().effect,
-        Effect::Reject(Mismatch::Target)
-    );
-
-    purchase.state = PurchaseState::Paid;
-    purchase.session_id = Some("cs_contract".into());
-    purchase.payment_id = Some("pi_contract".into());
-    let late_pending = session_event(
-        "evt_late_pending",
-        Value::Null,
-        900,
-        "target_contract",
-        "complete",
-        "unpaid",
-    );
-    assert_eq!(
-        decide(Some(&purchase), &late_pending).unwrap().effect,
-        Effect::RecordOnly(RecordReason::PreservePaid)
-    );
-}
-
-#[derive(Default)]
-struct RecordingStore {
-    calls: usize,
-}
-
-impl AtomicStore<u64> for RecordingStore {
-    type Error = ();
-    type Outcome = usize;
-
-    fn apply_atomic(
-        &mut self,
-        _decision: &topup_payments::AtomicDecision,
-        _grant: Option<&u64>,
-    ) -> Result<Self::Outcome, Self::Error> {
-        self.calls += 1;
-        Ok(self.calls)
+fn l2_a_row_that_differs_from_its_stored_request_is_never_sent() {
+    let good = prepared(None, "event_pack_1", 900);
+    assert!(checkout_action(&good, NOW, CONFIG).is_ok());
+    let mut amount = good.clone();
+    amount.amount_minor = 100;
+    let mut owner = good.clone();
+    owner.canonical_request.body = owner
+        .canonical_request
+        .body
+        .replace("topup_contract", "another_app");
+    let mut quantity = good.clone();
+    quantity.canonical_request.body = quantity
+        .canonical_request
+        .body
+        .replace("quantity%5D=1", "quantity%5D=10");
+    for row in [amount, owner, quantity] {
+        assert_eq!(
+            checkout_action(&row, NOW, CONFIG),
+            Err(Error::InvalidCanonicalRequest)
+        );
     }
+    let other_origin = TopupConfig {
+        ownership: OWNER,
+        origin: ReturnOrigin::ProductionHttps("https://other.example"),
+    };
+    assert!(checkout_action(&good, NOW, other_origin).is_err());
 }
 
 #[test]
-fn public_adapter_seam_is_one_atomic_call_with_application_grant() {
-    let purchase = prepared(None, "event_pack_10", 2_000);
+fn each_event_is_one_batch_ending_with_the_ledger_and_foreign_events_are_ignored() {
     let event = session_event(
-        "evt_atomic",
+        "evt_batch",
         Value::Null,
-        2_000,
+        900,
         "target_contract",
         "complete",
         "paid",
     );
-    let decision = decide(Some(&purchase), &event).unwrap();
-    let mut store = RecordingStore::default();
-    assert!(apply_atomically(&mut store, &decision, None::<&u64>).is_err());
-    assert_eq!(store.calls, 0);
+    let Plan::Store(batch) = plan_event(&event, NOW).unwrap() else {
+        panic!("an owned paid session is stored");
+    };
+    let texts: Vec<_> = batch.statements().iter().map(|s| s.sql()).collect();
     assert_eq!(
-        apply_atomically(&mut store, &decision, Some(&10)).unwrap(),
-        1
+        texts,
+        [
+            sql::RECORD_RECEIPT,
+            sql::FLAG_SESSION_MISMATCH,
+            sql::APPLY_SESSION,
+            sql::SETTLE,
+            sql::RECORD_LEDGER
+        ]
     );
-    assert_eq!(store.calls, 1);
+    let raw = json!({"object": "event", "id": "evt_other", "api_version": "2024-06-20",
+        "livemode": false, "type": "invoice.paid", "data": {"object": {}}})
+    .to_string()
+    .into_bytes();
+    let other = verify_topup_event(
+        &raw,
+        &sign(&raw),
+        &[SECRET],
+        NOW,
+        SupportedVersion::Checkout2024_06_20,
+        OWNER,
+    )
+    .unwrap();
+    assert_eq!(
+        plan_event(&other, NOW).unwrap(),
+        Plan::Ignore(Ignored::EventType)
+    );
+    assert!(plan_event(&event, -1).is_err());
+}
+
+#[test]
+fn every_statement_binds_exactly_the_parameters_it_uses() {
+    let purchase = prepared(None, "event_pack_1", 900);
+    let event = session_event(
+        "evt_params",
+        Value::Null,
+        900,
+        "target_contract",
+        "complete",
+        "paid",
+    );
+    let Plan::Store(batch) = plan_event(&event, NOW).unwrap() else {
+        panic!("stored");
+    };
+    let mut statements = batch.into_statements();
+    statements.push(sql::insert_purchase(&purchase));
+    statements.push(sql::select_balance("target_contract", "event_pack_1"));
+    for statement in statements {
+        assert_eq!(
+            stripe_protocol::sql::highest_parameter(statement.sql()),
+            statement.params().len(),
+            "{}",
+            statement.sql()
+        );
+    }
+    assert_eq!(
+        stripe_protocol::sql::highest_parameter(sql::SELECT_REVIEW),
+        0
+    );
 }

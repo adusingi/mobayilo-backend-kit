@@ -1,4 +1,5 @@
-//! Checkout Session requests: build one, re-check a stored one, look one up.
+//! Checkout Session requests: the trusted return origin, the ownership
+//! marker, idempotency keys and the canonical creation request.
 
 use crate::{Error, Request, SupportedVersion, identifier};
 use std::collections::BTreeMap;
@@ -14,7 +15,18 @@ pub enum ReturnOrigin<'a> {
 }
 
 impl<'a> ReturnOrigin<'a> {
-    fn checked(self) -> Result<&'a str, Error> {
+    /// The absolute URL of `path` on this origin. `path` starts with one `/`
+    /// and has no `#`, backslash, whitespace or control character, so the URL
+    /// cannot leave the origin (no open redirect).
+    pub fn url(self, path: &str) -> Result<String, Error> {
+        let origin = self.checked()?;
+        if !return_path(path) {
+            return Err(Error::InvalidInput);
+        }
+        Ok(format!("{origin}{path}"))
+    }
+
+    pub(crate) fn checked(self) -> Result<&'a str, Error> {
         let (origin, host_start) = match self {
             Self::ProductionHttps(origin) if origin.starts_with("https://") => (origin, 8),
             Self::ExplicitLocalLoopbackHttp(origin)
@@ -57,17 +69,21 @@ pub struct Ownership<'a> {
     /// The metadata key that marks objects of this application. An
     /// [`identifier`](crate::identifier), and never `purchase_id`.
     pub metadata_key: &'a str,
-    /// The expected value under `metadata_key`: 1 to 200 bytes, no NUL.
+    /// The expected value under `metadata_key`, unique to this application
+    /// on the Stripe account: an [`identifier`](crate::identifier) of at most
+    /// 64 bytes. It also prefixes every idempotency key.
     pub metadata_value: &'a str,
 }
 
 impl Ownership<'_> {
-    pub(crate) fn validate(self) -> Result<(), Error> {
+    /// Checks the marker: both parts are identifiers, the value has at most
+    /// 64 bytes, and the key is not one of the reserved keys `purchase_id`
+    /// and `user_id`.
+    pub fn validate(self) -> Result<(), Error> {
         if !identifier(self.metadata_key)
-            || self.metadata_key == "purchase_id"
-            || self.metadata_value.is_empty()
-            || self.metadata_value.len() > 200
-            || self.metadata_value.contains('\0')
+            || matches!(self.metadata_key, "purchase_id" | "user_id")
+            || !identifier(self.metadata_value)
+            || self.metadata_value.len() > 64
         {
             return Err(Error::InvalidInput);
         }
@@ -75,12 +91,31 @@ impl Ownership<'_> {
     }
 }
 
+/// The idempotency key of one request: `{application}_{kind}_{attempt}`.
+///
+/// Stripe scopes keys only by account, so the application marker keeps two
+/// applications on one account apart, and `attempt` (a purchase id or a
+/// Checkout attempt id) keeps two attempts apart. `kind` is a short
+/// identifier such as `topup` or `checkout`. The result is an
+/// [`identifier`](crate::identifier) of at most 200 bytes.
+pub fn idempotency_key(
+    ownership: Ownership<'_>,
+    kind: &str,
+    attempt: &str,
+) -> Result<String, Error> {
+    ownership.validate()?;
+    let key = format!("{}_{kind}_{attempt}", ownership.metadata_value);
+    if !identifier(kind) || !identifier(attempt) || !identifier(&key) {
+        return Err(Error::InvalidInput);
+    }
+    Ok(key)
+}
+
 /// Inputs for a one-time Checkout Session request. Prices and product meaning
 /// are supplied by the host and are not reusable-core constants.
 pub struct Checkout<'a> {
-    /// Idempotency key for the creation request; an [`identifier`](crate::identifier).
-    pub idempotency_key: &'a str,
-    /// The host's purchase id, written to `metadata[purchase_id]`.
+    /// The host's purchase id, written to `metadata[purchase_id]`. The
+    /// idempotency key is [`idempotency_key`]`(ownership, "topup", purchase_id)`.
     pub purchase_id: &'a str,
     /// The host's account or target id, sent as `client_reference_id`.
     pub target_id: &'a str,
@@ -105,11 +140,15 @@ pub struct Checkout<'a> {
     pub metadata: BTreeMap<String, String>,
 }
 
+/// Most metadata entries of a top-up request: 10 extra, plus `purchase_id`
+/// and the ownership key.
+pub(crate) const MAX_METADATA: usize = 12;
+
 pub(crate) fn currency(value: &str) -> bool {
     value.len() == 3 && value.bytes().all(|byte| byte.is_ascii_lowercase())
 }
 
-fn return_path(value: &str) -> bool {
+pub(crate) fn return_path(value: &str) -> bool {
     value.starts_with('/')
         && !value.starts_with("//")
         && value.len() <= 256
@@ -123,7 +162,7 @@ fn add_metadata(
     prefix: &str,
     values: &BTreeMap<String, String>,
 ) -> Result<(), Error> {
-    if values.len() > 12 {
+    if values.len() > MAX_METADATA {
         return Err(Error::InvalidInput);
     }
     for (key, value) in values {
@@ -137,10 +176,9 @@ fn add_metadata(
 
 /// Builds the canonical request that the host persists before transport.
 pub fn checkout_request(input: Checkout<'_>) -> Result<Request, Error> {
-    input.ownership.validate()?;
+    let key = idempotency_key(input.ownership, "topup", input.purchase_id)?;
     let origin = input.origin.checked()?;
-    if !identifier(input.idempotency_key)
-        || !identifier(input.purchase_id)
+    if !identifier(input.purchase_id)
         || !identifier(input.target_id)
         || input.customer_id.is_some_and(|value| !identifier(value))
         || input.amount_minor <= 0
@@ -199,75 +237,7 @@ pub fn checkout_request(input: Checkout<'_>) -> Result<Request, Error> {
         method: "POST",
         path: "/v1/checkout/sessions".into(),
         body: serde_urlencoded::to_string(pairs).map_err(|_| Error::InvalidInput)?,
-        idempotency_key: Some(input.idempotency_key.into()),
-        version: SupportedVersion::Checkout2024_06_20,
-    })
-}
-
-/// Economic identity expected in a previously persisted canonical request.
-pub struct ExpectedCheckoutRequest<'a> {
-    /// The idempotency key the request must carry.
-    pub idempotency_key: &'a str,
-    /// The purchase id in both metadata maps.
-    pub purchase_id: &'a str,
-    /// The `client_reference_id`.
-    pub target_id: &'a str,
-    /// The customer; `None` means the request must have no customer.
-    pub customer_id: Option<&'a str>,
-    /// The unit amount in minor units.
-    pub amount_minor: i64,
-    /// The currency.
-    pub currency: &'a str,
-}
-
-/// Revalidates identity-bearing fields of a stored request before retry.
-/// Duplicate form keys are rejected instead of being resolved by ordering.
-pub fn checkout_request_matches(request: &Request, expected: ExpectedCheckoutRequest<'_>) -> bool {
-    if request.method != "POST"
-        || request.path != "/v1/checkout/sessions"
-        || request.idempotency_key.as_deref() != Some(expected.idempotency_key)
-        || request.version != SupportedVersion::Checkout2024_06_20
-    {
-        return false;
-    }
-    let Ok(pairs) = serde_urlencoded::from_str::<Vec<(String, String)>>(&request.body) else {
-        return false;
-    };
-    let mut values = BTreeMap::new();
-    for (key, value) in pairs {
-        if values.insert(key, value).is_some() {
-            return false;
-        }
-    }
-    let exact = |key: &str, value: &str| values.get(key).map(String::as_str) == Some(value);
-    exact("mode", "payment")
-        && exact("client_reference_id", expected.target_id)
-        && exact(
-            "line_items[0][price_data][unit_amount]",
-            &expected.amount_minor.to_string(),
-        )
-        && exact("line_items[0][price_data][currency]", expected.currency)
-        && exact("metadata[purchase_id]", expected.purchase_id)
-        && exact(
-            "payment_intent_data[metadata][purchase_id]",
-            expected.purchase_id,
-        )
-        && match expected.customer_id {
-            Some(customer) => exact("customer", customer),
-            None => !values.contains_key("customer"),
-        }
-}
-
-/// Authenticated provider lookup request. Transport and credentials stay host-owned.
-pub fn session_lookup_request(session_id: &str) -> Result<Request, Error> {
-    if !identifier(session_id) {
-        return Err(Error::InvalidInput);
-    }
-    Ok(Request {
-        method: "GET",
-        path: format!("/v1/checkout/sessions/{session_id}"),
-        body: String::new(),
-        idempotency_key: None,
+        idempotency_key: Some(key),
         version: SupportedVersion::Checkout2024_06_20,
     })
 }
