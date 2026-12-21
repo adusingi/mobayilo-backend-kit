@@ -104,7 +104,8 @@ macro_rules! fetched {
 /// payment. A state that is not stored (older, or undecided) changes
 /// nothing.
 ///
-/// `?1` subscription id, `?2` user id, `?3` customer id, `?4` price id,
+/// `?1` subscription id, `?2` user id, `?3` customer id, `?4` price id
+/// (empty for a terminal subscription without items: the stored one stays),
 /// `?5` status, `?6` livemode, `?7` created, `?8` current period start,
 /// `?9` current period end, `?10` cancel at period end, `?11` trial used,
 /// `?12` fetched at (host time, audit only), `?13` the `revision` read
@@ -118,7 +119,10 @@ revision, unsettled, past_due_since) \
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1, 0, \
 CASE WHEN ?5 = 'past_due' THEN CAST(strftime('%s', 'now') AS INTEGER) END) \
 ON CONFLICT(subscription_id) DO UPDATE SET ",
-    fetched!("price_id"),
+    "price_id = CASE WHEN ",
+    applies!(),
+    " THEN coalesce(nullif(excluded.price_id, ''), subscriptions.price_id) \
+ELSE subscriptions.price_id END, ",
     fetched!("status"),
     fetched!("current_period_start"),
     fetched!("current_period_end"),

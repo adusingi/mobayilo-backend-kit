@@ -21,6 +21,7 @@ mod revision;
 mod settle;
 mod subscription_rows;
 mod subscriptions;
+mod terminal;
 mod window;
 
 use crate::{initialize, run, run_batch};
