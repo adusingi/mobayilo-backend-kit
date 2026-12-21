@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-22
+
+- Ticket 10 resolved: review 08 findings closed test-first. A1 confirm page bound to its browser by a one-time nonce (needs the whole link); A2 link-only email past 10 code mails per address or principal, refused only past 50 mails; A3 redeem claim on the database clock, one batch per proposal; A4 sign-out statements; A5 guard tests; N2 separate link attempts; `now` must be seconds. Every gate passes (passwordless-auth 28, passwordless-sqlite 39, mail-delivery 36).
+
 ## 2026-12-21
 
 - CTO review: ticket 04 (two independent security reviews) found High findings in sign-in and in the Stripe crates; tickets 08 and 09 opened. Ticket 08 reviewed (gates re-run, 114 tests, reservation SQL read) and merged.
