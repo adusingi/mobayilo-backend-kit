@@ -5,6 +5,11 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
+mod known_answers;
+mod limits;
+mod policy;
+mod sql;
+
 use super::*;
 use crate::keys::proof_digest;
 
@@ -27,7 +32,7 @@ fn defaults_issue_six_digits_and_a_256_bit_link() {
     assert!(secrets.code().bytes().all(|byte| byte.is_ascii_digit()));
     assert_eq!(secrets.link_token().len(), 64);
     assert_eq!(record.expires_at(), 1_600);
-    assert_eq!(record.attempt_limit(), 12);
+    assert_eq!(record.attempt_limit(), 5);
 }
 
 #[test]

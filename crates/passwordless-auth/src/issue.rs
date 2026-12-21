@@ -1,12 +1,8 @@
 //! Challenge issuance: random code, link token and identifier.
 
 use crate::keys::proof_digest;
+use crate::random::{generate_code, generate_identifier, generate_secret_hex};
 use crate::{ChallengeKeys, ChallengePolicy, ChallengeRecord, Error};
-use ring::rand::{SecureRandom, SystemRandom};
-
-const TOKEN_BYTES: usize = 32;
-/// Length of the link token in lowercase hexadecimal.
-pub(crate) const TOKEN_HEX: usize = TOKEN_BYTES * 2;
 
 /// Code and link delivered to the same recipient. Deliberately without
 /// `Debug`, `Display`, `Clone`, or serialization.
@@ -92,66 +88,4 @@ pub(crate) fn validate_scope(value: &str) -> Result<(), Error> {
             .bytes()
             .all(|byte| byte.is_ascii_graphic() && byte != 0);
     valid.then_some(()).ok_or(Error::InvalidScope)
-}
-
-fn generate_code() -> Result<String, Error> {
-    const LIMIT: u32 = 4_294_000_000;
-    for _ in 0..64 {
-        let mut bytes = [0_u8; 4];
-        SystemRandom::new()
-            .fill(&mut bytes)
-            .map_err(|_| Error::Random)?;
-        let value = u32::from_be_bytes(bytes);
-        if value < LIMIT {
-            return Ok(format!("{:06}", value % 1_000_000));
-        }
-    }
-    Err(Error::Random)
-}
-
-fn generate_secret_hex() -> Result<String, Error> {
-    let mut bytes = [0_u8; TOKEN_BYTES];
-    SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| Error::Random)?;
-    Ok(hex(&bytes))
-}
-
-fn generate_identifier() -> Result<String, Error> {
-    let mut bytes = [0_u8; 16];
-    SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| Error::Random)?;
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let text = hex(&bytes);
-    Ok(format!(
-        "{}-{}-{}-{}-{}",
-        &text[..8],
-        &text[8..12],
-        &text[12..16],
-        &text[16..20],
-        &text[20..]
-    ))
-}
-
-pub(crate) fn valid_identifier(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    bytes.len() == 36
-        && bytes.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            14 => *byte == b'4',
-            19 => matches!(byte, b'8' | b'9' | b'a' | b'b'),
-            _ => byte.is_ascii_digit() || (b'a'..=b'f').contains(byte),
-        })
-}
-
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        text.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-    }
-    text
 }

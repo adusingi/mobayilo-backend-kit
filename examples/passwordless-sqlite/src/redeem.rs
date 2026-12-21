@@ -1,7 +1,13 @@
 //! The redemption transaction: consume one challenge and rotate the session.
+//!
+//! It runs the statements of `passwordless_auth::sql` in one `BEGIN
+//! IMMEDIATE` transaction. A D1 host sends the same four redeem statements
+//! as one `batch`; see `store::run_batch` and the batch tests.
 
-use crate::bearer::{as_i64, decode_hex, new_bearer, now_unix_seconds, session_digest};
+use crate::bearer::{decode_hex, new_bearer, now_unix_seconds, session_digest};
+use crate::store::bound;
 use crate::{RedeemOutcome, RedeemRequest, StorageError};
+use passwordless_auth::sql::{self, SessionRotation};
 use passwordless_auth::{ChallengeKeys, ChallengeRecord, Refusal, Transition, evaluate};
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
@@ -64,26 +70,21 @@ pub(crate) async fn redeem_inner(
         Transition::Refused(reason) => RedeemOutcome::Refused(reason),
         Transition::Invalid {
             expected_revision,
-            next_revision,
             next_attempts,
+            ..
         } => {
-            let updated = sqlx::query(
-                r#"UPDATE passwordless_challenges
-                   SET attempts = ?, revision = ?
-                   WHERE app = ? AND purpose = ? AND identifier = ?
-                     AND revision = ? AND consumed_at IS NULL
-                     AND expires_at > ? AND attempts < attempt_limit"#,
-            )
-            .bind(i64::from(next_attempts))
-            .bind(as_i64(next_revision))
-            .bind(request.app)
-            .bind(request.purpose)
-            .bind(request.challenge_id)
-            .bind(as_i64(expected_revision))
-            .bind(fresh_now)
-            .execute(&mut *tx)
+            let updated = bound(&sql::record_wrong_attempt(
+                &record,
+                expected_revision,
+                fresh_now,
+            ))
+            .fetch_optional(&mut *tx)
             .await;
-            if !matches!(updated, Ok(result) if result.rows_affected() == 1) {
+            let attempts = match updated {
+                Ok(Some(row)) => row.try_get::<i64, _>("attempts").ok(),
+                _ => None,
+            };
+            if attempts != Some(i64::from(next_attempts)) {
                 return RedeemOutcome::Contended;
             }
             if record.expires_at() <= now_unix_seconds() {
@@ -97,120 +98,58 @@ pub(crate) async fn redeem_inner(
             }
         }
         Transition::Proven(proposal) => {
-            let current_digest = session_digest(request.current_session_token.as_bytes());
-            let current = sqlx::query(
-                r#"SELECT id, principal, expires_at FROM browser_sessions
-                   WHERE app = ? AND token_digest = ? AND authorized = 1
-                     AND retired_at IS NULL AND expires_at > ?"#,
-            )
-            .bind(request.app)
-            .bind(current_digest.as_slice())
-            .bind(fresh_now)
-            .fetch_optional(&mut *tx)
-            .await;
-            let current = match current {
-                Ok(Some(row)) => row,
-                Ok(None) => return RedeemOutcome::AuthorizationDenied,
-                Err(_) => return RedeemOutcome::Unavailable,
-            };
-            let session_id: i64 = match current.try_get("id") {
+            let bearer = match new_bearer() {
                 Ok(value) => value,
                 Err(_) => return RedeemOutcome::Unavailable,
             };
-            let session_principal: String = match current.try_get("principal") {
-                Ok(value) => value,
-                Err(_) => return RedeemOutcome::Unavailable,
+            let Some(new_csrf_state) = decode_hex(&bearer.csrf) else {
+                return RedeemOutcome::Unavailable;
             };
-            let current_expires_at: i64 = match current.try_get("expires_at") {
-                Ok(value) => value,
-                Err(_) => return RedeemOutcome::Unavailable,
+            let new_token_digest = session_digest(bearer.token.as_bytes());
+            let current_token_digest = session_digest(request.current_session_token.as_bytes());
+            let rotation = SessionRotation {
+                current_token_digest: &current_token_digest,
+                new_token_digest: &new_token_digest,
+                new_csrf_state: &new_csrf_state,
+                requested_expires_at: request.requested_session_expires_at,
             };
-            if session_principal != record.principal() {
-                return RedeemOutcome::AuthorizationDenied;
-            }
-            let consumed = sqlx::query(
-                r#"UPDATE passwordless_challenges
-                   SET consumed_at = ?, revision = ?
-                   WHERE app = ? AND purpose = ? AND identifier = ?
-                     AND revision = ? AND consumed_at IS NULL
-                     AND expires_at > ? AND attempts < attempt_limit"#,
-            )
-            .bind(proposal.consumed_at())
-            .bind(as_i64(proposal.next_revision()))
-            .bind(request.app)
-            .bind(request.purpose)
-            .bind(request.challenge_id)
-            .bind(as_i64(proposal.expected_revision()))
-            .bind(fresh_now)
-            .execute(&mut *tx)
-            .await;
-            if !matches!(consumed, Ok(result) if result.rows_affected() == 1) {
-                return RedeemOutcome::Contended;
+            let [consume, insert, cause, retire] = sql::redeem(&record, &proposal, &rotation);
+            match bound(&consume).fetch_optional(&mut *tx).await {
+                Ok(Some(_)) => {}
+                Ok(None) => {
+                    return classify_lost_claim(&mut tx, &record, &current_token_digest, fresh_now)
+                        .await;
+                }
+                Err(_) => return RedeemOutcome::Unavailable,
             }
             #[cfg(test)]
             if matches!(&hook, TestHook::FailAfterConsumption) {
                 return RedeemOutcome::Unavailable;
             }
-            let retired = sqlx::query(
-                r#"UPDATE browser_sessions SET retired_at = ?
-                   WHERE id = ? AND app = ? AND authorized = 1
-                     AND retired_at IS NULL AND expires_at > ?"#,
-            )
-            .bind(fresh_now)
-            .bind(session_id)
-            .bind(request.app)
-            .bind(fresh_now)
-            .execute(&mut *tx)
-            .await;
-            if !matches!(retired, Ok(result) if result.rows_affected() == 1) {
-                return RedeemOutcome::AuthorizationDenied;
-            }
-            let bearer = match new_bearer() {
-                Ok(value) => value,
+            let replacement_expiry = match bound(&insert).fetch_optional(&mut *tx).await {
+                Ok(Some(row)) => match row.try_get::<i64, _>("expires_at") {
+                    Ok(value) => value,
+                    Err(_) => return RedeemOutcome::Unavailable,
+                },
+                Ok(None) => return RedeemOutcome::AuthorizationDenied,
                 Err(_) => return RedeemOutcome::Unavailable,
             };
-            let replacement_expiry = request.requested_session_expires_at.min(current_expires_at);
-            let inserted = sqlx::query(
-                r#"INSERT INTO browser_sessions
-                   (app, principal, token_digest, csrf_state, authorized, expires_at)
-                   VALUES (?, ?, ?, ?, 1, ?)"#,
-            )
-            .bind(request.app)
-            .bind(record.principal())
-            .bind(session_digest(bearer.token.as_bytes()).to_vec())
-            .bind(match decode_hex(&bearer.csrf) {
-                Some(bytes) => bytes.to_vec(),
-                None => return RedeemOutcome::Unavailable,
-            })
-            .bind(replacement_expiry)
-            .execute(&mut *tx)
-            .await;
-            let replacement_id = match inserted {
-                Ok(result) => result.last_insert_rowid(),
-                Err(_) => return RedeemOutcome::Unavailable,
-            };
-            let cause = sqlx::query(
-                r#"INSERT INTO authentication_causes(app, challenge_id, session_id)
-                   VALUES (?, ?, ?)"#,
-            )
-            .bind(request.app)
-            .bind(request.challenge_id)
-            .bind(replacement_id)
-            .execute(&mut *tx)
-            .await;
-            if cause.is_err() {
+            if !matches!(bound(&cause).execute(&mut *tx).await, Ok(result) if result.rows_affected() == 1)
+            {
                 return RedeemOutcome::Contended;
             }
             #[cfg(test)]
             if matches!(&hook, TestHook::FailAfterSessionInsert) {
                 return RedeemOutcome::Unavailable;
             }
-            // This fresh read occurs after every write and possible lock wait.
-            let final_now = now_unix_seconds();
-            if record.expires_at() <= final_now
-                || current_expires_at <= final_now
-                || replacement_expiry <= final_now
+            if !matches!(bound(&retire).execute(&mut *tx).await, Ok(result) if result.rows_affected() == 1)
             {
+                return RedeemOutcome::AuthorizationDenied;
+            }
+            // This fresh read occurs after every write and possible lock wait.
+            // The replacement expiry is at most the current session's expiry.
+            let final_now = now_unix_seconds();
+            if record.expires_at() <= final_now || replacement_expiry <= final_now {
                 return RedeemOutcome::Refused(Refusal::Expired);
             }
             #[cfg(test)]
@@ -226,24 +165,42 @@ pub(crate) async fn redeem_inner(
     }
 }
 
+/// The claim matched no row. Tells a missing browser binding apart from a
+/// lost race, for the reply only; the transaction is rolled back either way.
+async fn classify_lost_claim(
+    tx: &mut Transaction<'_, Sqlite>,
+    record: &ChallengeRecord,
+    current_token_digest: &[u8; 32],
+    now: i64,
+) -> RedeemOutcome {
+    let binding = sqlx::query(
+        r#"SELECT 1 FROM browser_sessions
+           WHERE app = ?1 AND principal = ?2 AND token_digest = ?3 AND authorized = 1
+             AND retired_at IS NULL AND expires_at > ?4"#,
+    )
+    .bind(record.app())
+    .bind(record.principal())
+    .bind(current_token_digest.to_vec())
+    .bind(now)
+    .fetch_optional(&mut **tx)
+    .await;
+    match binding {
+        Ok(Some(_)) => RedeemOutcome::Contended,
+        Ok(None) => RedeemOutcome::AuthorizationDenied,
+        Err(_) => RedeemOutcome::Unavailable,
+    }
+}
+
 async fn load_challenge(
     tx: &mut Transaction<'_, Sqlite>,
     app: &str,
     purpose: &str,
     identifier: &str,
 ) -> Result<Option<ChallengeRecord>, StorageError> {
-    let row = sqlx::query(
-        r#"SELECT app, principal, purpose, identifier, revision, code_digest,
-                  link_digest, expires_at, attempts, attempt_limit, consumed_at
-           FROM passwordless_challenges
-           WHERE app = ? AND purpose = ? AND identifier = ?"#,
-    )
-    .bind(app)
-    .bind(purpose)
-    .bind(identifier)
-    .fetch_optional(&mut **tx)
-    .await
-    .map_err(|_| StorageError::Unavailable)?;
+    let row = bound(&sql::select_challenge(app, purpose, identifier))
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|_| StorageError::Unavailable)?;
     let Some(row) = row else {
         return Ok(None);
     };

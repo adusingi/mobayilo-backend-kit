@@ -5,6 +5,9 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
+mod batch;
+mod defaults;
+mod limits;
 mod races;
 mod rollback;
 

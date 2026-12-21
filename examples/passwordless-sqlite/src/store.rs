@@ -1,82 +1,75 @@
-//! The reference schema and the rows a host inserts before redemption.
+//! Runs the statements of `passwordless_auth::sql` on SQLite: the schema,
+//! the rows a host inserts before redemption, the send limits, and a D1
+//! `batch` emulation.
 
-use crate::bearer::{decode_hex, new_bearer, session_digest};
+use crate::bearer::{decode_hex, new_bearer, now_unix_seconds, session_digest};
 use crate::{SessionBearer, StorageError};
-use passwordless_auth::ChallengeRecord;
-use sqlx::SqlitePool;
+use passwordless_auth::sql::{self, Statement, Value};
+use passwordless_auth::{ChallengeKeys, ChallengeRecord, SendDecision, SendLimits};
+use sqlx::sqlite::SqliteArguments;
+use sqlx::{Sqlite, SqlitePool};
 
-/// Schema used by the reference. Applications must own and review their schema.
-const SCHEMA: &str = r#"
-CREATE TABLE IF NOT EXISTS passwordless_challenges (
-    app TEXT NOT NULL,
-    purpose TEXT NOT NULL,
-    identifier TEXT NOT NULL,
-    principal TEXT NOT NULL,
-    revision INTEGER NOT NULL,
-    code_digest BLOB NOT NULL CHECK(length(code_digest) = 32),
-    link_digest BLOB NOT NULL CHECK(length(link_digest) = 32),
-    expires_at INTEGER NOT NULL,
-    attempts INTEGER NOT NULL,
-    attempt_limit INTEGER NOT NULL,
-    consumed_at INTEGER,
-    PRIMARY KEY(app, purpose, identifier)
-);
-CREATE TABLE IF NOT EXISTS browser_sessions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    app TEXT NOT NULL,
-    principal TEXT NOT NULL,
-    token_digest BLOB NOT NULL UNIQUE CHECK(length(token_digest) = 32),
-    csrf_state BLOB NOT NULL CHECK(length(csrf_state) = 32),
-    authorized INTEGER NOT NULL CHECK(authorized IN (0, 1)),
-    expires_at INTEGER NOT NULL,
-    retired_at INTEGER
-);
-CREATE TABLE IF NOT EXISTS authentication_causes (
-    app TEXT NOT NULL,
-    challenge_id TEXT NOT NULL,
-    session_id INTEGER NOT NULL UNIQUE REFERENCES browser_sessions(id),
-    PRIMARY KEY(app, challenge_id)
-);
-"#;
+/// Binds the parameters of a contract statement, in the order `?1`, `?2`, ...
+pub(crate) fn bound(
+    statement: &Statement<'_>,
+) -> sqlx::query::Query<'static, Sqlite, SqliteArguments> {
+    statement
+        .params()
+        .iter()
+        .fold(sqlx::query(statement.sql()), |query, value| match *value {
+            Value::Null => query.bind(None::<i64>),
+            Value::Integer(number) => query.bind(number),
+            Value::Text(text) => query.bind(text.to_owned()),
+            Value::Blob(bytes) => query.bind(bytes.to_vec()),
+        })
+}
 
-/// Creates the concrete reference schema.
+/// Creates the schema of the storage contract ([`sql::SCHEMA`]).
 pub async fn initialize(pool: &SqlitePool) -> Result<(), StorageError> {
-    sqlx::raw_sql(SCHEMA)
+    sqlx::raw_sql(sql::SCHEMA)
         .execute(pool)
         .await
         .map(|_| ())
         .map_err(|_| StorageError::Unavailable)
 }
 
-/// Inserts an issued pure challenge record into the durable reference table.
+/// Runs statements the way a D1 `batch` does: in order, in one transaction,
+/// with no branch between them; any error rolls back all of them. Returns
+/// the changed-row count of each statement.
+pub async fn run_batch(
+    pool: &SqlitePool,
+    statements: &[Statement<'_>],
+) -> Result<Vec<u64>, StorageError> {
+    let mut tx = pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(|_| StorageError::Unavailable)?;
+    let mut changes = Vec::with_capacity(statements.len());
+    for statement in statements {
+        let result = bound(statement)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| StorageError::Unavailable)?;
+        changes.push(result.rows_affected());
+    }
+    tx.commit().await.map_err(|_| StorageError::Unavailable)?;
+    Ok(changes)
+}
+
+/// Stores an issued challenge with the issue batch ([`sql::issue`]): older
+/// pending challenges of the principal stop working.
 pub async fn insert_challenge(
     pool: &SqlitePool,
     record: &ChallengeRecord,
 ) -> Result<(), StorageError> {
-    sqlx::query(
-        r#"INSERT INTO passwordless_challenges
-           (app, purpose, identifier, principal, revision, code_digest, link_digest,
-            expires_at, attempts, attempt_limit, consumed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
-    )
-    .bind(record.app())
-    .bind(record.purpose())
-    .bind(record.identifier())
-    .bind(record.principal())
-    .bind(i64::try_from(record.revision()).map_err(|_| StorageError::InvalidRecord)?)
-    .bind(&record.code_digest()[..])
-    .bind(&record.link_digest()[..])
-    .bind(record.expires_at())
-    .bind(i64::from(record.attempts()))
-    .bind(i64::from(record.attempt_limit()))
-    .bind(record.consumed_at())
-    .execute(pool)
-    .await
-    .map(|_| ())
-    .map_err(|_| StorageError::Unavailable)
+    let changes = run_batch(pool, &sql::issue(record, now_unix_seconds())).await?;
+    (changes.get(1) == Some(&1))
+        .then_some(())
+        .ok_or(StorageError::Unavailable)
 }
 
-/// Creates a host-owned current browser session for a local demonstration.
+/// Creates the pending session of a browser that asks for a code: the
+/// browser binding. Only the SHA-256 digest of the token is stored.
 pub async fn create_browser_session(
     pool: &SqlitePool,
     app: &str,
@@ -85,23 +78,34 @@ pub async fn create_browser_session(
     expires_at: i64,
 ) -> Result<SessionBearer, StorageError> {
     let bearer = new_bearer()?;
-    sqlx::query(
-        r#"INSERT INTO browser_sessions
-           (app, principal, token_digest, csrf_state, authorized, expires_at)
-           VALUES (?, ?, ?, ?, ?, ?)"#,
-    )
-    .bind(app)
-    .bind(principal)
-    .bind(session_digest(bearer.token.as_bytes()).to_vec())
-    .bind(
-        decode_hex(&bearer.csrf)
-            .ok_or(StorageError::Random)?
-            .to_vec(),
-    )
-    .bind(if authorized { 1_i64 } else { 0_i64 })
-    .bind(expires_at)
+    let digest = session_digest(bearer.token.as_bytes());
+    let csrf = decode_hex(&bearer.csrf).ok_or(StorageError::Random)?;
+    bound(&sql::insert_browser_session(
+        app, principal, &digest, &csrf, authorized, expires_at,
+    ))
     .execute(pool)
     .await
     .map_err(|_| StorageError::Unavailable)?;
     Ok(bearer)
+}
+
+/// Records one sign-in email if the limits allow it. `address` and `client`
+/// must already be normalized; only their keyed digests are stored. Any
+/// storage error refuses the send.
+pub async fn record_send(
+    pool: &SqlitePool,
+    keys: &ChallengeKeys,
+    limits: SendLimits,
+    app: &str,
+    address: &str,
+    client: &str,
+    now: i64,
+) -> SendDecision {
+    let address = keys.limit_subject(app, "address", address);
+    let client = keys.limit_subject(app, "client", client);
+    let written = bound(&sql::record_send(limits, app, &address, &client, now))
+        .execute(pool)
+        .await
+        .map(|result| result.rows_affected());
+    limits.decide(written)
 }

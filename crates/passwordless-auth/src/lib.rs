@@ -6,26 +6,36 @@
 //! successful result is only a compare-and-swap proposal for a host-owned durable
 //! transaction. See the workspace SQLite reference for that transaction.
 //!
-//! Modules: `keys` derives keys and computes digests, `record` holds the
-//! policy and the persistable row, `issue` creates a challenge, `evaluate`
-//! checks a proof.
+//! The crate is pure: no I/O and no database dependency. The storage
+//! contract for D1 and SQLite is in [`sql`]: the schema, and each statement
+//! with its parameters, so that every mutation is one guarded `UPDATE` or one
+//! atomic batch. [`SendLimits`] is the fail-closed policy for sign-in emails.
+//!
+//! Modules: `keys` derives keys and computes digests, `random` generates the
+//! secrets, `record` holds the policy and the persistable row, `issue`
+//! creates a challenge, `evaluate` checks a proof, `limits` decides whether
+//! an email may be sent, [`sql`] is the storage contract.
 
 use std::time::Duration;
 
 mod evaluate;
 mod issue;
 mod keys;
+mod limits;
+mod random;
 mod record;
+pub mod sql;
 
 pub use evaluate::{ConsumeProposal, Proof, Refusal, Transition, evaluate};
 pub use issue::{DeliverySecrets, issue};
 pub use keys::ChallengeKeys;
+pub use limits::{SendDecision, SendLimits, SendRefusal};
 pub use record::{ChallengePolicy, ChallengeRecord};
 
-/// The default challenge lifetime: ten minutes.
+/// The default challenge lifetime: ten minutes (map decision D3).
 pub const DEFAULT_LIFETIME: Duration = Duration::from_secs(10 * 60);
-/// The default number of failed proof attempts allowed.
-pub const DEFAULT_ATTEMPTS: u32 = 12;
+/// The default number of failed proof attempts allowed (map decision D3).
+pub const DEFAULT_ATTEMPTS: u32 = 5;
 /// A keyed SHA-256 proof digest stored by the host.
 ///
 /// It is an HMAC-SHA256 over a domain tag, the length-prefixed app, purpose,
@@ -40,8 +50,9 @@ pub type ProofDigest = [u8; 32];
 pub enum Error {
     /// The master key is not exactly 32 bytes, or key derivation failed.
     InvalidKey,
-    /// The lifetime is zero or too large, the attempt limit is zero, or the
-    /// clock value is negative or overflows the expiry.
+    /// The lifetime is zero or too large, the attempt limit is zero, a send
+    /// limit is zero or inconsistent, or the clock value is negative or
+    /// overflows the expiry.
     InvalidPolicy,
     /// An app, principal or purpose is not 1 to 255 visible ASCII bytes, or a
     /// restored row is inconsistent.
