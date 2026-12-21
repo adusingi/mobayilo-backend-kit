@@ -21,12 +21,15 @@ use std::time::Duration;
 mod evaluate;
 mod issue;
 mod keys;
+mod limits;
 mod random;
 mod record;
+pub mod sql;
 
 pub use evaluate::{ConsumeProposal, Proof, Refusal, Transition, evaluate};
 pub use issue::{DeliverySecrets, issue};
 pub use keys::ChallengeKeys;
+pub use limits::{SendDecision, SendLimits, SendRefusal};
 pub use record::{ChallengePolicy, ChallengeRecord};
 
 /// The default challenge lifetime: ten minutes (map decision D3).
