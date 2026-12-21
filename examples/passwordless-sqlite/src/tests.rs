@@ -8,6 +8,7 @@
 mod batch;
 mod d1_model;
 mod defaults;
+mod guards;
 mod limits;
 mod races;
 mod review;
