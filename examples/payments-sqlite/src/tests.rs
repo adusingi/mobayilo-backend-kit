@@ -15,6 +15,7 @@ mod error_answers;
 mod exactly_once;
 mod file_db;
 mod guards;
+mod lost_recovery;
 mod ordering;
 mod past_due;
 mod prune;

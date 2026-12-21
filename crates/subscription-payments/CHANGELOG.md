@@ -18,6 +18,15 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:29:32+09:00" 
   HTTP status. A status other than 2xx, or a body whose `object` is not
   `subscription`, is the new `Error::ProviderAnswer` (`answer()` is `Retry`);
   nothing is written. `HoldReason::Unreadable` is only a 2xx subscription.
+- A lost recovery is found (F2): new column `written_at` (the database clock of
+  the row's last write; `sql::SCHEMA` changed, `SELECT_USER_SUBSCRIPTIONS` returns
+  it), field `StoredSubscription::written_at` (0 from a fact), constant
+  `PAST_DUE_RECHECK_SECONDS` (one day). `access` answers `RefreshFirst` for a
+  `past_due` row that its window does not grant when the last write is more than
+  that old (also with `PastDuePolicy::Deny`), else `Denied` as before.
+- Docs: `access` compares `now` (the wall clock) with database times; the clock
+  difference moves the window by that much (F8). A failed refresh writes nothing
+  and the host throttles it (F7b).
 
 ### Ticket 13 (third-round review)
 

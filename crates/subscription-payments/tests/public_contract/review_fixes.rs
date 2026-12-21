@@ -173,6 +173,7 @@ fn l6_n4_a_second_subscription_keeps_access_when_the_first_ends() {
         unsettled: false,
         held: false,
         past_due_since: None,
+        written_at: NOW,
     };
     let both = [
         row("sub_first", Status::Active, NOW + 100),

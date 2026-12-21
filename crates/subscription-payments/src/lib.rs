@@ -37,7 +37,8 @@ mod requests;
 pub mod sql;
 
 pub use access::{
-    Access, MAX_PAST_DUE_GRACE_DAYS, PastDuePolicy, StoredSubscription, access, duplicates,
+    Access, MAX_PAST_DUE_GRACE_DAYS, PAST_DUE_RECHECK_SECONDS, PastDuePolicy, StoredSubscription,
+    access, duplicates,
 };
 pub use binding::{CustomerBinding, PendingLookup, subscription_lookup_request};
 pub use checkout::{

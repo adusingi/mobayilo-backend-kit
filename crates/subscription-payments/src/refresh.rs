@@ -6,8 +6,11 @@
 //! price the host does not sell, a contradiction with the customer row, a
 //! shape this crate does not read), no further refresh can help until
 //! something changes: the batch marks the row `held`, and [`crate::access`]
-//! stops asking for refreshes of a held row. So a refresh costs at most one
-//! Stripe call per write of the row, never one per access check.
+//! stops asking for refreshes of a held row. So a refresh that reads
+//! Stripe's subscription costs at most one Stripe call per write of the
+//! row. A refresh that fails (`Err`: the transport, or an error answer of
+//! Stripe) writes nothing, and the row asks again at the next access
+//! check: throttle failed refreshes in the host (finding F7b).
 
 use crate::lifecycle::{Decision, decide};
 use crate::lookup::read_answer;

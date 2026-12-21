@@ -41,6 +41,7 @@ pub(super) async fn stored_subscriptions(pool: &SqlitePool) -> Vec<StoredSubscri
             unsettled: row.get::<i64, _>("unsettled") == 1,
             held: row.get::<i64, _>("held") == 1,
             past_due_since: row.get("past_due_since"),
+            written_at: row.get("written_at"),
         })
         .collect()
 }
