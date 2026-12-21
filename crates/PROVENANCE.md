@@ -1,0 +1,100 @@
+---
+type: Provenance
+title: "Provenance of the imported Rust crates"
+description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import.
+tags: [rust, crates, provenance]
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:00:04+09:00" }
+---
+
+# Provenance of the imported Rust crates
+
+Ticket: [01 — Import the software-factory crates](../docs/rust-crates/tickets/01-import-factory-crates.md).
+
+The files came from three local software-factory workspaces. Each was read at a fixed
+commit with `git archive <commit> <paths>`. The workspaces were not changed. The import
+commit in this repository holds the files byte for byte as listed below.
+
+| Line | Commit | Crates |
+| --- | --- | --- |
+| SHARED-SUBSCRIPTION-001 | `fda84bb00db273b72aed72241071473066e4b3c9` | `passwordless-email`, `stripe-protocol`, `topup-payments`, `subscription-payments` |
+| SHARED-AUTH-001 | `f0f07d63b6271309eef05a1f7e2a54fd766e415b` | `passwordless-auth`, `examples/passwordless-sqlite` |
+| SHARED-MAIL-001 | `84f9b826d4479e6a09f716120405d26de5a1b754` | `mail-delivery` |
+
+The AUTH and MAIL lines also carry `stripe-protocol` and `subscription-payments` with an
+older `src/lib.rs` and `tests/public_contract.rs`. The `fda84bb` copy is the one imported.
+`passwordless-email` and `topup-payments` are the same in all three lines.
+
+## Files and SHA-256 at import
+
+### SHARED-SUBSCRIPTION-001 at `fda84bb`
+
+| File | SHA-256 |
+| --- | --- |
+| `crates/passwordless-email/Cargo.toml` | `074153df8062a35ad2ae3ffd837f3f42149fa310772965009633ea4e40a07dd4` |
+| `crates/passwordless-email/src/lib.rs` | `97e7fb24268c8c0ce63c00acc8d80978ce7cddc691cd344d5fe577db60062a0a` |
+| `crates/passwordless-email/tests/public_render.rs` | `f7a0eac82ddb92fa9eed529350d1a98a408133fd67c4c9ccf7f657238f85039b` |
+| `crates/stripe-protocol/Cargo.toml` | `d13ad274d8d3f552d81ed6d0fb94727eb863384853a0405303ff4896950a2fcf` |
+| `crates/stripe-protocol/src/lib.rs` | `904be35db5ef8db1f0ef170b383e8de063cedac4e706b0d5995a9b6cea9661ec` |
+| `crates/stripe-protocol/tests/public_contract.rs` | `08e41673942b47ca2c86581bf87f3cb10642bd7898e6aba09390a7427879f1a4` |
+| `crates/subscription-payments/Cargo.toml` | `d74003666c2a2317113aab221581a6ffcbe7248dbabce99841238ac88023acd7` |
+| `crates/subscription-payments/examples/subscription_decision_driver.rs` | `f994d91c366264f65bc78ad10efe81fc1955a2665580b65507bf712d9e1adf5d` |
+| `crates/subscription-payments/src/lib.rs` | `744685fe557da8206f03a273deaf6a7da895839653611e91835a2995e1590dc8` |
+| `crates/subscription-payments/tests/public_contract.rs` | `582a6b22630ad16c40a0c14c17d42a33db7b06acf12db62d56351244251ad1b3` |
+| `crates/topup-payments/Cargo.toml` | `929ea4899a41bb911a36efbb46115fab77779fa97f863723306eee2f8931e6b7` |
+| `crates/topup-payments/examples/sqlite_fixture_generator.rs` | `13585ec5c0cfeb2c5b6eaaa2bb6833e1445a5de0a2203f3bd036466e9c78226f` |
+| `crates/topup-payments/src/lib.rs` | `eb1428d963eeee57e6253858be35433e18d3f4e3cddaaa9a204c785ca7df984b` |
+| `crates/topup-payments/tests/public_contract.rs` | `53798ad24221c4d0c633b1f1e3d045dd2076fb25cc12572f30c754e959d1148b` |
+
+### SHARED-AUTH-001 at `f0f07d6`
+
+| File | SHA-256 |
+| --- | --- |
+| `crates/passwordless-auth/Cargo.toml` | `a837110c6cd74c13fab42f593098c325ac636400b6b330738449583d82e6fecc` |
+| `crates/passwordless-auth/src/lib.rs` | `58520ad81ba48c065270811b80ac1c5dd1869a44b41ff80fd15bb37eab929e0e` |
+| `examples/passwordless-sqlite/Cargo.toml` | `d466f18c1016eb4f2267148c9e9a7ee45e9c90c3ff2997aa0feb8fdc6c9fbc12` |
+| `examples/passwordless-sqlite/src/lib.rs` | `92a178580efa858d71f34542409efb495ad6f4d639bd7929e95908ed90427b22` |
+
+### SHARED-MAIL-001 at `84f9b82`
+
+| File | SHA-256 |
+| --- | --- |
+| `crates/mail-delivery/Cargo.toml` | `f61f221bfd7a3aceb6b5f5e630ac1f3c550c0c23d177860cee12dfcf33c41b53` |
+| `crates/mail-delivery/src/lib.rs` | `c72aa6f7ea1d0aaee5c6fc34728dabffc253b1df60a84abac54d24739823908d` |
+| `crates/mail-delivery/src/native.rs` | `76ddac44acf7952eb49d1f457bc6615223c0adb0329a0e8fac1ffcc42fbb89f7` |
+| `crates/mail-delivery/tests/fixtures/zoho_tls_peer.py` | `61f3339c9e78b1a32224a3251914ee6371864f3c71942289d3eb0d3240ba2d46` |
+| `crates/mail-delivery/tests/rendered_message.rs` | `03af7d2c82d7b57a382939f12ae5e9c204c6d6641e28b5b3105b1a734350a4b3` |
+
+## Changes after the import
+
+Each member manifest gets three lines at the end, so that the workspace lints apply:
+
+```toml
+
+[lints]
+workspace = true
+```
+
+No other imported file changed. The manifests now have these SHA-256:
+
+| File | SHA-256 |
+| --- | --- |
+| `crates/mail-delivery/Cargo.toml` | `6047a95491a2e113848897fcce3715d05daee0c6d9dbc2b462c5bf59e6d5b8e6` |
+| `crates/passwordless-auth/Cargo.toml` | `12eba162455f31e7b9f5cc520003d551511767f1da3a3c18d4614c1b90e10639` |
+| `crates/passwordless-email/Cargo.toml` | `33c1eebc2032c3bbd8dbe579c3e6fdcddcedb4f05207241713e2427b3fd14b49` |
+| `crates/stripe-protocol/Cargo.toml` | `3c3e0324a37758a309a3569bd3b5b02f01b6be51d394c7b9108c77f795db36ec` |
+| `crates/subscription-payments/Cargo.toml` | `138e8a2a2d9791973592b489c2a3cdb0e3e1812a372e46a25bbbb8cdc5239af0` |
+| `crates/topup-payments/Cargo.toml` | `dca840a1ff2721247fd3d7afacb7015592d329e3c9f3936a7fa35a99cba17001` |
+| `examples/passwordless-sqlite/Cargo.toml` | `5ed1b4934e5757b356c8d70a4e66c4799d7eb25f675715adc156184dd0d78763` |
+
+`Cargo.lock` started from the `Cargo.lock` files of SHARED-MAIL-001 at `84f9b82` and
+SHARED-AUTH-001 at `f0f07d6` (registry entries merged, then resolved by Cargo). A fresh
+resolve fails, because the pinned `serde = "=1.0.229"` is yanked on crates.io.
+
+## Not imported
+
+- `crates/google-signin` (map decision D4).
+- `docs/AUTHENTICATION.md` and `docs/MAIL-DELIVERY.md`. Both hold absolute paths of the
+  owner's machine and notes of the factory process (worker, root, handoff), and
+  `AUTHENTICATION.md` also documents `google-signin`. A byte-for-byte copy is not
+  possible without this content, so the documents stay in the source workspaces.
+- The source `rust-toolchain.toml` (`channel = "1.99.1"`) and the source root `Cargo.toml`.
