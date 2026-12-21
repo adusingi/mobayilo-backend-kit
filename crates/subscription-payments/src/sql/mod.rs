@@ -26,7 +26,8 @@ pub use upsert::UPSERT_SUBSCRIPTION;
 ///   `trial_used` stays 1 once a trial was seen (trial per user, L5);
 ///   `revision` counts the writes and `unsettled` is 1 while the order of
 ///   two fetches is not decided (see [`UPSERT_SUBSCRIPTION`]);
-///   `past_due_since` starts the grace window of a `past_due` status.
+///   `past_due_since` starts the grace window of a `past_due` status (the
+///   database clock of the first write that stored it, P-M2).
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS subscription_customers (
     customer_id TEXT PRIMARY KEY,
@@ -78,7 +79,7 @@ ORDER BY created, subscription_id";
 /// Every stored subscription of a user, for [`crate::access`] and
 /// [`crate::plan_checkout`]. `?1` user id. Returns `subscription_id`,
 /// `customer_id`, `price_id`, `status`, `current_period_end`, `trial_used`,
-/// `unsettled`, `past_due_since` (NULL unless `past_due`).
+/// `unsettled`, `past_due_since` (read it only for `past_due`).
 pub const SELECT_USER_SUBSCRIPTIONS: &str = "SELECT subscription_id, customer_id, price_id, \
 status, current_period_end, trial_used, unsettled, past_due_since FROM subscriptions \
 WHERE user_id = ?1 \

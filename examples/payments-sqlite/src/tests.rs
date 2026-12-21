@@ -16,6 +16,7 @@ mod past_due;
 mod prune;
 mod refunds;
 mod subscriptions;
+mod window;
 
 use crate::{initialize, run, run_batch};
 use hmac::{Hmac, Mac};

@@ -91,10 +91,16 @@ macro_rules! fetched {
 /// rule orders sets `unsettled = 1` and keeps the stored state.
 ///
 /// `past_due_since` is the start of the grace window of
-/// [`crate::PastDuePolicy`]: the `current_period_start` of the first
-/// `past_due` state (the renewal whose payment failed). It is kept while
-/// the status stays `past_due`, also when Stripe opens new periods without
-/// a payment, and cleared when the status leaves `past_due`.
+/// [`crate::PastDuePolicy`] (finding P-M2): the DATABASE clock at the
+/// write that first stores `past_due`. Stripe gives no "failed since"
+/// fact, and this is the one use of a clock in the contract; it orders
+/// nothing. The start can be later than the real failure by the delivery
+/// delay, never earlier. It stays fixed while the subscription does not
+/// pay (`past_due`, `unpaid`, `paused`, `incomplete`, new periods without
+/// a payment, a plan change), and only a stored paying state (`active` or
+/// `trialing`) clears it, so no write restarts the window without a
+/// payment. A state that is not stored (older, or undecided) changes
+/// nothing.
 ///
 /// `?1` subscription id, `?2` user id, `?3` customer id, `?4` price id,
 /// `?5` status, `?6` livemode, `?7` created, `?8` current period start,
@@ -108,7 +114,7 @@ pub const UPSERT_SUBSCRIPTION: &str = concat!(
 current_period_start, current_period_end, cancel_at_period_end, trial_used, fetched_at, \
 revision, unsettled, past_due_since) \
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1, 0, \
-CASE WHEN ?5 = 'past_due' THEN ?8 END) \
+CASE WHEN ?5 = 'past_due' THEN CAST(strftime('%s', 'now') AS INTEGER) END) \
 ON CONFLICT(subscription_id) DO UPDATE SET ",
     fetched!("price_id"),
     fetched!("status"),
@@ -118,10 +124,9 @@ ON CONFLICT(subscription_id) DO UPDATE SET ",
     fetched!("fetched_at"),
     "past_due_since = CASE WHEN ",
     applies!(),
-    " THEN CASE WHEN excluded.status <> 'past_due' THEN NULL \
-WHEN subscriptions.status = 'past_due' AND subscriptions.past_due_since IS NOT NULL \
-THEN min(subscriptions.past_due_since, excluded.past_due_since) \
-ELSE excluded.past_due_since END ELSE subscriptions.past_due_since END, \
+    " THEN CASE WHEN excluded.status IN ('active', 'trialing') THEN NULL \
+ELSE coalesce(subscriptions.past_due_since, excluded.past_due_since) END \
+ELSE subscriptions.past_due_since END, \
 trial_used = CASE WHEN subscriptions.trial_used = 1 THEN 1 ELSE excluded.trial_used END, \
 unsettled = CASE WHEN ",
     proven_newest!(),

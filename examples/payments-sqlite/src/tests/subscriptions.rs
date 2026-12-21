@@ -58,7 +58,7 @@ async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
 
 /// The batch of one event, decided with a state fetched at `fetched_at`
 /// (host time, audit only) after the row's `revision` was read.
-fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64) -> Vec<Statement> {
+pub(super) fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64) -> Vec<Statement> {
     let raw = event("evt_sub", kind, DAHLIA, fresh.clone());
     let SubscriptionEvent::Lifecycle(event) =
         verify_subscription_event(&raw, &sign(&raw), &[SECRET], NOW, OWNER).unwrap()

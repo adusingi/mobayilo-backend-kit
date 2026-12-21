@@ -21,8 +21,10 @@ pub struct StoredSubscription {
     /// True while the order of two fetches is not decided: the stored
     /// state may be stale, so [`access`] answers `RefreshFirst`.
     pub unsettled: bool,
-    /// For a `past_due` status: the start of the grace window (the start
-    /// of the period whose payment failed first). `None` otherwise.
+    /// The start of the grace window of a `past_due` status: the database
+    /// clock when the row first stored `past_due` since its last paying
+    /// state (P-M2). Read only for a `past_due` status; `None` for a
+    /// `past_due` row means "not stored yet" and asks for a refresh.
     pub past_due_since: Option<i64>,
 }
 
@@ -36,8 +38,8 @@ impl From<&SubscriptionFact> for StoredSubscription {
             current_period_end: fact.current_period_end(),
             trial_used: fact.used_trial(),
             unsettled: false,
-            past_due_since: (fact.status() == Status::PastDue)
-                .then_some(fact.current_period_start()),
+            // Only the database knows when it first stored `past_due`.
+            past_due_since: None,
         }
     }
 }
@@ -69,8 +71,11 @@ pub enum PastDuePolicy {
     /// No access from the first failed payment.
     Deny,
     /// Access for `days` (at most [`MAX_PAST_DUE_GRACE_DAYS`]) from the
-    /// first failed payment, also when Stripe opens new periods without a
+    /// moment the database first stored the failed payment
+    /// (`past_due_since`), also when Stripe opens new periods without a
     /// payment ("leave the subscription past-due" in the Billing settings).
+    /// The window can start later than the real failure by the delivery
+    /// delay, never earlier.
     Grace {
         /// Length of the window in days.
         days: u8,
