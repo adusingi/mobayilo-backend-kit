@@ -6,6 +6,7 @@
 )]
 
 mod batch;
+mod confirm_flow;
 mod d1_link;
 mod d1_model;
 mod defaults;
@@ -23,7 +24,9 @@ use crate::{
     ConfirmPage, IssueRequest, Issued, Presented, RedeemRequest, confirm_page, initialize,
     issue_challenge,
 };
-use passwordless_auth::{ChallengeKeys, ChallengePolicy, SendLimits, SessionLifetime};
+use passwordless_auth::{
+    CONFIRM_COOKIE_PREFIX, ChallengeKeys, ChallengePolicy, SendLimits, SessionLifetime,
+};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::path::{Path, PathBuf};
@@ -146,34 +149,74 @@ fn with_browser<'a>(pending_token: &'a str, code: &'a str) -> RedeemRequest<'a> 
 /// Opens the confirm page of the link of `issued` (the `GET`).
 async fn confirm(pool: &SqlitePool, issued: &Issued) -> ConfirmPage {
     let (id, token) = (issued.record.identifier(), issued.secrets.link_token());
-    confirm_page(pool, "app-a", "sign-in", id, token, now_unix_seconds())
-        .await
-        .unwrap()
+    open_page(pool, id, token).await.unwrap()
+}
+
+/// The `GET` of the confirm page of the link `?id=<id>&token=<token>`.
+async fn open_page(pool: &SqlitePool, id: &str, token: &str) -> Option<ConfirmPage> {
+    let query = format!("?id={id}&token={token}");
+    confirm_page(pool, "app-a", "sign-in", "GET", &query, now_unix_seconds()).await
 }
 
 /// The link of `issued`, posted from the confirm page `page` in the browser
-/// that opened it (the nonce in the cookie and in the form).
+/// that opened it: the cookie that the page set, and its form.
 fn link<'a>(issued: &'a Issued, page: &'a ConfirmPage) -> RedeemRequest<'a> {
-    posted(issued, &page.principal, &page.nonce, &page.nonce)
+    let cookie = page.set_cookie.split(';').next().unwrap().to_owned();
+    let body = form(
+        issued,
+        issued.secrets.link_token(),
+        &page.principal,
+        &page.nonce,
+    );
+    link_post(Some(cookie), body)
 }
 
-/// The confirm `POST` of the link of `issued`, with these form and cookie
-/// values.
+/// The confirm `POST` of the link of `issued`, with this shown principal,
+/// this nonce in the confirm cookie (`""`: no cookie) and in the form.
 fn posted<'a>(
     issued: &'a Issued,
     shown_principal: &'a str,
     cookie_nonce: &'a str,
     form_nonce: &'a str,
 ) -> RedeemRequest<'a> {
+    let id = issued.record.identifier();
+    let cookie = (!cookie_nonce.is_empty())
+        .then(|| format!("theme=dark; {CONFIRM_COOKIE_PREFIX}{id}={cookie_nonce}"));
+    let body = form(
+        issued,
+        issued.secrets.link_token(),
+        shown_principal,
+        form_nonce,
+    );
+    link_post(cookie, body)
+}
+
+/// The form body of a confirm `POST`, percent-encoded as a browser does.
+fn form(issued: &Issued, token: &str, shown_principal: &str, nonce: &str) -> String {
+    let encode = |value: &str| -> String {
+        value
+            .bytes()
+            .map(|byte| match byte {
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => {
+                    char::from(byte).to_string()
+                }
+                _ => format!("%{byte:02X}"),
+            })
+            .collect()
+    };
+    let id = issued.record.identifier();
+    let principal = encode(shown_principal);
+    format!("id={id}&token={token}&principal={principal}&nonce={nonce}")
+}
+
+fn link_post<'a>(cookie_header: Option<String>, form_body: String) -> RedeemRequest<'a> {
     RedeemRequest {
         app: "app-a",
         purpose: "sign-in",
         presented: Presented::Link {
-            challenge_id: issued.record.identifier(),
-            token: issued.secrets.link_token(),
-            shown_principal,
-            cookie_nonce,
-            form_nonce,
+            method: "POST",
+            cookie_header,
+            form_body,
         },
         session_lifetime: ten_minutes(),
     }

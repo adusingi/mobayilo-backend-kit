@@ -61,7 +61,8 @@ fn every_builder_binds_every_numbered_parameter() {
     let mut statements: Vec<&Statement<'_>> = Vec::new();
     let issue_first = sql::issue(&record, &send, Some(&digest));
     let issue_again = sql::issue(&record, &send, None);
-    let confirm = sql::open_confirm("app-a", "sign-in", record.identifier(), "ab", 1_001).unwrap();
+    let query = format!("id={}&token=ab", record.identifier());
+    let confirm = sql::open_confirm("app-a", "sign-in", "GET", &query, 1_001).unwrap();
     let link_target = confirm.statement();
     let redeem = sql::redeem(proposal, &rotation);
     let redeem = redeem.statements();

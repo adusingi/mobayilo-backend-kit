@@ -3,7 +3,7 @@
 //! review 10 (a session lifetime in milliseconds).
 
 use super::*;
-use crate::{RedeemOutcome, confirm_page, redeem_and_rotate};
+use crate::{RedeemOutcome, redeem_and_rotate};
 use passwordless_auth::MAX_SESSION_LIFETIME;
 
 /// M1: the attacker asked for the victim's address from his own browser and
@@ -54,8 +54,7 @@ async fn m1_a_link_in_another_browser_needs_the_confirmed_address() {
     let confirmed = redeem_and_rotate(&fixture.first, &keys(), link(&issued, &page)).await;
     assert!(matches!(confirmed, RedeemOutcome::Authenticated(_)));
     let (id, token) = (issued.record.identifier(), issued.secrets.link_token());
-    let now = now_unix_seconds();
-    let after = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
+    let after = open_page(&fixture.first, id, token).await;
     assert!(after.is_none(), "a used link shows no address");
 }
 
@@ -107,15 +106,15 @@ async fn a1_a_forged_confirm_post_reserves_nothing() {
 async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
     let fixture = Fixture::new("n2").await;
     let issued = ask(&fixture.first, "principal-a", ChallengePolicy::default()).await;
-    let (id, now) = (issued.record.identifier(), now_unix_seconds());
+    let id = issued.record.identifier();
     let wrong = "0".repeat(64);
-    let stranger = confirm_page(&fixture.first, "app-a", "sign-in", id, &wrong, now).await;
+    let stranger = open_page(&fixture.first, id, &wrong).await;
     assert!(stranger.is_none(), "the id alone opens no confirm page");
     for _ in 0..5 {
         let page = confirm(&fixture.first, &issued).await;
         let mut request = link(&issued, &page);
-        if let Presented::Link { token, .. } = &mut request.presented {
-            *token = &wrong;
+        if let Presented::Link { form_body, .. } = &mut request.presented {
+            *form_body = form(&issued, &wrong, &page.principal, &page.nonce);
         }
         let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
         assert!(matches!(outcome, RedeemOutcome::Refused));
@@ -123,7 +122,7 @@ async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
     assert_eq!(link_attempts(&fixture.first, &issued).await, 5);
     assert_eq!(attempts(&fixture.first, &issued).await, 0);
     let token = issued.secrets.link_token();
-    let used_up = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
+    let used_up = open_page(&fixture.first, id, token).await;
     assert!(used_up.is_none(), "a used-up link opens no confirm page");
     let owner = code(&issued, issued.secrets.code().unwrap());
     let outcome = redeem_and_rotate(&fixture.first, &keys(), owner).await;

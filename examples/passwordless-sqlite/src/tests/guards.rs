@@ -102,9 +102,10 @@ async fn a5_an_expired_link_reserves_nothing_and_counts_no_attempt() {
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let page = confirm(&fixture.first, &issued).await;
     expire(&fixture.first, &issued).await;
-    let id = issued.record.identifier();
     let token = issued.secrets.link_token();
-    let confirmation = LinkConfirmation::new(id, token, &page.principal, &page.nonce, &page.nonce);
+    let cookie = page.set_cookie.split(';').next().unwrap();
+    let body = form(&issued, token, &page.principal, &page.nonce);
+    let confirmation = LinkConfirmation::from_post("POST", Some(cookie), &body).unwrap();
     let reserve = sql::reserve_link("app-a", "sign-in", &confirmation, now_unix_seconds()).unwrap();
     let row = bound(reserve.statement())
         .fetch_optional(&fixture.first)

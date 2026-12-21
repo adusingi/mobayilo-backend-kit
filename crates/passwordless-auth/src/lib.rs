@@ -20,8 +20,10 @@
 //! Modules: `keys` derives keys and computes digests, `random` generates the
 //! secrets, `record` holds the policy and the new row, `issue` creates a
 //! challenge, `reservation` holds a reserved attempt, `evaluate` compares a
-//! proof, `session` hashes tokens and checks CSRF state, `web` makes the
-//! cookie headers and checks the origin of a form, `limits` decides
+//! proof, `session` hashes tokens, checks CSRF state and bounds the session
+//! lifetime, `web` makes the cookie headers and checks the origin of a
+//! form, `request` parses the raw query, form and `Cookie` header of the
+//! confirm step, `limits` decides
 //! whether an email may be sent, [`sql`] is the storage contract.
 
 use std::time::Duration;
@@ -32,6 +34,7 @@ mod keys;
 mod limits;
 mod random;
 mod record;
+mod request;
 mod reservation;
 mod session;
 pub mod sql;
@@ -46,7 +49,9 @@ pub use limits::{
 pub use record::{ChallengePolicy, ChallengeRecord};
 pub use reservation::{Reservation, ReservedRow};
 pub use session::{MAX_SESSION_LIFETIME, SessionLifetime, csrf_matches, session_digest};
-pub use web::{CONFIRM_COOKIE, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie};
+pub use web::{
+    CONFIRM_COOKIE_PREFIX, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie,
+};
 
 /// The default challenge lifetime: ten minutes (map decision D3).
 pub const DEFAULT_LIFETIME: Duration = Duration::from_secs(10 * 60);
@@ -82,6 +87,10 @@ pub enum Error {
     /// An app, principal or purpose is not 1 to 255 visible ASCII bytes, or a
     /// returned row is not the row that the reservation wrote.
     InvalidScope,
+    /// A request of the link confirm flow has the wrong method, or a field
+    /// is missing, repeated or malformed (see [`sql::open_confirm`] and
+    /// [`sql::LinkConfirmation::from_post`]).
+    InvalidRequest,
     /// The operating-system random generator failed.
     Random,
 }
@@ -92,6 +101,7 @@ impl std::fmt::Display for Error {
             Self::InvalidKey => "passwordless key must contain exactly 32 bytes",
             Self::InvalidPolicy => "passwordless challenge policy is invalid",
             Self::InvalidScope => "passwordless challenge scope is invalid",
+            Self::InvalidRequest => "passwordless confirm request is invalid",
             Self::Random => "secure random generation failed",
         })
     }
