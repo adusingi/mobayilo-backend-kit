@@ -3,17 +3,29 @@ type: Changelog
 title: stripe-protocol changelog
 description: Changes of the stripe-protocol crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:15:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
 
+### Ticket 11 (second-round review)
+
+- Added `Ignored::NotTopup`: a session with this application's marker that is
+  not a top-up (another mode, or no `metadata[purchase_id]`) is ignored instead
+  of an `Error::Envelope` (5xx). One marker can serve both payment crates (R-M1).
+- Renamed `parse_session_response` to `parse_session_from_own_stripe_call`; its
+  docs and `SessionLookup`'s say what the parser cannot prove (R-L1).
+- Added `sql::MAX_SAFE_INTEGER` and `Statement::safe_for_d1` (R-N2).
+- Docs: D1 and SQLite are supported; PostgreSQL is not in this release (R-N1).
+
+### Ticket 09
+
 Fixes of the payments security review (ticket 09). No application used the crate,
 so the API changed without a deprecation period.
 
-### Added
+#### Added
 
 - `TopupFact::Charge(ChargeFact)` with `ChargeChange::{Refunded, RefundFailed,
   Dispute, Unsupported}` and `DisputeStatus`, for `charge.refunded`,
@@ -28,7 +40,7 @@ so the API changed without a deprecation period.
 - `sql::{Statement, Value}`, the statement type of the SQL contracts, and
   `sql::highest_parameter` for tests.
 
-### Changed
+#### Changed
 
 - `TopupFact::Refund(RefundFact)` is replaced by `TopupFact::Charge(ChargeFact)`;
   `TopupFact::Ignored` now carries a reason.
@@ -51,6 +63,6 @@ so the API changed without a deprecation period.
 - `VerifiedTopupEvent::event_type()` added; a lookup is no longer a
   `VerifiedTopupEvent`.
 
-### Removed
+#### Removed
 
 - `parse_authenticated_topup_lookup` (use `parse_session_response`) and `RefundFact`.

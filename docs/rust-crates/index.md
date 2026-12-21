@@ -18,3 +18,4 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 * [06 — Backend pages on the design-system site](tickets/06-site-backend-pages.md) - Public documentation pages for the backend crates on the design-system website.
 * [07 — Workspace baseline: dependencies, lints, licence, public-repo hygiene](tickets/07-workspace-baseline.md) - Make the imported workspace pass every mechanical gate before feature work starts.
 * [09 — Fix the security review findings in the Stripe crates](tickets/09-payments-review-fixes.md) - Close findings H1, H2, M1–M4, L1–L6 and the notes of the payments security review, and add a reference D1/SQLite adapter.
+* [11 — Fix the second-round review findings in the Stripe crates](tickets/11-payments-recheck-fixes.md) - Close findings R-M1, R-M2, R-M3, R-L1–R-L3 and the notes of the second-round payments review.

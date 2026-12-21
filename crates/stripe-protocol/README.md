@@ -3,7 +3,7 @@ type: Guide
 title: stripe-protocol
 description: Stripe webhook signature verification, typed top-up, refund and dispute facts, canonical request encoding and the shared SQL statement type, for Rust and Cloudflare Workers.
 tags: [rust, payments, stripe, webhooks, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:15:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
 ---
 
 # stripe-protocol
@@ -27,13 +27,21 @@ database, no runtime. It builds for `wasm32-unknown-unknown` with default featur
 - **Pinned API version.** Top-up events must have `api_version` `2024-06-20`
   (`SupportedVersion::Checkout2024_06_20`); any other version is refused.
 - **Ownership.** Session events are read only when `metadata[<key>] = <value>` is
-  this application's marker (`Ownership`). Others are `TopupFact::Ignored`.
+  this application's marker (`Ownership`). Others are `TopupFact::Ignored`. A
+  session with this marker that is not a top-up (the subscription Checkout of the
+  same application, or no `metadata[purchase_id]`) is `Ignored::NotTopup`, so the
+  top-up and subscription crates of one application can share one marker value.
+  The top-up endpoint never answers 5xx for the subscription endpoint's events.
 - **Refunds and disputes never fail for another application's charge.** They are
   matched by `payment_intent`; no PaymentIntent, or another application's marker, is
   `Ignored`; a shape this crate does not support is `ChargeChange::Unsupported`.
-- **A lookup is not a webhook.** `parse_session_from_own_stripe_call` makes a `SessionLookup`,
-  a different type from `VerifiedTopupEvent`, and only as the answer to the request
-  the host sent (same session id, or same purchase id for a creation).
+- **A lookup is not a webhook.** `parse_session_from_own_stripe_call` makes a
+  `SessionLookup`, a different type from `VerifiedTopupEvent`, and only as the answer
+  to the request the host sent (same session id, or same purchase id for a creation).
+  **What it cannot prove:** where the bytes came from. A body that a browser sent
+  passes every check, and the marker is no secret. Pass only the body that your own
+  HTTPS client received from `api.stripe.com` for that request; never a body or a
+  session object from a client.
 - **Requests.** Values are form-encoded by `serde_urlencoded` (no parameter
   injection). Ids are `[A-Za-z0-9_-]{1,200}`. Return URLs are paths on a configured
   `ReturnOrigin`. Idempotency keys are `{application}_{kind}_{attempt}`.
@@ -55,6 +63,8 @@ database, no runtime. It builds for `wasm32-unknown-unknown` with default featur
 - On an account that several applications share, give each application its own
   ownership marker value (an identifier of at most 64 bytes), for example
   `Ownership { metadata_key: "application_owner", metadata_value: "example_app" }`.
+  The top-up and the subscription endpoint of one application may use the same
+  value.
 
 ## Use it
 
@@ -82,6 +92,10 @@ fn read(raw: &[u8], header: &str, secrets: &[&[u8]], now: i64) -> Result<(), u16
 - Send requests with its secret key, the `Stripe-Version` header from
   `Request::version` and the `Idempotency-Key` from `Request::idempotency_key`.
 - Never log request bodies or provider objects.
+- Run the SQL statements on D1 or SQLite: those are supported. PostgreSQL is not
+  supported in this release. A D1 adapter refuses a statement for which
+  `Statement::safe_for_d1()` is false (an integer that a JavaScript number would
+  round); no statement of the contracts comes near that limit.
 
 ## Build and test
 

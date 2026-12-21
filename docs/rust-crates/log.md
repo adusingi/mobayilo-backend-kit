@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-22
+
+- Ticket 11 resolved: second-round payment findings fixed. R-M1 the top-up endpoint ignores the application's own subscription Checkout; R-M2 subscription fetches are ordered by a row revision read before the fetch and by Stripe's facts (undecided → `unsettled` → `RefreshFirst`), proven over every schedule with late fetches and skewed clocks; R-M3 `PastDuePolicy` (default 7 days, at most 31); R-L1–R-L3 and R-N1–R-N6. Payment tests 58 → 79; every gate passes.
+
 ## 2026-12-21
 
 - Ticket 09 resolved: payment crates fixed for review findings H1, H2, M1–M4, L1–L6, N1–N5. Top-up credit is exactly-once in a D1/SQLite SQL contract (guard on the purchase row; refunds and disputes stored by PaymentIntent); subscriptions verify first and decide on a fresh lookup with one guarded row per subscription; `examples/payments-sqlite` proves it D1 style. Payment tests 24 → 58; every gate passes.

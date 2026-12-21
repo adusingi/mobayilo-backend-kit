@@ -3,7 +3,7 @@ type: Guide
 title: topup-payments
 description: One-time Stripe Checkout top-ups for Rust and Cloudflare Workers, with the D1 and SQLite storage contract that credits a payment at most once and takes the credit back on a refund or dispute.
 tags: [rust, payments, stripe, credits, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:15:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
 ---
 
 # topup-payments
@@ -12,7 +12,8 @@ A customer buys a pack of credits with Stripe Checkout. This crate prepares the
 purchase row and the exact Checkout request, chooses the only safe next step, and
 gives the exact SQL that stores every verified event. It is pure (no HTTP, no
 database dependency) and builds for `wasm32-unknown-unknown`. The host runs the SQL
-with its own driver: `db.batch(..)` on D1, one transaction on SQLite.
+with its own driver: `db.batch(..)` on D1, one transaction on SQLite. **D1 and
+SQLite are supported. PostgreSQL is not supported in this release.**
 
 ## What it guarantees
 
@@ -32,8 +33,14 @@ with its own driver: `db.batch(..)` on D1, one transaction on SQLite.
 - **Contradictions never credit.** A session whose target, customer, amount,
   currency, mode, session or PaymentIntent differs from the row flags the row for
   review. A paid purchase never moves back.
-- **Not ours is 2xx.** Another application's session, an unknown event type, a
-  refund or dispute without a PaymentIntent: `Plan::Ignore`, store nothing.
+- **Not ours is 2xx.** Another application's session, this application's
+  subscription Checkout (same marker), an unknown event type, a refund or dispute
+  without a PaymentIntent: `Plan::Ignore`, store nothing.
+- **A held credit can be released.** A refund or dispute object of a shape the crate
+  cannot read holds the credit (0 units) and flags the purchase.
+  `sql::SELECT_HELD_PURCHASES` lists the held purchases; after an operator checked
+  the charge in Stripe, `sql::release_charge_hold(ChargeReview { .. }, now)` sets the
+  charge facts and settles in one batch.
 - **The stored request is re-checked** in full before it is resent
   (`checkout_action`).
 
@@ -52,6 +59,7 @@ concurrent connections.
   `charge.dispute.updated`, `charge.dispute.closed`,
   `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`.
 - Use a separate endpoint (and secret) for subscriptions: they pin another version.
+  Both endpoints may use the same ownership marker value.
 
 ## Use it in a Worker with D1
 
@@ -60,6 +68,9 @@ The D1 adapter maps each `Statement` to a prepared statement:
 ```rust
 // Sketch for the `worker` crate.
 fn prepare(db: &D1Database, statement: &sql::Statement) -> worker::Result<D1PreparedStatement> {
+    if !statement.safe_for_d1() {
+        return Err("an integer above 2^53 would be rounded".into()); // never in this contract
+    }
     let values: Vec<JsValue> = statement.params().iter().map(|value| match value {
         sql::Value::Null => JsValue::NULL,
         sql::Value::Integer(n) => JsValue::from_f64(*n as f64), // amounts, units, times
@@ -81,7 +92,9 @@ fn prepare(db: &D1Database, statement: &sql::Statement) -> worker::Result<D1Prep
    key>`, `Stripe-Version: req.version.as_str()`, `Idempotency-Key:
    req.idempotency_key`, and the form body. On a lost response, call
    `checkout_action` again: it resends the same request inside the safe window.
-5. **Bind the session.** `parse_session_from_own_stripe_call(&body, &req, ownership)`, then
+5. **Bind the session.** `parse_session_from_own_stripe_call(&body, &req, ownership)`
+   with the body that your own HTTPS call received (never a body from a client: the
+   parser cannot tell, and a forged body would credit units), then
    `db.batch(sql::plan_lookup(&lookup, now)?.statements())`. Redirect the browser
    to `lookup.url()`.
 6. **Webhook.** Read the raw body bytes and `Stripe-Signature`.
@@ -93,8 +106,13 @@ fn prepare(db: &D1Database, statement: &sql::Statement) -> worker::Result<D1Prep
 7. **Success page.** Never credit from the redirect. Show "processing", or do a
    server-side lookup: `session_lookup_request(session_id)`, then step 5.
 8. **Balance.** `sql::select_balance(target, product)`.
-9. **Review.** From a cron trigger or an admin page, run `sql::SELECT_REVIEW` and
-   `sql::SELECT_RECEIPT_REVIEW` and alert on any row.
+9. **Review.** From a cron trigger or an admin page, run `sql::SELECT_REVIEW`,
+   `sql::SELECT_RECEIPT_REVIEW` and `sql::SELECT_HELD_PURCHASES` and alert on any
+   row. `SELECT_REVIEW` also lists a ledger whose sum differs from `granted_units`
+   (an adapter that split a batch).
+10. **Prune.** Once a day, run `sql::prune(now, sql::PRUNE_MIN_AGE_SECONDS)` as one
+   batch: it deletes old receipts and the refund and dispute rows of other
+   applications' payments, never a purchase or a ledger entry.
 
 The session batch is: (1) `RECORD_RECEIPT`; (2) `FLAG_SESSION_MISMATCH`; (3)
 `APPLY_SESSION` — `UPDATE topup_purchases … WHERE purchase_id = ?1 AND <every field
@@ -112,8 +130,9 @@ batches store the charge fact by PaymentIntent, then run (4) and (5).
 - Spend credits in its own table (balance = ledger sum − spent). A reversal can make
   the balance negative; decide what that means (block, or allow debt).
 - Act on review rows: answer disputes, decide about failed refunds.
-- The SQL is written and tested for SQLite (D1). PostgreSQL needs `$N` parameters
-  instead of `?N` and has not been tested.
+- Use D1 or SQLite. PostgreSQL is not supported in this release: besides `$N`
+  parameters, its default isolation lets a refund batch and a completion batch miss
+  each other's rows, and `credit_units * refunded_minor` can overflow `INTEGER`.
 
 ## Build and test
 
