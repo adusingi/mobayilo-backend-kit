@@ -106,7 +106,7 @@ fn n5_two_open_links_in_one_browser_keep_their_own_confirm_cookie() {
     let query = |id: &str| format!("id={id}&token=t");
     let mine = open_confirm("app-a", "sign-in", "GET", &query(ID), 1_000).unwrap();
     let forced = open_confirm("app-a", "sign-in", "GET", &query(OTHER_ID), 1_000).unwrap();
-    let (mine_set, forced_set) = (mine.set_cookie(), forced.set_cookie());
+    let (mine_set, forced_set) = (mine.set_cookie(1_600), forced.set_cookie(1_600));
     let pair = |set: &str| set.split(';').next().unwrap().to_owned();
     let header = format!("{}; {}", pair(&mine_set), pair(&forced_set));
     let posted = post(ID, "t", Some(&header), mine.nonce());

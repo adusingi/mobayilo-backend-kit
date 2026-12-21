@@ -64,11 +64,28 @@ fn a1_the_link_reservation_binds_the_nonce_only_when_cookie_and_form_match() {
     };
     assert_eq!(lookup, session_digest(&token));
     assert_eq!(
-        page.set_cookie(),
+        page.set_cookie(1_600),
         format!(
             "{CONFIRM_COOKIE_PREFIX}{id}={nonce}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax"
         )
     );
+    // N5 (review 12): the cookie lives as long as its challenge, at most
+    // one hour, never a negative time.
+    let max_age = |expires_at: i64| {
+        let set = page.set_cookie(expires_at);
+        let age = set
+            .split("Max-Age=")
+            .nth(1)
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap();
+        age.parse::<i64>().unwrap()
+    };
+    assert_eq!(max_age(1_000 + 3_600), 3_600);
+    assert_eq!(max_age(1_000 + 3_601), 3_600);
+    assert_eq!(max_age(1_001), 1);
+    assert_eq!(max_age(900), 0);
 }
 
 #[test]

@@ -10,7 +10,7 @@ use crate::web::{
     CONFIRM_COOKIE_PREFIX, MAX_CONFIRM_FORM_BYTES, MAX_COOKIE_HEADER_BYTES, clear_cookie,
     set_cookie,
 };
-use crate::{DEFAULT_LIFETIME, Error, csrf_matches, session_digest};
+use crate::{Error, MAX_CHALLENGE_LIFETIME, csrf_matches, session_digest};
 
 /// The confirm page (`GET`): stores the SHA-256 of a fresh one-time nonce
 /// on the challenge and returns the principal to show, while the link can
@@ -21,12 +21,13 @@ use crate::{DEFAULT_LIFETIME, Error, csrf_matches, session_digest};
 /// page of a link works. It reads no proof digest and compares nothing.
 /// `?1` app, `?2` purpose, `?3` identifier, `?4` now, `?5` nonce digest,
 /// `?6` SHA-256 of the link token.
-/// Returns `principal`; no row: show the neutral "this link no longer
-/// works" page.
+/// Returns `principal` and `expires_at` (for
+/// [`OpenConfirm::set_cookie`]); no row: show the neutral "this link no
+/// longer works" page.
 pub const OPEN_CONFIRM: &str = "UPDATE passwordless_challenges SET confirm_digest = ?5 \
 WHERE app = ?1 AND purpose = ?2 AND identifier = ?3 AND link_lookup = ?6 \
 AND consumed_at IS NULL AND expires_at > ?4 AND link_attempts < link_attempt_limit \
-RETURNING principal";
+RETURNING principal, expires_at";
 
 /// The name of the confirm cookie of one challenge: one cookie per
 /// challenge (review 10, N5), so two open links do not break each other.
@@ -82,9 +83,13 @@ impl OpenConfirm<'_> {
 
     /// The `Set-Cookie` value of this challenge's confirm cookie
     /// ([`CONFIRM_COOKIE_PREFIX`] and the id) with the same nonce. Send it
-    /// on the confirm page only when the statement returned a row.
-    pub fn set_cookie(&self) -> String {
-        let lifetime = DEFAULT_LIFETIME.as_secs() as i64;
+    /// on the confirm page only when the statement returned a row, and pass
+    /// that row's `expires_at`: the cookie lives as long as its challenge
+    /// (review 12, N5), from `now` to `expires_at`, at most
+    /// [`MAX_CHALLENGE_LIFETIME`].
+    pub fn set_cookie(&self, expires_at: i64) -> String {
+        let longest = MAX_CHALLENGE_LIFETIME.as_secs() as i64;
+        let lifetime = expires_at.saturating_sub(self.now).clamp(0, longest);
         set_cookie(&cookie_name(&self.identifier), &self.nonce, lifetime)
     }
 }

@@ -172,7 +172,8 @@ async fn issue_batch(
 
 /// What the link's confirm page shows and carries: the principal to show
 /// (HTML-escaped by the page), the one-time nonce for the hidden form field,
-/// and the `Set-Cookie` value of this challenge's confirm cookie.
+/// and the `Set-Cookie` value of this challenge's confirm cookie, which
+/// lives as long as the challenge.
 /// Deliberately without `Debug`.
 pub struct ConfirmPage {
     /// The principal that the page asks about.
@@ -198,9 +199,10 @@ pub async fn confirm_page(
 ) -> Option<ConfirmPage> {
     let page = sql::open_confirm(app, purpose, method, query, now).ok()?;
     let row = bound(&page.statement()).fetch_optional(pool).await.ok()??;
+    let expires_at: i64 = sqlx::Row::try_get(&row, "expires_at").ok()?;
     Some(ConfirmPage {
         principal: sqlx::Row::try_get(&row, "principal").ok()?,
         nonce: page.nonce().to_owned(),
-        set_cookie: page.set_cookie(),
+        set_cookie: page.set_cookie(expires_at),
     })
 }

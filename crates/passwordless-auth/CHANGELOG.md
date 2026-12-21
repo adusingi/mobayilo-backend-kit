@@ -24,6 +24,10 @@ The contract is frozen for the first release (README, "Contract status").
   `MAX_CONFIRM_FORM_BYTES` (4 KiB) and a `Cookie` header above
   `MAX_COOKIE_HEADER_BYTES` (32 KiB). A `Cookie` header with a control byte binds
   no nonce. A crafted `text/plain` body passed as the header binds nothing.
+- **The confirm cookie lives as long as its challenge (N5).** `OPEN_CONFIRM` returns
+  `principal, expires_at`; `OpenConfirm::set_cookie(expires_at)` sets `Max-Age` to
+  the rest of the challenge's life (at most `MAX_CHALLENGE_LIFETIME`), not 10
+  minutes.
 
 ### Changed (security review 10, ticket 12)
 
