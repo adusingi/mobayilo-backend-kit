@@ -18,6 +18,8 @@ Part of [the map](../map.md).
 - Defaults to map D3: 6-digit code without modulo bias, 10 minutes, 5 attempts, single use, code valid only with the browser-held secret, keyed digests only.
 - Storage contract for D1 and SQLite: one guarded `UPDATE … RETURNING` (or one D1 batch) that consumes the challenge and creates the session. Reference: `mobayilo-agency/crates/agency-web/src/challenge.rs`. Provide the SQL and a SQLite test kit; no hidden storage trait that allows a read-then-write.
 - Sign-in email limits per address and per client, fail closed.
+- `KEY_SALT` in `keys.rs` holds a product name (`mobayilo.passwordless-auth.v1`). No application uses this crate yet, so change it to a neutral value now (`passwordless-auth.v1`) and state in the README that the value is frozen from the first release tag.
+- `DEFAULT_ATTEMPTS` is 12 today; map D3 says 5.
 
 ## Done when
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- CTO review of ticket 07: all gates re-run and pass (fmt, clippy all features, 45 + 5 tests, audit, deny); no file over 300 lines. Licence is Apache-2.0 (owner). Tickets 02 and 03 start in parallel worktrees.
 - Ticket 07 resolved: every gate passes (fmt, clippy native and wasm32, 45 + 5 tests, audit, deny). Shared caret dependencies, yanked and vulnerable releases replaced, `deny.toml`, Rust 1.99.1 toolchain, licence Apache-2.0 with `crates/LICENSE` (owner decision), docs on every public item, no file over 300 lines, neutral names in tests and examples.
 - CTO review of ticket 01: import verified (sources identical, 45 tests pass). Ticket 07 opened for the mechanical gates that fail; 02 and 03 now wait for 07.
 - Ticket 01 resolved: seven Rust packages imported into `crates/` and `examples/` with a Cargo workspace and `crates/PROVENANCE.md`. Tests and fmt pass; clippy, audit and deny fail; `passwordless-auth` does not build for wasm32. Source docs not imported (local paths, factory notes).
