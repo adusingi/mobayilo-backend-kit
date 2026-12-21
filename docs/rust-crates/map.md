@@ -1,0 +1,55 @@
+---
+type: Map
+title: "Map: shared Rust crates"
+description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
+tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-21T19:56:00+09:00" }
+---
+
+# Map: shared Rust crates
+
+## Thesis
+
+An audit on 2026-12-21 found the same backend functions written many times across the
+owner's projects: 8 Rust ZeptoMail senders, 6 magic-link implementations, 3 copies of the
+agent surface (MCP, UTCP, A2A card). The cause: shared code had no home that a project can
+depend on. This repository becomes that home. It is open source, and its website documents
+the backend crates beside the frontend packages: a design system for the backend.
+
+## Decisions (owner, 2026-12-21)
+
+- **D1 Home.** Shared Rust crates live in `crates/` of this public repository. Projects pin them by git tag.
+- **D2 Stack rule.** Rust; ZeptoMail HTTP API at `https://api.zeptomail.com/v1.1/email` (configurable); Mailpit over HTTP in development; never SMTP; no Resend; no WorkOS.
+- **D3 Sign-in.** Magic link with a 6-digit code, always. The code: 10 minutes, 5 attempts, single use, bound to the browser that asked, stored only as a keyed digest.
+- **D4 Google sign-in.** An optional shared crate, later. Shown only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Not in the first release.
+- **D5 Reuse, do not re-write.** Start from the software-factory crates (written 2026-11-04 to 2026-11-10) and from the best existing project code. Improve the shared copy; never add a new copy.
+- **D6 Acceptance.** Workers re-test and repair; the CTO session reviews; the owner accepts or rejects each crate on the CTO report.
+- **D7 Open source.** The crates and their documentation pages are public. No secrets, no customer data, no product names in the crates.
+
+## Quality gates (every crate, before the owner is asked to accept it)
+
+- **Security:** no secret in logs or `Debug`; tokens stored only as hashes; constant-time compare with `subtle`; standard crypto crates only; atomic single-use consume; limits fail closed; `unsafe_code = forbid`; `cargo audit` and `cargo deny` clean; a review by a fresh agent that did not write the code.
+- **Performance:** CPU time per call measured on a Worker against the 10 ms free-plan limit; Wasm size recorded in the crate README; no blocking calls.
+- **Easy to integrate:** pure core with no I/O; small ports (Sql, Http, Mail, Clock) with D1, SQLite and fetch adapters; a README with a short "use it" example; a test kit with fakes; version tags and a CHANGELOG; an example Worker in CI.
+- **Quality:** `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings` (native and wasm32); tests; files under 300 lines; documentation on every public item.
+
+## Order of work
+
+```
+01 import ──┬── 02 mail-delivery ──────────┐
+            └── 03 passwordless-auth ──────┴── 04 security review ── 05 example Worker ── 06 site pages
+```
+
+Later maps or tickets (not opened yet): sessions, API tokens and auth primitives; rate limit;
+agent registry, agent surface and MCP server; Worker ports; the optional Google crate; the
+Stripe crates' acceptance. The first consumer is Inkoranyamuga (adusingi/inkoranyamuga#1).
+
+## Ways of working
+
+- The CTO session plans, writes tickets, reviews every diff, runs the gates and merges. Workers (Opus 5.5, medium effort) do one ticket each.
+- One feature branch per ticket, local commits, no push. Nothing is pushed and no product repository changes without the owner's approval.
+- Sources in software-factory are read-only. Record the source commit and file hashes of everything imported.
+
+## Notes
+
+- This bundle follows OKF v0.3. The map is `type: Map`. Tickets are `type: Ticket` with `x-wayfinder-type`, `x-wayfinder-status` and `x-wayfinder-blocked-by` in the frontmatter.
