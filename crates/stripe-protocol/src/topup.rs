@@ -1,10 +1,9 @@
-//! One-time top-up facts from verified webhooks and authenticated lookups.
+//! One-time top-up facts from verified webhooks (the host's own session
+//! lookups are in `lookup`).
 
-use crate::json::{required_id, string};
-use crate::topup_object::{is_owned, refund_fact, session_fact, validate_object_mode};
-use crate::{
-    Error, MAX_BODY_BYTES, Ownership, SupportedVersion, VerifiedEnvelope, digest, verify_envelope,
-};
+use crate::charge::charge_fact;
+use crate::topup_object::{is_owned, is_topup_session, session_fact, validate_object_mode};
+use crate::{ChargeFact, Error, Ownership, SupportedVersion, VerifiedEnvelope, verify_envelope};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,20 +43,22 @@ pub struct SessionFact {
     pub state: SessionState,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-/// The refund state of one fully captured charge, from `charge.refunded`.
-pub struct RefundFact {
-    /// The PaymentIntent of the charge.
-    pub payment_id: String,
-    /// Lowercase ISO 4217 currency.
-    pub currency: String,
-    /// The captured amount, equal to the charge amount.
-    pub charged_minor: i64,
-    /// The total refunded so far (cumulative, not this refund alone); between 1
-    /// and `charged_minor`.
-    pub refunded_minor: i64,
-    /// True for live mode.
-    pub livemode: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Why a verified event is not for this application. Answer 2xx; there is
+/// nothing to store.
+pub enum Ignored {
+    /// An event type this crate does not read.
+    EventType,
+    /// The object carries another application's ownership marker, or none.
+    NotOwned,
+    /// A refund or dispute without a PaymentIntent (for example a charge of
+    /// another application made with the legacy Charges API).
+    NoPayment,
+    /// A Checkout Session with this application's marker that is not a
+    /// top-up: another mode (the subscription Checkout of the same
+    /// application) or no `metadata[purchase_id]`. Sharing one marker
+    /// between the top-up and the subscription crates is therefore safe.
+    NotTopup,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,22 +66,24 @@ pub struct RefundFact {
 pub enum TopupFact {
     /// A Checkout Session of this application changed state.
     Session(SessionFact),
-    /// A charge was refunded. The ownership marker is not checked here: the host
-    /// must match `payment_id` to a purchase it recorded.
-    Refund(RefundFact),
-    /// An event type this module does not use, or a session of another application.
-    Ignored,
+    /// A refund, a failed refund or a dispute of a PaymentIntent. The host
+    /// matches it to a purchase by `payment_id` only (in the SQL contract);
+    /// a payment of another application then matches nothing.
+    Charge(ChargeFact),
+    /// Not for this application: answer 2xx.
+    Ignored(Ignored),
 }
 
 #[derive(Clone, Debug)]
-/// A signature-verified (or authenticated lookup) top-up event and its fact.
+/// A signature-verified top-up webhook and its fact. Only
+/// [`verify_topup_event`] makes one.
 pub struct VerifiedTopupEvent {
     envelope: VerifiedEnvelope,
     fact: TopupFact,
 }
 
 impl VerifiedTopupEvent {
-    /// The event id, or `lookup_<digest>` for an authenticated lookup.
+    /// The event id (`evt_...`).
     pub fn id(&self) -> &str {
         self.envelope.id()
     }
@@ -88,6 +91,11 @@ impl VerifiedTopupEvent {
     /// Lowercase hexadecimal SHA-256 of the raw body.
     pub fn digest(&self) -> &str {
         self.envelope.digest()
+    }
+
+    /// The event type, for example `checkout.session.completed`.
+    pub fn event_type(&self) -> &str {
+        self.envelope.event_type()
     }
 
     /// The API version the payload was checked against.
@@ -106,9 +114,33 @@ impl VerifiedTopupEvent {
     }
 }
 
-/// Verifies a webhook and interprets only one-time top-up facts. Recognized
-/// foreign Checkout events are inert. Once the ownership marker matches,
-/// malformed facts are errors rather than ignored events.
+const SESSION_EVENTS: [&str; 4] = [
+    "checkout.session.completed",
+    "checkout.session.async_payment_succeeded",
+    "checkout.session.async_payment_failed",
+    "checkout.session.expired",
+];
+
+const CHARGE_EVENTS: [&str; 9] = [
+    "charge.refunded",
+    "refund.failed",
+    "refund.updated",
+    "charge.refund.updated",
+    "charge.dispute.created",
+    "charge.dispute.updated",
+    "charge.dispute.closed",
+    "charge.dispute.funds_withdrawn",
+    "charge.dispute.funds_reinstated",
+];
+
+/// Verifies a webhook and interprets only one-time top-up facts.
+///
+/// Errors only for a bad signature, a configuration fault, or a top-up
+/// object of this application that it cannot read ([`Error::answer`] says
+/// how to answer). Sessions of another application, sessions of this
+/// application that are not top-ups (subscription Checkout), unknown event
+/// types, and refunds or disputes without a PaymentIntent are
+/// [`TopupFact::Ignored`].
 pub fn verify_topup_event(
     raw: &[u8],
     signature_header: &str,
@@ -122,92 +154,41 @@ pub fn verify_topup_event(
         return Err(Error::Envelope);
     }
     let envelope = verify_envelope(raw, signature_header, secrets, now, version)?;
-    let fact = match envelope.event_type() {
-        "checkout.session.completed"
-        | "checkout.session.async_payment_succeeded"
-        | "checkout.session.async_payment_failed"
-        | "checkout.session.expired" => {
+    let kind = envelope.event_type();
+    let fact = if SESSION_EVENTS.contains(&kind) {
+        if !is_owned(envelope.object(), ownership) {
+            TopupFact::Ignored(Ignored::NotOwned)
+        } else if !is_topup_session(envelope.object()) {
+            TopupFact::Ignored(Ignored::NotTopup)
+        } else {
             validate_object_mode(envelope.object(), "checkout.session", envelope.livemode())?;
-            if !is_owned(envelope.object(), ownership)? {
-                TopupFact::Ignored
-            } else {
-                let mut fact = session_fact(envelope.object())?;
-                fact.state = match envelope.event_type() {
-                    "checkout.session.async_payment_succeeded"
-                        if fact.state == SessionState::Paid =>
-                    {
-                        SessionState::Paid
-                    }
-                    "checkout.session.async_payment_failed" => SessionState::Failed,
-                    "checkout.session.expired" if fact.state == SessionState::Expired => {
-                        SessionState::Expired
-                    }
-                    "checkout.session.completed"
-                        if matches!(fact.state, SessionState::Paid | SessionState::Pending) =>
-                    {
-                        fact.state
-                    }
-                    _ => return Err(Error::Envelope),
-                };
-                TopupFact::Session(fact)
-            }
+            TopupFact::Session(session_event_fact(kind, envelope.object())?)
         }
-        "charge.refunded" => {
-            validate_object_mode(envelope.object(), "charge", envelope.livemode())?;
-            TopupFact::Refund(refund_fact(envelope.object())?)
+    } else if CHARGE_EVENTS.contains(&kind) {
+        match charge_fact(kind, envelope.object(), envelope.livemode(), ownership) {
+            Ok(fact) => TopupFact::Charge(fact),
+            Err(reason) => TopupFact::Ignored(reason),
         }
-        _ => TopupFact::Ignored,
+    } else {
+        TopupFact::Ignored(Ignored::EventType)
     };
     Ok(VerifiedTopupEvent { envelope, fact })
 }
 
-/// Parses a Checkout response received through an authenticated, owned
-/// provider transport. This function does not authenticate the transport.
-pub fn parse_authenticated_topup_lookup(
-    raw: &[u8],
-    version: SupportedVersion,
-    ownership: Ownership<'_>,
-) -> Result<VerifiedTopupEvent, Error> {
-    ownership.validate()?;
-    if version != SupportedVersion::Checkout2024_06_20 {
-        return Err(Error::Envelope);
-    }
-    if raw.len() > MAX_BODY_BYTES {
-        return Err(Error::Envelope);
-    }
-    let object: Value = serde_json::from_slice(raw).map_err(|_| Error::Envelope)?;
-    if !is_owned(&object, ownership)? {
-        return Err(Error::Identity);
-    }
-    let fact = session_fact(&object)?;
-    let payload_digest = digest(raw);
-    Ok(VerifiedTopupEvent {
-        envelope: VerifiedEnvelope {
-            id: format!("lookup_{payload_digest}"),
-            payload_digest,
-            version,
-            livemode: fact.livemode,
-            event_type: "authenticated.checkout.session.lookup".into(),
-            event_created: None,
-            object,
-        },
-        fact: TopupFact::Session(fact),
-    })
-}
-
-/// Extracts an account ID from an authenticated `GET /v1/account` response.
-/// Comparing it to configured ownership remains the host's responsibility.
-pub fn authenticated_account_id(raw: &[u8]) -> Result<String, Error> {
-    if raw.len() > MAX_BODY_BYTES {
-        return Err(Error::Envelope);
-    }
-    let value: Value = serde_json::from_slice(raw).map_err(|_| Error::Envelope)?;
-    if string(&value, "object")? != "account" {
-        return Err(Error::Envelope);
-    }
-    let id = required_id(&value, "id")?;
-    if !id.starts_with("acct_") {
-        return Err(Error::Identity);
-    }
-    Ok(id)
+fn session_event_fact(kind: &str, object: &Value) -> Result<SessionFact, Error> {
+    let mut fact = session_fact(object)?;
+    fact.state = match kind {
+        "checkout.session.async_payment_succeeded" if fact.state == SessionState::Paid => {
+            SessionState::Paid
+        }
+        "checkout.session.async_payment_failed" => SessionState::Failed,
+        "checkout.session.expired" if fact.state == SessionState::Expired => SessionState::Expired,
+        "checkout.session.completed"
+            if matches!(fact.state, SessionState::Paid | SessionState::Pending) =>
+        {
+            fact.state
+        }
+        _ => return Err(Error::Envelope),
+    };
+    Ok(fact)
 }

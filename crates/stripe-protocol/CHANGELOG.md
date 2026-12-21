@@ -1,0 +1,68 @@
+---
+type: Changelog
+title: stripe-protocol changelog
+description: Changes of the stripe-protocol crate, newest first.
+tags: [rust, payments, stripe, changelog]
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
+---
+
+# Changelog
+
+## Unreleased
+
+### Ticket 11 (second-round review)
+
+- Added `Ignored::NotTopup`: a session with this application's marker that is
+  not a top-up (another mode, or no `metadata[purchase_id]`) is ignored instead
+  of an `Error::Envelope` (5xx). One marker can serve both payment crates (R-M1).
+- Renamed `parse_session_response` to `parse_session_from_own_stripe_call`; its
+  docs and `SessionLookup`'s say what the parser cannot prove (R-L1).
+- Added `sql::MAX_SAFE_INTEGER` and `Statement::safe_for_d1` (R-N2).
+- Docs: D1 and SQLite are supported; PostgreSQL is not in this release (R-N1).
+
+### Ticket 09
+
+Fixes of the payments security review (ticket 09). No application used the crate,
+so the API changed without a deprecation period.
+
+#### Added
+
+- `TopupFact::Charge(ChargeFact)` with `ChargeChange::{Refunded, RefundFailed,
+  Dispute, Unsupported}` and `DisputeStatus`, for `charge.refunded`,
+  `refund.failed` (and refund updates with status `failed`) and the
+  `charge.dispute.*` events (findings M2, M4).
+- `Ignored` (`EventType`, `NotOwned`, `NoPayment`) inside `TopupFact::Ignored`.
+- `SessionLookup` and `parse_session_response(raw, &request, ownership)` (L1).
+- `Answer` (`Accept`, `Retry`, `Reject`) and `Error::answer()` (N5).
+- `check_secrets` for a start-up check of the webhook secrets (N3).
+- `idempotency_key(ownership, kind, attempt)` (L4) and `ReturnOrigin::url(path)` (L3).
+- `Ownership::validate` is public.
+- `sql::{Statement, Value}`, the statement type of the SQL contracts, and
+  `sql::highest_parameter` for tests.
+
+#### Changed
+
+- `TopupFact::Refund(RefundFact)` is replaced by `TopupFact::Charge(ChargeFact)`;
+  `TopupFact::Ignored` now carries a reason.
+- A refund or dispute without a PaymentIntent, or with another application's
+  marker, is `Ignored`, and an unsupported shape is `ChargeChange::Unsupported`,
+  instead of an error (M2).
+- Session events check the ownership marker before anything else; malformed
+  metadata of another application is `Ignored`, not an error.
+- `verify_envelope` skips a secret outside 16 to 256 bytes; with no usable secret it
+  returns `InvalidInput` instead of `Signature` (N3).
+- `Checkout` has no `idempotency_key` field: the key is
+  `{application}_topup_{purchase_id}` (L4). `Ownership::metadata_value` must be an
+  identifier of at most 64 bytes; `user_id` is a reserved key.
+- `ExpectedCheckoutRequest` has `ownership` and `origin` instead of
+  `idempotency_key`; `checkout_request_matches` checks every written field and
+  refuses unknown keys (L2).
+- `session_lookup_request` requires a `cs_` id.
+- `Debug` of `Request` and `VerifiedEnvelope` no longer prints the body or the
+  object (N2).
+- `VerifiedTopupEvent::event_type()` added; a lookup is no longer a
+  `VerifiedTopupEvent`.
+
+#### Removed
+
+- `parse_authenticated_topup_lookup` (use `parse_session_response`) and `RefundFact`.

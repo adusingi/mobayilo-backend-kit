@@ -9,29 +9,37 @@
 
 mod checkout;
 mod lifecycle;
+mod recheck_fixes;
 mod requests;
+mod review_fixes;
 
 use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha2::Sha256;
-use stripe_protocol::SupportedVersion;
+use stripe_protocol::{Ownership, ReturnOrigin, SupportedVersion};
 use subscription_payments::*;
 
 const NOW: i64 = 1_800_000_000;
 const SECRET: &[u8] = b"whsec_subscription_contract_secret";
-const EXPECTED: ExpectedSubscription<'static> = ExpectedSubscription {
+const OWNER: Ownership<'static> = Ownership {
+    metadata_key: "application_owner",
+    metadata_value: "example_app",
+};
+const ORIGIN: ReturnOrigin<'static> = ReturnOrigin::ProductionHttps("https://app.example");
+const BINDING: CustomerBinding<'static> = CustomerBinding {
     customer_id: "cus_user",
     user_id: "user_42",
-    price_id: "price_pro",
     livemode: false,
+    revision: 0,
 };
+const PRICES: &[&str] = &["price_pro"];
 
 fn subscription(id: &str, status: &str, created: i64) -> Value {
     json!({
         "object": "subscription",
         "id": id,
         "customer": "cus_user",
-        "metadata": {"user_id": "user_42"},
+        "metadata": {"user_id": "user_42", "application_owner": "example_app"},
         "livemode": false,
         "created": created,
         "status": status,
@@ -41,6 +49,7 @@ fn subscription(id: &str, status: &str, created: i64) -> Value {
         "items": {"data": [{
             "quantity": 1,
             "price": {"id": "price_pro"},
+            "current_period_start": NOW - 100,
             "current_period_end": NOW + 2_592_000
         }]}
     })
@@ -72,25 +81,59 @@ fn sign(raw: &[u8]) -> String {
     format!("t={NOW},v1={signature}")
 }
 
+/// The host's own lookup of the subscription: the only way to a fresh state.
+fn fetch(value: &Value) -> Result<FetchedSubscription, Error> {
+    let id = value["id"].as_str().unwrap();
+    let request = subscription_lookup_request(id).unwrap();
+    parse_subscription_from_own_stripe_call(&serde_json::to_vec(value).unwrap(), &request, OWNER)
+}
+
 fn parse(value: &Value) -> SubscriptionFact {
-    parse_authenticated_subscription(&serde_json::to_vec(value).unwrap(), VERSION, EXPECTED)
-        .unwrap()
+    fetch(value).unwrap().fact().clone()
+}
+
+fn verify(raw: &[u8]) -> Result<SubscriptionEvent, Error> {
+    verify_subscription_event(raw, &sign(raw), &[SECRET], NOW, OWNER)
 }
 
 fn verified(id: &str, kind: &str, created: i64, object: Value) -> VerifiedLifecycleEvent {
-    let raw = event(id, kind, created, object);
-    verify_lifecycle_event(&raw, &sign(&raw), &[SECRET], NOW, VERSION, EXPECTED).unwrap()
+    match verify(&event(id, kind, created, object)).unwrap() {
+        SubscriptionEvent::Lifecycle(event) => event,
+        SubscriptionEvent::Ignored(reason) => panic!("ignored: {reason:?}"),
+    }
 }
 
-fn checkout(trial_days: Option<u16>, key: &str) -> CheckoutRequest<'_> {
+/// The decision for `event` with the fresh state `value`.
+fn decide(event: &VerifiedLifecycleEvent, value: &Value) -> LifecycleOutcome {
+    decide_lifecycle(event, Some(BINDING), &fetch(value).unwrap(), PRICES, NOW).unwrap()
+}
+
+/// The status that an `Apply` outcome stores.
+fn applied_status(outcome: &LifecycleOutcome) -> Option<String> {
+    let LifecycleOutcome::Apply(batch) = outcome else {
+        return None;
+    };
+    match &batch.statements()[0].params()[4] {
+        sql::Value::Text(status) => Some(status.clone()),
+        _ => None,
+    }
+}
+
+fn checkout(trial_days: Option<u16>, attempt: &str) -> CheckoutRequest<'_> {
     CheckoutRequest {
         customer_id: "cus_user",
         user_id: "user_42",
         price_id: "price_pro",
         currency: "usd",
         trial_days,
-        success_url: "https://app.example/billing?checkout=success",
-        cancel_url: "https://app.example/billing?checkout=cancel",
-        idempotency_key: key,
+        origin: ORIGIN,
+        success_path: "/billing?checkout=success",
+        cancel_path: "/billing?checkout=cancel",
+        ownership: OWNER,
+        attempt_id: attempt,
     }
+}
+
+fn history(items: Vec<SubscriptionFact>) -> CompleteHistory {
+    CompleteHistory::after_last_page("cus_user", items, 1, false).unwrap()
 }

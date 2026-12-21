@@ -1,4 +1,4 @@
-//! Parsing, signed lifecycle events and replacement rules.
+//! Parsing, signed lifecycle events and the lifecycle decision.
 
 use super::*;
 
@@ -6,8 +6,8 @@ use super::*;
 fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
     let value = subscription("sub_current", "active", NOW - 1000);
     let fact = parse(&value);
-    assert_eq!(fact.current_period_end, NOW + 2_592_000);
-    assert_eq!(fact.status, Status::Active);
+    assert_eq!(fact.current_period_end(), NOW + 2_592_000);
+    assert_eq!(fact.status(), Status::Active);
 
     let mut old_shape = value.clone();
     old_shape["current_period_end"] = json!(NOW + 2_592_000);
@@ -15,23 +15,26 @@ fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
         .as_object_mut()
         .unwrap()
         .remove("current_period_end");
-    assert!(
-        parse_authenticated_subscription(
-            &serde_json::to_vec(&old_shape).unwrap(),
-            VERSION,
-            EXPECTED
-        )
-        .is_err()
-    );
+    assert!(fetch(&old_shape).is_err());
+    let mut request = subscription_lookup_request("sub_current").unwrap();
+    request.version = SupportedVersion::Checkout2024_06_20;
     assert!(matches!(
-        parse_authenticated_subscription(
+        parse_subscription_from_own_stripe_call(
             &serde_json::to_vec(&value).unwrap(),
-            SupportedVersion::Checkout2024_06_20,
-            EXPECTED
+            &request,
+            OWNER
         ),
         Err(Error::InvalidVersion)
     ));
 
+    // The owned configuration is now checked by the decision against the
+    // host's own customer row and price list (finding H2), not by the parser.
+    let event = verified(
+        "evt_configuration",
+        "customer.subscription.updated",
+        NOW,
+        value.clone(),
+    );
     for mutation in ["customer", "user", "price", "quantity", "mode"] {
         let mut wrong = value.clone();
         match mutation {
@@ -42,53 +45,39 @@ fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
             "mode" => wrong["livemode"] = json!(true),
             _ => unreachable!(),
         }
+        let outcome = fetch(&wrong)
+            .and_then(|fresh| decide_lifecycle(&event, Some(BINDING), &fresh, PRICES, NOW));
         assert!(
-            parse_authenticated_subscription(
-                &serde_json::to_vec(&wrong).unwrap(),
-                VERSION,
-                EXPECTED
-            )
-            .is_err(),
-            "{mutation}"
+            !matches!(outcome, Ok(LifecycleOutcome::Apply(_))),
+            "{mutation}: {outcome:?}"
         );
     }
 }
 
 #[test]
 fn signed_lifecycle_kinds_are_recognized_and_unknown_is_inert() {
-    for (index, kind) in [
-        "customer.subscription.created",
-        "customer.subscription.updated",
-        "customer.subscription.deleted",
-        "customer.subscription.paused",
-        "customer.subscription.resumed",
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (index, kind) in SUBSCRIPTION_EVENTS.into_iter().enumerate() {
         let event = verified(
             &format!("evt_kind_{index}"),
             kind,
             NOW - index as i64,
             subscription("sub_current", "active", NOW - 1000),
         );
-        assert!(event.recognized());
         assert_eq!(event.event_created(), Some(NOW - index as i64));
+        assert_eq!(event.subscription_id(), "sub_current");
+        assert_eq!(event.customer_id(), "cus_user");
     }
 
-    let event = verified(
+    let raw = event(
         "evt_unknown",
         "invoice.paid",
         NOW,
         json!({"malformed": true}),
     );
-    assert!(!event.recognized());
-    let latest = parse(&subscription("sub_current", "active", NOW - 1000));
-    assert!(
-        decide_lifecycle(&event, &latest, CurrentState::NoLocalSubscription)
-            .unwrap()
-            .is_none()
-    );
+    assert!(matches!(
+        verify(&raw).unwrap(),
+        SubscriptionEvent::Ignored(Ignored::EventType)
+    ));
 }
 
 #[test]
@@ -100,27 +89,17 @@ fn lifecycle_rejects_bad_signature_identity_time_and_owned_data() {
         NOW,
         object.clone(),
     );
-    assert!(matches!(
-        verify_lifecycle_event(&raw, "forged", &[SECRET], NOW, VERSION, EXPECTED),
-        Err(Error::InvalidEvent)
-    ));
+    let forged = verify_subscription_event(&raw, "forged", &[SECRET], NOW, OWNER);
+    assert!(matches!(forged, Err(Error::Signature)));
 
     for (id, created) in [("not_an_event", NOW), ("evt_missing_time", -1)] {
         let raw = event(id, "customer.subscription.updated", created, object.clone());
-        assert!(
-            verify_lifecycle_event(&raw, &sign(&raw), &[SECRET], NOW, VERSION, EXPECTED).is_err()
-        );
+        assert!(verify(&raw).is_err());
     }
 
     let mut missing_user = object;
-    missing_user["metadata"] = json!({});
-    let raw = event(
-        "evt_missing_user",
-        "customer.subscription.updated",
-        NOW,
-        missing_user,
-    );
-    assert!(verify_lifecycle_event(&raw, &sign(&raw), &[SECRET], NOW, VERSION, EXPECTED).is_err());
+    missing_user["metadata"] = json!({"application_owner": "example_app"});
+    assert!(fetch(&missing_user).is_err());
 }
 
 #[test]
@@ -136,10 +115,7 @@ fn an_event_signed_for_the_old_basil_version_is_refused() {
     .unwrap()
     .replace("2026-08-26.dahlia", "2025-03-31.basil")
     .into_bytes();
-    assert!(matches!(
-        verify_lifecycle_event(&raw, &sign(&raw), &[SECRET], NOW, VERSION, EXPECTED),
-        Err(Error::InvalidEvent)
-    ));
+    assert!(matches!(verify(&raw), Err(Error::InvalidEvent)));
 }
 
 #[test]
@@ -151,93 +127,9 @@ fn lifecycle_uses_current_provider_state_not_event_time() {
         NOW - 200,
         snapshot,
     );
-    let latest = parse(&subscription("sub_current", "active", NOW - 1000));
-    let decision = decide_lifecycle(&event, &latest, CurrentState::NoLocalSubscription)
-        .unwrap()
-        .unwrap();
-    assert!(matches!(
-        decision.effect,
-        LifecycleEffect::Apply(SubscriptionFact {
-            status: Status::Active,
-            ..
-        })
-    ));
-    assert_eq!(decision.receipt.event_created, NOW - 200);
-}
-
-#[test]
-fn replacement_rules_preserve_current_and_allow_equal_nonterminal_restore() {
-    let incoming_event = verified(
-        "evt_replacement",
-        "customer.subscription.created",
-        NOW,
-        subscription("sub_new", "active", NOW - 100),
-    );
-    let incoming = parse(&subscription("sub_new", "active", NOW - 100));
-
-    let current = parse(&subscription("sub_current", "past_due", NOW - 200));
-    assert!(matches!(
-        decide_lifecycle(
-            &incoming_event,
-            &incoming,
-            CurrentState::Replacement { current: &current }
-        )
-        .unwrap()
-        .unwrap()
-        .effect,
-        LifecycleEffect::RecordOnly(LifecycleReason::CurrentNonterminalWins)
-    ));
-
-    let old_terminal = parse(&subscription("sub_current", "canceled", NOW - 100));
-    assert!(matches!(
-        decide_lifecycle(
-            &incoming_event,
-            &incoming,
-            CurrentState::Replacement {
-                current: &old_terminal
-            }
-        )
-        .unwrap()
-        .unwrap()
-        .effect,
-        LifecycleEffect::Apply(_)
-    ));
-
-    let terminal_event = verified(
-        "evt_terminal_replacement",
-        "customer.subscription.deleted",
-        NOW,
-        subscription("sub_terminal", "canceled", NOW - 100),
-    );
-    let terminal = parse(&subscription("sub_terminal", "canceled", NOW - 100));
-    assert!(matches!(
-        decide_lifecycle(
-            &terminal_event,
-            &terminal,
-            CurrentState::Replacement {
-                current: &old_terminal
-            }
-        )
-        .unwrap()
-        .unwrap()
-        .effect,
-        LifecycleEffect::RecordOnly(LifecycleReason::EqualCreatedTerminalReplacement)
-    ));
-
-    let older = parse(&subscription("sub_new", "active", NOW - 101));
-    assert!(matches!(
-        decide_lifecycle(
-            &incoming_event,
-            &older,
-            CurrentState::Replacement {
-                current: &old_terminal
-            }
-        )
-        .unwrap()
-        .unwrap()
-        .effect,
-        LifecycleEffect::RecordOnly(LifecycleReason::OlderReplacement)
-    ));
+    let outcome = decide(&event, &subscription("sub_current", "active", NOW - 1000));
+    assert_eq!(applied_status(&outcome).as_deref(), Some("active"));
+    assert_eq!(event.event_created(), Some(NOW - 200));
 }
 
 #[test]
@@ -257,9 +149,9 @@ fn all_retained_statuses_and_scheduled_cancellation_are_lifecycle_facts() {
             value["cancel_at_period_end"] = json!(true);
         }
         let fact = parse(&value);
-        assert_eq!(fact.status.as_str(), status);
+        assert_eq!(fact.status().as_str(), status);
         if status == "active" {
-            assert!(fact.cancel_at_period_end);
+            assert!(fact.cancel_at_period_end());
         }
     }
 }

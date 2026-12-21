@@ -2,7 +2,9 @@
 
 use crate::{Error, MAX_EPOCH_SECONDS, SAFE_RETRY_SECONDS};
 use std::collections::BTreeMap;
-use stripe_protocol::{Checkout, Ownership, Request, ReturnOrigin, SupportedVersion};
+use stripe_protocol::{
+    Checkout, ExpectedCheckoutRequest, Ownership, Request, ReturnOrigin, checkout_request_matches,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// Lifecycle state of a durable purchase row.
@@ -21,8 +23,9 @@ pub enum PurchaseState {
 
 /// Exact durable row required before any Checkout request is sent.
 ///
-/// `product_code` is opaque to this module. The application adapter maps it to
-/// the units it grants inside its atomic transaction.
+/// `product_code` is opaque to this module; `credit_units` is how many units
+/// of it the purchase grants. Both are fixed when the row is written, so the
+/// SQL contract grants from the row and never from host code.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PurchaseRecord {
     /// The host's purchase id.
@@ -35,11 +38,14 @@ pub struct PurchaseRecord {
     pub amount_minor: i64,
     /// Lowercase ISO 4217 currency.
     pub currency: String,
-    /// Opaque product code; the host maps it to what it grants.
+    /// Opaque product code; the ledger is kept per target and product code.
     pub product_code: String,
+    /// Units of `product_code` that the paid purchase grants; 1 to `i32::MAX`.
+    pub credit_units: i64,
     /// Creation time in Unix seconds; starts the safe retry interval.
     pub created_at: i64,
-    /// Idempotency key of the creation request.
+    /// Idempotency key of the creation request:
+    /// [`stripe_protocol::idempotency_key`]`(ownership, "topup", purchase_id)`.
     pub idempotency_key: String,
     /// The exact request to send, and to resend on a lost response.
     pub canonical_request: Request,
@@ -68,12 +74,12 @@ pub struct PreparePurchase<'a> {
     pub currency: &'a str,
     /// Opaque product code; an [`identifier`](stripe_protocol::identifier).
     pub product_code: &'a str,
+    /// Units of `product_code` that the paid purchase grants; 1 to `i32::MAX`.
+    pub credit_units: i64,
     /// Line item name shown on the Checkout page.
     pub product_name: &'a str,
     /// Creation time in Unix seconds.
     pub created_at: i64,
-    /// Idempotency key of the creation request.
-    pub idempotency_key: &'a str,
     /// True for live mode.
     pub livemode: bool,
     /// Trusted origin of the return URLs.
@@ -91,11 +97,12 @@ pub struct PreparePurchase<'a> {
 /// Constructs the record the host must durably commit before transport.
 pub fn prepare_purchase(input: PreparePurchase<'_>) -> Result<PurchaseRecord, Error> {
     valid_time(input.created_at)?;
-    if !stripe_protocol::identifier(input.product_code) {
+    if !stripe_protocol::identifier(input.product_code)
+        || !(1..=i64::from(i32::MAX)).contains(&input.credit_units)
+    {
         return Err(Error::InvalidInput);
     }
     let request = stripe_protocol::checkout_request(Checkout {
-        idempotency_key: input.idempotency_key,
         purchase_id: input.purchase_id,
         target_id: input.target_id,
         customer_id: input.customer_id,
@@ -115,8 +122,9 @@ pub fn prepare_purchase(input: PreparePurchase<'_>) -> Result<PurchaseRecord, Er
         amount_minor: input.amount_minor,
         currency: input.currency.into(),
         product_code: input.product_code.into(),
+        credit_units: input.credit_units,
         created_at: input.created_at,
-        idempotency_key: input.idempotency_key.into(),
+        idempotency_key: request.idempotency_key.clone().unwrap_or_default(),
         canonical_request: request,
         livemode: input.livemode,
         state: PurchaseState::Pending,
@@ -141,9 +149,25 @@ pub enum CheckoutAction<'a> {
     Closed,
 }
 
-/// Selects the only safe next action. It never creates a replacement purchase.
-pub fn checkout_action(purchase: &PurchaseRecord, now: i64) -> Result<CheckoutAction<'_>, Error> {
-    validate_record(purchase)?;
+/// The application's Checkout configuration, to re-check a stored row.
+#[derive(Clone, Copy, Debug)]
+pub struct TopupConfig<'a> {
+    /// The ownership marker of this application.
+    pub ownership: Ownership<'a>,
+    /// The configured origin of the return URLs.
+    pub origin: ReturnOrigin<'a>,
+}
+
+/// Selects the only safe next action. It never creates a replacement
+/// purchase. It first checks that the stored request is exactly the one
+/// [`prepare_purchase`] builds for the row and `config` (finding L2), so a
+/// corrupted row is never sent.
+pub fn checkout_action<'a>(
+    purchase: &'a PurchaseRecord,
+    now: i64,
+    config: TopupConfig<'_>,
+) -> Result<CheckoutAction<'a>, Error> {
+    validate_record(purchase, config)?;
     valid_time(now)?;
     let age = now
         .checked_sub(purchase.created_at)
@@ -161,7 +185,7 @@ pub fn checkout_action(purchase: &PurchaseRecord, now: i64) -> Result<CheckoutAc
     })
 }
 
-fn valid_time(value: i64) -> Result<(), Error> {
+pub(crate) fn valid_time(value: i64) -> Result<(), Error> {
     if (0..=MAX_EPOCH_SECONDS).contains(&value) {
         Ok(())
     } else {
@@ -169,36 +193,33 @@ fn valid_time(value: i64) -> Result<(), Error> {
     }
 }
 
-pub(crate) fn validate_record(purchase: &PurchaseRecord) -> Result<(), Error> {
+fn validate_record(purchase: &PurchaseRecord, config: TopupConfig<'_>) -> Result<(), Error> {
     valid_time(purchase.created_at)?;
     let request = &purchase.canonical_request;
-    if !stripe_protocol::identifier(&purchase.purchase_id)
-        || !stripe_protocol::identifier(&purchase.target_id)
-        || purchase
-            .customer_id
-            .as_deref()
-            .is_some_and(|value| !stripe_protocol::identifier(value))
-        || purchase.amount_minor <= 0
-        || purchase.currency.len() != 3
-        || !purchase
-            .currency
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase())
-        || !stripe_protocol::identifier(&purchase.product_code)
-        || !stripe_protocol::identifier(&purchase.idempotency_key)
-        || request.method != "POST"
-        || request.path != "/v1/checkout/sessions"
-        || request.body.is_empty()
-        || request.idempotency_key.as_deref() != Some(&purchase.idempotency_key)
-        || request.version != SupportedVersion::Checkout2024_06_20
-        || purchase
-            .session_id
-            .as_deref()
-            .is_some_and(|value| !stripe_protocol::identifier(value))
-        || purchase
-            .payment_id
-            .as_deref()
-            .is_some_and(|value| !stripe_protocol::identifier(value))
+    let identifiers = [
+        Some(purchase.product_code.as_str()),
+        purchase.session_id.as_deref(),
+        purchase.payment_id.as_deref(),
+    ];
+    let matches = checkout_request_matches(
+        request,
+        ExpectedCheckoutRequest {
+            purchase_id: &purchase.purchase_id,
+            target_id: &purchase.target_id,
+            customer_id: purchase.customer_id.as_deref(),
+            amount_minor: purchase.amount_minor,
+            currency: &purchase.currency,
+            ownership: config.ownership,
+            origin: config.origin,
+        },
+    );
+    if !matches
+        || request.idempotency_key.as_deref() != Some(purchase.idempotency_key.as_str())
+        || !(1..=i64::from(i32::MAX)).contains(&purchase.credit_units)
+        || identifiers
+            .into_iter()
+            .flatten()
+            .any(|value| !stripe_protocol::identifier(value))
     {
         return Err(Error::InvalidCanonicalRequest);
     }

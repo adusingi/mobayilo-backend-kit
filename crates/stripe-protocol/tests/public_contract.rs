@@ -13,8 +13,8 @@ use sha2::Sha256;
 use std::collections::BTreeMap;
 use stripe_protocol::{
     Checkout, Error, Ownership, ReturnOrigin, SupportedVersion, TopupFact,
-    authenticated_account_id, checkout_request, parse_authenticated_topup_lookup, verify_envelope,
-    verify_topup_event,
+    authenticated_account_id, checkout_request, parse_session_from_own_stripe_call,
+    session_lookup_request, verify_envelope, verify_topup_event,
 };
 
 const NOW: i64 = 1_800_000_000;
@@ -68,7 +68,6 @@ fn event(owner: Value) -> Vec<u8> {
 fn request_has_one_explicit_version_and_local_http_requires_opt_in() {
     let build = |origin| {
         checkout_request(Checkout {
-            idempotency_key: "idem_contract",
             purchase_id: "purchase_contract",
             target_id: "target_contract",
             customer_id: None,
@@ -109,7 +108,6 @@ fn request_has_one_explicit_version_and_local_http_requires_opt_in() {
 fn ownership_cannot_overwrite_purchase_identity_but_consumer_markers_work() {
     let build = |ownership| {
         checkout_request(Checkout {
-            idempotency_key: "idem_reserved_owner",
             purchase_id: "purchase_reserved_owner",
             target_id: "target_reserved_owner",
             customer_id: None,
@@ -223,12 +221,13 @@ fn subscription_variant_cannot_widen_topup_parsing() {
     let lookup =
         serde_json::to_vec(&serde_json::from_slice::<Value>(&raw).unwrap()["data"]["object"])
             .unwrap();
+    // The lookup parser takes the request it answers; a request that names
+    // the subscription version cannot widen it either.
+    let mut request = session_lookup_request("cs_contract").unwrap();
+    assert!(parse_session_from_own_stripe_call(&lookup, &request, OWNER).is_ok());
+    request.version = SupportedVersion::Subscription2026_08_26Dahlia;
     assert!(matches!(
-        parse_authenticated_topup_lookup(
-            &lookup,
-            SupportedVersion::Subscription2026_08_26Dahlia,
-            OWNER,
-        ),
+        parse_session_from_own_stripe_call(&lookup, &request, OWNER),
         Err(Error::Envelope)
     ));
 }
@@ -248,7 +247,7 @@ fn foreign_is_inert_but_malformed_owned_fact_fails() {
         OWNER,
     )
     .unwrap();
-    assert!(matches!(verified.fact(), TopupFact::Ignored));
+    assert!(matches!(verified.fact(), TopupFact::Ignored(_)));
 
     let owned = event(json!({
         "purchase_id": 17,

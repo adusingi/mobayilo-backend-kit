@@ -7,7 +7,8 @@ fn dahlia_requests_are_explicit_and_configuration_stays_in_inputs() {
     let customer = customer_request(CustomerRequest {
         user_id: "user_42",
         email: "creator@example.com",
-        idempotency_key: "customer_user_42",
+        ownership: OWNER,
+        attempt: 1,
     })
     .unwrap();
     assert_eq!(customer.version, VERSION);
@@ -29,7 +30,8 @@ fn dahlia_requests_are_explicit_and_configuration_stays_in_inputs() {
 
     let portal = portal_request(PortalRequest {
         customer_id: "cus_user",
-        return_url: "https://app.example/billing",
+        origin: ORIGIN,
+        return_path: "/billing",
     })
     .unwrap();
     assert_eq!(portal.path, "/v1/billing_portal/sessions");
@@ -44,16 +46,18 @@ fn beta_bypass_never_constructs_a_provider_request() {
         CustomerRequest {
             user_id: "not valid because bypass is first",
             email: "",
-            idempotency_key: "",
+            ownership: OWNER,
+            attempt: 1,
         },
     )
     .unwrap();
     assert_eq!(action, CustomerAction::BetaBypass);
-    let history = CompleteHistory::after_last_page(vec![], 1, false).unwrap();
+    let history = history(vec![]);
     assert_eq!(
         plan_checkout(CheckoutPlan {
             beta_access: true,
-            local: None,
+            local: &[],
+            trial_used_by_user: false,
             history: Some(&history),
             attempt: None,
             now: NOW,
@@ -68,17 +72,18 @@ fn beta_bypass_never_constructs_a_provider_request() {
 #[test]
 fn checkout_requires_complete_history_and_recovers_every_nonterminal_status() {
     assert!(matches!(
-        CompleteHistory::after_last_page(vec![], 0, false),
+        CompleteHistory::after_last_page("cus_user", vec![], 0, false),
         Err(Error::IncompleteHistory)
     ));
     assert!(matches!(
-        CompleteHistory::after_last_page(vec![], 1, true),
+        CompleteHistory::after_last_page("cus_user", vec![], 1, true),
         Err(Error::IncompleteHistory)
     ));
     assert!(matches!(
         plan_checkout(CheckoutPlan {
             beta_access: false,
-            local: None,
+            local: &[],
+            trial_used_by_user: false,
             history: None,
             attempt: None,
             now: NOW,
@@ -97,11 +102,12 @@ fn checkout_requires_complete_history_and_recovers_every_nonterminal_status() {
         "paused",
     ] {
         let fact = parse(&subscription("sub_history", status, NOW - 1000));
-        let history = CompleteHistory::after_last_page(vec![fact.clone()], 1, false).unwrap();
+        let history = history(vec![fact.clone()]);
         assert!(matches!(
             plan_checkout(CheckoutPlan {
                 beta_access: false,
-                local: None,
+                local: &[],
+        trial_used_by_user: false,
                 history: Some(&history),
                 attempt: None,
                 now: NOW,
@@ -109,7 +115,7 @@ fn checkout_requires_complete_history_and_recovers_every_nonterminal_status() {
                 configured_trial_days: Some(7),
             })
             .unwrap(),
-            CheckoutAction::Recover(item) if item.status == fact.status
+            CheckoutAction::Recover { status, .. } if status == fact.status()
         ));
     }
 }
