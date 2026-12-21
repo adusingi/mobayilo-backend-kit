@@ -1,7 +1,7 @@
 //! The D3 defaults: five attempts, the expiry boundary, unbiased codes.
 
 use super::*;
-use crate::random::{code_from_sample, generate_code};
+use crate::random::{MARKER_LIMIT, code_from_sample, generate_code, generate_marker};
 
 #[test]
 fn default_policy_is_ten_minutes_and_five_attempts() {
@@ -92,4 +92,15 @@ fn a_reserved_row_cannot_claim_more_attempts_than_its_limit() {
     let mut returned = row(&slot, &record, false, 6);
     returned.attempt_limit = 5;
     assert!(slot.reserved(returned).is_err());
+}
+
+#[test]
+fn reservation_markers_fit_in_a_javascript_number() {
+    // D1 on a Worker binds integers as `f64`; above 2^53 the returned marker
+    // would differ from the bound one, and every reservation would fail.
+    for _ in 0..1_000 {
+        let marker = generate_marker().unwrap();
+        assert!((0..MARKER_LIMIT).contains(&marker));
+        assert_eq!(marker as f64 as i64, marker);
+    }
 }
