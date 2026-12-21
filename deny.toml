@@ -6,8 +6,10 @@
 all-features = true
 
 [advisories]
-# Any RustSec advisory (vulnerability, unmaintained, unsound) fails the check;
-# yanked crates fail too. Add an `ignore` entry only with an issue link and a
+# A RustSec vulnerability or unsound advisory fails the check, and yanked crates
+# fail too. An "unmaintained" advisory fails for a direct dependency of this
+# workspace only (the cargo-deny default): a transitive one is reported by
+# `cargo audit` as a warning and does not fail. Add an `ignore` entry only with an issue link and a
 # date to remove it.
 version = 2
 yanked = "deny"
