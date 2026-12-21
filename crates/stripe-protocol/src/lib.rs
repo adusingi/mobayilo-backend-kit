@@ -8,7 +8,8 @@
 //!
 //! Modules: `checkout` builds Checkout requests, `checkout_check` re-checks a
 //! stored one, `envelope` verifies webhook signatures, `topup` reads one-time
-//! top-up facts, `charge` reads refunds and disputes, [`sql`] holds the
+//! top-up facts, `lookup` reads the answers to the host's own calls,
+//! `charge` reads refunds and disputes, [`sql`] holds the
 //! statement type that the payment crates share.
 
 use sha2::{Digest, Sha256};
@@ -18,6 +19,7 @@ mod checkout;
 mod checkout_check;
 mod envelope;
 mod json;
+mod lookup;
 pub mod sql;
 mod topup;
 mod topup_object;
@@ -28,9 +30,9 @@ pub use checkout_check::{
     ExpectedCheckoutRequest, checkout_request_matches, session_lookup_request,
 };
 pub use envelope::{VerifiedEnvelope, check_secrets, verify_envelope};
+pub use lookup::{SessionLookup, authenticated_account_id, parse_session_from_own_stripe_call};
 pub use topup::{
-    Ignored, SessionFact, SessionLookup, SessionState, TopupFact, VerifiedTopupEvent,
-    authenticated_account_id, parse_session_from_own_stripe_call, verify_topup_event,
+    Ignored, SessionFact, SessionState, TopupFact, VerifiedTopupEvent, verify_topup_event,
 };
 
 /// Largest accepted webhook or authenticated lookup body.
