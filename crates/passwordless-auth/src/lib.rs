@@ -2,12 +2,15 @@
 //!
 //! This crate generates a six-digit code, an independent 256-bit link token
 //! and a pending-session token for the asking browser, while retaining only
-//! keyed digests in [`ChallengeRecord`]. A proof is compared only on a
-//! reserved attempt ([`Reservation`]): the host first runs a guarded
+//! keyed digests in [`ChallengeRecord`]. Only a send decision
+//! ([`SendLimits::decide`]) releases the secrets. A proof is compared only
+//! on a reserved attempt ([`Reservation`]): the host first runs a guarded
 //! `UPDATE` that counts the attempt, then [`evaluate`] compares, then one
 //! atomic batch consumes the challenge and creates the session. So at most
 //! the attempt limit of proofs is ever compared for one challenge, also on
-//! Cloudflare D1, which has no interactive transaction.
+//! Cloudflare D1, which has no interactive transaction. A link signs in only
+//! through a confirm page whose one-time nonce binds the `POST` to the
+//! browser that opened it.
 //!
 //! The crate is pure: no I/O and no database dependency. The storage
 //! contract for D1 and SQLite is in [`sql`]: the schema, and each statement

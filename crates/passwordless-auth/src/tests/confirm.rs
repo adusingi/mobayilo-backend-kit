@@ -96,6 +96,10 @@ fn now_in_milliseconds_is_refused() {
     assert!(open_confirm("app-a", "sign-in", "id", "t", millis).is_err());
     let link = LinkConfirmation::new("id", "t", "user-1", "", "");
     assert!(reserve_link("app-a", "sign-in", &link, millis).is_err());
+    assert!(
+        crate::sql::prune(millis).is_err(),
+        "it would delete live rows"
+    );
 }
 
 #[test]

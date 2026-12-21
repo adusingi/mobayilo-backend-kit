@@ -113,3 +113,36 @@ async fn a5_an_expired_link_reserves_nothing_and_counts_no_attempt() {
     assert!(row.is_none());
     assert_eq!(link_attempts(&fixture.first, &issued).await, 0);
 }
+
+/// N1 (review 08): a row read with a plain `SELECT` (here with the marker
+/// that an earlier reservation stored) is not a reservation: the new
+/// reservation's marker differs, so nothing is compared and no attempt is
+/// counted. Forging one needs a deliberate copy of the bound marker.
+#[tokio::test]
+async fn n1_a_row_from_a_plain_select_is_not_a_reservation() {
+    let fixture = Fixture::new("n1").await;
+    let issued = prepared(&fixture, Duration::from_secs(60)).await;
+    let wrong = wrong_code(issued.secrets.code().unwrap(), 0);
+    let wrong_try = code(&issued, &wrong);
+    assert!(matches!(
+        redeem_and_rotate(&fixture.first, &keys(), wrong_try).await,
+        RedeemOutcome::Refused
+    ));
+    let row = sqlx::query(
+        "SELECT identifier, principal, code_digest AS digest, expires_at, attempts, \
+         attempt_limit, reservation FROM passwordless_challenges",
+    )
+    .fetch_one(&fixture.first)
+    .await
+    .unwrap();
+    let pending = session_digest(issued.pending.token());
+    let right = issued.secrets.code().unwrap();
+    let reserve = sql::reserve_code("app-a", "sign-in", &pending, right, now_unix_seconds());
+    let forged = reserve.unwrap().reserved(reserved_row(&row).unwrap());
+    assert!(forged.is_err());
+    assert_eq!(
+        attempts(&fixture.first, &issued).await,
+        1,
+        "only the wrong try"
+    );
+}

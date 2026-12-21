@@ -2,7 +2,7 @@
 
 use super::{Statement, Value};
 use crate::limits::DAY;
-use crate::{ChallengeRecord, SendLimits};
+use crate::{ChallengeRecord, Error, SendLimits};
 
 /// Issue, step 1: records one sign-in email, only if no limit of
 /// [`SendLimits`] is reached, and decides whether it carries a code: the
@@ -96,13 +96,15 @@ pub(crate) fn record_send<'a>(
 /// one transaction); run them now and then (for example from a cron
 /// trigger): [`PRUNE_CHALLENGES`], [`PRUNE_SENDS`],
 /// [`PRUNE_AUTHENTICATION_CAUSES`], [`PRUNE_BROWSER_SESSIONS`]. Rows that
-/// ended more than one day before `now` go.
-pub fn prune(now: i64) -> [Statement<'static>; 4] {
-    let before = Value::Integer(now.saturating_sub(DAY));
-    [
+/// ended more than one day before `now` go. `now` is Unix seconds; a value
+/// in milliseconds would delete live rows, so it is refused.
+pub fn prune(now: i64) -> Result<[Statement<'static>; 4], Error> {
+    crate::issue::validate_now(now)?;
+    let before = Value::Integer(now - DAY);
+    Ok([
         Statement::new(PRUNE_CHALLENGES, vec![before]),
         Statement::new(PRUNE_SENDS, vec![before]),
         Statement::new(PRUNE_AUTHENTICATION_CAUSES, vec![before]),
         Statement::new(PRUNE_BROWSER_SESSIONS, vec![before]),
-    ]
+    ])
 }

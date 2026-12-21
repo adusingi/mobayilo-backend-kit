@@ -11,7 +11,8 @@
 //! or batch is one atomic unit and other requests run between units:
 //!
 //! 1. **Issue** is one batch ([`issue`]): the send limit, the supersede and
-//!    the insert. A refused send issues nothing.
+//!    the insert. A refused send issues nothing; past the code cap the
+//!    challenge accepts the link only.
 //! 2. **Reserve, then compare.** A proof is compared only on a
 //!    [`crate::Reservation`], and only [`Reserve::reserved`] makes one, from
 //!    the row of a guarded `UPDATE … SET attempts = attempts + 1 … WHERE
@@ -30,6 +31,12 @@
 //!
 //! 5. **Sign-out retires** a session ([`retire_session`],
 //!    [`retire_principal_sessions`]); it never deletes one.
+//!
+//! Time: the host binds `now` in Unix **seconds**, below
+//! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
+//! `Math.floor(Date.now() / 1000)`); a builder refuses milliseconds. The
+//! redeem claim and the sign-out read the time of the database instead, so
+//! a delayed batch cannot use a stale clock.
 //!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement uses every
 //! number from 1 to its parameter count.

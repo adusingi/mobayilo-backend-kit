@@ -70,9 +70,12 @@ async fn a4_sign_out_everywhere_retires_every_session_of_the_principal_only() {
     assert!(is_live(&fixture.first, &stranger).await);
     // Housekeeping later deletes the retired rows and their causes, in the
     // order of the foreign key (a retired session is kept for one day).
-    crate::run_batch(&fixture.first, &sql::prune(now_unix_seconds() + 2 * 86_400))
-        .await
-        .unwrap();
+    crate::run_batch(
+        &fixture.first,
+        &sql::prune(now_unix_seconds() + 2 * 86_400).unwrap(),
+    )
+    .await
+    .unwrap();
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM browser_sessions")
         .fetch_one(&fixture.first)
         .await

@@ -180,7 +180,7 @@ async fn l3_prune_deletes_dead_sessions_and_their_causes() {
             .await
             .unwrap();
     }
-    crate::run_batch(&fixture.first, &passwordless_auth::sql::prune(now))
+    crate::run_batch(&fixture.first, &passwordless_auth::sql::prune(now).unwrap())
         .await
         .unwrap();
     let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM browser_sessions")

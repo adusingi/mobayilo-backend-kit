@@ -68,7 +68,7 @@ fn every_builder_binds_every_numbered_parameter() {
     let signed_in = sql::select_signed_in_session("app-a", &digest, 1_001);
     let sign_out = sql::retire_session("app-a", &digest);
     let everywhere = sql::retire_principal_sessions("app-a", "user-1");
-    let prune = sql::prune(1_000);
+    let prune = sql::prune(1_000).unwrap();
     statements.extend(issue_first.iter().chain(&issue_again));
     statements.extend([code.statement(), link.statement(), &link_target, &signed_in]);
     statements.extend([&sign_out, &everywhere]);

@@ -54,6 +54,11 @@ impl<'a> Reserve<'a> {
     /// Accepts the row that [`Self::statement`] returned. A row that this
     /// reservation did not write (for example a plain `SELECT`), or an
     /// inconsistent one, is refused with [`Error::InvalidScope`].
+    ///
+    /// The marker is a random 53-bit value that the statement binds, so the
+    /// host can see it in [`Statement::params`]. It guards against honest
+    /// mistakes ("UPDATE, then SELECT", a parallel or failed reservation),
+    /// not against a host that copies it into a forged row on purpose.
     pub fn reserved(self, row: ReservedRow) -> Result<Reservation<'a>, Error> {
         self.expected.accept(row).ok_or(Error::InvalidScope)
     }
