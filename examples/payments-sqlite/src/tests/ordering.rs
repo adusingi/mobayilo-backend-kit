@@ -13,7 +13,7 @@ use crate::{SubscriptionApp, handle_subscription_event, refresh_subscription};
 use std::sync::{Arc, Mutex};
 use stripe_protocol::Answer;
 use subscription_payments::sql::{insert_customer, select_user_subscriptions};
-use subscription_payments::{Access, Status, StoredSubscription, access};
+use subscription_payments::{Access, PastDuePolicy, Status, StoredSubscription, access};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
@@ -181,6 +181,7 @@ async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
             current_period_end: row.get("current_period_end"),
             trial_used: row.get::<i64, _>("trial_used") == 1,
             unsettled: row.get::<i64, _>("unsettled") == 1,
+            past_due_since: row.get("past_due_since"),
         })
         .collect()
 }
@@ -272,7 +273,7 @@ async fn check(
     for schedule in &all {
         execute(&pool, timeline, deliveries, schedule).await;
         let rows = stored(&pool).await;
-        let result = access(&rows, NOW + 1_000, 0);
+        let result = access(&rows, NOW + 1_000, 0, PastDuePolicy::default());
         if rows[0].unsettled {
             unsettled += 1;
             assert_eq!(result, Access::RefreshFirst, "{rows:?} {schedule:?}");
@@ -288,7 +289,10 @@ async fn check(
         let rows = stored(&pool).await;
         assert!(!rows[0].unsettled, "a lone refresh settles: {schedule:?}");
         assert_eq!(rows[0].status.as_str(), last.0);
-        assert_eq!(access(&rows, NOW + 1_000, 0), expected);
+        assert_eq!(
+            access(&rows, NOW + 1_000, 0, PastDuePolicy::default()),
+            expected
+        );
     }
     (all.len(), unsettled)
 }

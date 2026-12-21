@@ -21,6 +21,9 @@ pub struct StoredSubscription {
     /// True while the order of two fetches is not decided: the stored
     /// state may be stale, so [`access`] answers `RefreshFirst`.
     pub unsettled: bool,
+    /// For a `past_due` status: the start of the grace window (the start
+    /// of the period whose payment failed first). `None` otherwise.
+    pub past_due_since: Option<i64>,
 }
 
 impl From<&SubscriptionFact> for StoredSubscription {
@@ -33,6 +36,8 @@ impl From<&SubscriptionFact> for StoredSubscription {
             current_period_end: fact.current_period_end(),
             trial_used: fact.used_trial(),
             unsettled: false,
+            past_due_since: (fact.status() == Status::PastDue)
+                .then_some(fact.current_period_start()),
         }
     }
 }
@@ -52,32 +57,95 @@ pub enum Access {
     Denied,
 }
 
+/// Longest grace window of [`PastDuePolicy::Grace`]; a larger value
+/// counts as this many days. Access without payment is never unlimited.
+pub const MAX_PAST_DUE_GRACE_DAYS: u8 = 31;
+
+/// Whether a `past_due` subscription (Stripe failed to collect a renewal
+/// and still retries) keeps access. An owner decision; the default is
+/// `Grace { days: 7 }`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PastDuePolicy {
+    /// No access from the first failed payment.
+    Deny,
+    /// Access for `days` (at most [`MAX_PAST_DUE_GRACE_DAYS`]) from the
+    /// first failed payment, also when Stripe opens new periods without a
+    /// payment ("leave the subscription past-due" in the Billing settings).
+    Grace {
+        /// Length of the window in days.
+        days: u8,
+    },
+}
+
+impl Default for PastDuePolicy {
+    fn default() -> Self {
+        Self::Grace { days: 7 }
+    }
+}
+
+impl PastDuePolicy {
+    /// The end of the window for a failure at `since`, or `None` for `Deny`.
+    fn window_end(self, since: i64) -> Option<i64> {
+        match self {
+            Self::Deny => None,
+            Self::Grace { days } => {
+                let days = i64::from(days.min(MAX_PAST_DUE_GRACE_DAYS));
+                Some(since.saturating_add(days * 86_400))
+            }
+        }
+    }
+}
+
+/// What one stored subscription says about access at `now`.
+fn decide(
+    subscription: &StoredSubscription,
+    now: i64,
+    grace: i64,
+    policy: PastDuePolicy,
+) -> Access {
+    if subscription.status.terminal() {
+        return Access::Denied;
+    }
+    if subscription.unsettled {
+        return Access::RefreshFirst;
+    }
+    let grants = match subscription.status {
+        Status::Active | Status::Trialing => true,
+        Status::PastDue => match subscription.past_due_since {
+            None => return Access::RefreshFirst,
+            Some(since) => policy.window_end(since).is_some_and(|end| end > now),
+        },
+        _ => false,
+    };
+    if !grants {
+        Access::Denied
+    } else if subscription.current_period_end.saturating_add(grace) > now {
+        Access::Granted
+    } else {
+        Access::RefreshFirst
+    }
+}
+
 /// The access rule: any one settled subscription whose status grants
-/// access ([`Status::grants_access`]) and whose `current_period_end +
-/// grace_seconds` is after `now`. A second subscription keeps access when
-/// the first ends. An unsettled subscription that is not terminal never
-/// grants and never denies: it asks for a refresh.
-pub fn access(subscriptions: &[StoredSubscription], now: i64, grace_seconds: i64) -> Access {
+/// access and whose `current_period_end + grace_seconds` is after `now`.
+/// `active` and `trialing` grant; `past_due` grants inside the window of
+/// `past_due` ([`PastDuePolicy`]); the others deny. A second subscription
+/// keeps access when the first ends. An unsettled subscription that is not
+/// terminal never grants and never denies: it asks for a refresh, as a
+/// granting status whose period ended does (an event was probably lost).
+pub fn access(
+    subscriptions: &[StoredSubscription],
+    now: i64,
+    grace_seconds: i64,
+    past_due: PastDuePolicy,
+) -> Access {
     let mut result = Access::Denied;
-    for subscription in subscriptions
-        .iter()
-        .filter(|subscription| !subscription.status.terminal())
-    {
-        if subscription.unsettled {
-            result = Access::RefreshFirst;
-            continue;
+    for subscription in subscriptions {
+        match decide(subscription, now, grace_seconds, past_due) {
+            Access::Granted => return Access::Granted,
+            Access::RefreshFirst => result = Access::RefreshFirst,
+            Access::Denied => {}
         }
-        if !subscription.status.grants_access() {
-            continue;
-        }
-        if subscription
-            .current_period_end
-            .saturating_add(grace_seconds)
-            > now
-        {
-            return Access::Granted;
-        }
-        result = Access::RefreshFirst;
     }
     result
 }

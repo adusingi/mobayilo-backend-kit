@@ -62,12 +62,12 @@ impl Status {
         matches!(self, Self::IncompleteExpired | Self::Canceled)
     }
 
-    /// The one rule of which status grants access: `active`, `trialing`, and
-    /// `past_due` (Stripe still retries the payment; when the retries end,
-    /// Stripe moves the subscription to `canceled` or `unpaid`, as the
-    /// Billing settings say). See [`crate::access`] for the period check.
+    /// True for the statuses that grant access without a condition:
+    /// `active` and `trialing`. A `past_due` subscription grants access only
+    /// inside the grace window of [`crate::PastDuePolicy`]; [`crate::access`]
+    /// applies both rules and the period check.
     pub const fn grants_access(self) -> bool {
-        matches!(self, Self::Active | Self::Trialing | Self::PastDue)
+        matches!(self, Self::Active | Self::Trialing)
     }
 }
 

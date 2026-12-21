@@ -7,8 +7,8 @@ use crate::{SubscriptionApp, handle_subscription_event};
 use stripe_protocol::Answer;
 use subscription_payments::sql::{insert_customer, select_user_subscriptions};
 use subscription_payments::{
-    Access, CustomerBinding, LifecycleIgnore, LifecycleOutcome, Status, StoredSubscription,
-    SubscriptionEvent, access, decide_lifecycle, parse_subscription_response,
+    Access, CustomerBinding, LifecycleIgnore, LifecycleOutcome, PastDuePolicy, Status,
+    StoredSubscription, SubscriptionEvent, access, decide_lifecycle, parse_subscription_response,
     subscription_lookup_request, verify_subscription_event,
 };
 
@@ -50,6 +50,7 @@ async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
             current_period_end: row.get("current_period_end"),
             trial_used: row.get::<i64, _>("trial_used") == 1,
             unsettled: row.get::<i64, _>("unsettled") == 1,
+            past_due_since: row.get("past_due_since"),
         })
         .collect()
 }
@@ -111,7 +112,10 @@ async fn m3_a_stale_fetch_cannot_restore_access_after_cancel_in_any_order() {
             }
             let rows = stored(&pool).await;
             assert_eq!(rows[0].status, Status::Canceled, "fetched at {fetched_at}");
-            assert_eq!(access(&rows, NOW, 0), Access::Denied);
+            assert_eq!(
+                access(&rows, NOW, 0, PastDuePolicy::default()),
+                Access::Denied
+            );
         }
     }
 }
@@ -135,7 +139,10 @@ async fn replacement_rules_preserve_current_and_allow_equal_nonterminal_restore(
     )
     .await
     .unwrap();
-    assert_eq!(access(&stored(&pool).await, NOW, 0), Access::Granted);
+    assert_eq!(
+        access(&stored(&pool).await, NOW, 0, PastDuePolicy::default()),
+        Access::Granted
+    );
     // A late, stale "active" for the canceled one changes nothing.
     let stale = subscription("sub_old", "active", NOW - 200);
     run_batch(
@@ -219,7 +226,10 @@ async fn h2_l6_the_endpoint_answers_and_a_second_subscription_keeps_access() {
         canceled.clone(),
     );
     deliver(raw, Some(canceled)).await;
-    assert_eq!(access(&stored(pool).await, NOW, 0), Access::Granted);
+    assert_eq!(
+        access(&stored(pool).await, NOW, 0, PastDuePolicy::default()),
+        Access::Granted
+    );
 
     let mut foreign = first.clone();
     foreign["metadata"]["application_owner"] = json!("another_app");

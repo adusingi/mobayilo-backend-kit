@@ -30,7 +30,9 @@ mod lookup;
 mod requests;
 pub mod sql;
 
-pub use access::{Access, StoredSubscription, access, duplicates};
+pub use access::{
+    Access, MAX_PAST_DUE_GRACE_DAYS, PastDuePolicy, StoredSubscription, access, duplicates,
+};
 pub use checkout::{
     CheckoutAction, CheckoutAttempt, CheckoutPlan, CheckoutSessionFact, CompleteHistory,
     CustomerAction, SessionStatus, plan_checkout, plan_customer,

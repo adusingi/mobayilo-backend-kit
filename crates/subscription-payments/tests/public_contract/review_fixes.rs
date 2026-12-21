@@ -169,27 +169,46 @@ fn l6_n4_a_second_subscription_keeps_access_when_the_first_ends() {
         current_period_end: end,
         trial_used: false,
         unsettled: false,
+        past_due_since: None,
     };
     let both = [
         row("sub_first", Status::Active, NOW + 100),
         row("sub_second", Status::Active, NOW + 100),
     ];
-    assert_eq!(access(&both, NOW, 0), Access::Granted);
+    assert_eq!(
+        access(&both, NOW, 0, PastDuePolicy::default()),
+        Access::Granted
+    );
     assert_eq!(duplicates(&both), ["sub_second"]);
     let first_canceled = [
         row("sub_first", Status::Canceled, NOW + 100),
         row("sub_second", Status::Active, NOW + 100),
     ];
-    assert_eq!(access(&first_canceled, NOW, 0), Access::Granted);
+    assert_eq!(
+        access(&first_canceled, NOW, 0, PastDuePolicy::default()),
+        Access::Granted
+    );
     assert!(duplicates(&first_canceled).is_empty());
     let lapsed = [row("sub_first", Status::Active, NOW - 100)];
-    assert_eq!(access(&lapsed, NOW, 0), Access::RefreshFirst);
-    assert_eq!(access(&lapsed, NOW, 3600), Access::Granted);
     assert_eq!(
-        access(&[row("sub_first", Status::Unpaid, NOW + 100)], NOW, 0),
+        access(&lapsed, NOW, 0, PastDuePolicy::default()),
+        Access::RefreshFirst
+    );
+    assert_eq!(
+        access(&lapsed, NOW, 3600, PastDuePolicy::default()),
+        Access::Granted
+    );
+    assert_eq!(
+        access(
+            &[row("sub_first", Status::Unpaid, NOW + 100)],
+            NOW,
+            0,
+            PastDuePolicy::default()
+        ),
         Access::Denied
     );
-    assert!(Status::PastDue.grants_access() && !Status::Paused.grants_access());
+    // Owner decision (ticket 11): past_due grants only inside its window.
+    assert!(!Status::PastDue.grants_access() && !Status::Paused.grants_access());
 }
 
 #[test]

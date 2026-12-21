@@ -9,6 +9,7 @@
 
 mod checkout;
 mod lifecycle;
+mod recheck_fixes;
 mod requests;
 mod review_fixes;
 
