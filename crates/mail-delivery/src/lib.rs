@@ -1,30 +1,51 @@
 //! Pure request preparation and response classification for one transactional email.
 //!
-//! The default feature set has no async runtime or network client and is intended
-//! to compile for `wasm32-unknown-unknown`. The optional `native` feature adds the
-//! fixed-endpoint HTTPS adapter. Applications retain ownership of credentials,
-//! queues, expiry, retries, durable receipts, and all authentication policy.
+//! The transport port is three steps: [`MailTransport::prepare`] builds a
+//! [`PreparedRequest`] (URL, headers, JSON body) without I/O, the host sends
+//! it with its own HTTP client, and [`PreparedRequest::classify`] turns the
+//! answer into a [`DeliveryOutcome`]. Providers: the ZeptoMail HTTP API and,
+//! for development, a loopback Mailpit over HTTP. Never SMTP.
 //!
-//! Modules: `request` validates input and builds the provider request,
-//! `response` classifies the provider answer, `mailbox` checks addresses.
+//! The default feature set has no async runtime or network client and
+//! compiles for `wasm32-unknown-unknown`, so a Cloudflare Worker sends with
+//! its own `fetch`. The optional `native` feature adds a reqwest adapter.
+//! Applications retain ownership of credentials, queues, expiry, retries,
+//! durable receipts, and all authentication policy.
+//!
+//! Modules: `endpoint` validates URLs, `message` validates content,
+//! `zeptomail` and `mailpit` build the provider requests, `request` holds the
+//! prepared request, `response` classifies answers, `transport` applies the
+//! selection rule, `mailbox` checks addresses.
 
 #![forbid(unsafe_code)]
 
 use std::fmt;
 
+mod endpoint;
 mod mailbox;
+mod mailpit;
+mod message;
 #[cfg(feature = "native")]
 mod native;
 mod request;
 mod response;
+mod transport;
+mod zeptomail;
 
+pub use endpoint::ZeptoMailEndpoint;
+pub use mailpit::MailpitConfig;
+pub use message::Message;
 #[cfg(feature = "native")]
-pub use native::{NativeInitError, NativeTransport};
-pub use request::{MailConfig, Message, PreparedRequest};
-pub use response::{DeliveryOutcome, ProviderRequestId, UnknownReason, classify_response};
+pub use native::{NativeInitError, NativeTransport, REQUEST_TIMEOUT};
+pub use request::{PreparedRequest, Provider};
+pub use response::{
+    DeliveryOutcome, ProviderRequestId, UnknownReason, classify_mailpit_response, classify_response,
+};
+pub use transport::{EMAIL_FROM_VAR, MAILPIT_URL_VAR, MailTransport, ZEPTOMAIL_TOKEN_VAR};
+pub use zeptomail::MailConfig;
 
-/// The only provider destination supported by this package.
-pub const PROVIDER_ENDPOINT: &str = "https://cpaas.zoho.com/v1.1/email";
+/// The default ZeptoMail send endpoint.
+pub const ZEPTOMAIL_ENDPOINT: &str = "https://api.zeptomail.com/v1.1/email";
 /// Aggregate bound for message metadata and the text/HTML alternatives.
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024;
 /// Maximum serialized provider request size.
@@ -57,6 +78,13 @@ pub enum InvalidInput {
     RequestTooLarge,
     /// The host gave no remaining time, so no request was made.
     Expired,
+    /// The ZeptoMail endpoint is not `https` (or `http` on a loopback host),
+    /// or has user info, a query, a fragment or an unusual character.
+    Endpoint,
+    /// The Mailpit URL is malformed or its host is not loopback.
+    MailpitUrl,
+    /// No mail provider is configured, so no request was made.
+    NotConfigured,
 }
 
 impl fmt::Display for InvalidInput {

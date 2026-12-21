@@ -1,17 +1,19 @@
-//! Native HTTPS transport (feature `native`): one bounded POST to the fixed
-//! provider endpoint over rustls, with no proxy, redirect or retry.
+//! Native transport (feature `native`): one bounded POST to the configured
+//! endpoint over rustls, with no proxy, redirect or retry.
 
+#[cfg(test)]
+use crate::MailConfig;
 use crate::{
-    DeliveryOutcome, InvalidInput, MAX_RESPONSE_BYTES, MailConfig, Message, PreparedRequest,
-    UnknownReason, classify_response,
+    DeliveryOutcome, InvalidInput, MAX_RESPONSE_BYTES, MailTransport, Message, PreparedRequest,
+    UnknownReason,
 };
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
+use reqwest::header::{HeaderName, HeaderValue};
 use std::fmt;
 use std::time::Duration;
 
-/// Host of [`crate::PROVIDER_ENDPOINT`]; tests resolve it to a local peer.
+/// Host of [`crate::ZEPTOMAIL_ENDPOINT`]; tests resolve it to a local peer.
 #[cfg(test)]
-const API_HOST: &str = "cpaas.zoho.com";
+const API_HOST: &str = "api.zeptomail.com";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 /// Maximum duration of the native provider operation.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
@@ -28,21 +30,30 @@ impl fmt::Display for NativeInitError {
 
 impl std::error::Error for NativeInitError {}
 
-/// Fixed Zoho HTTPS adapter. Deliberately not `Debug`: the client and config
-/// retain the provider credential.
+/// reqwest adapter for a [`MailTransport`]. Deliberately not `Debug`: the
+/// client and transport retain the provider credential.
 #[derive(Clone)]
 pub struct NativeTransport {
     client: reqwest::Client,
-    config: MailConfig,
+    transport: MailTransport,
 }
 
 impl NativeTransport {
-    /// Builds the HTTPS client: rustls with the webpki roots, HTTPS only, no
-    /// proxy, no redirect, no retry, a 2-second connect timeout and an
-    /// 8-second request timeout.
-    pub fn new(config: MailConfig) -> Result<Self, NativeInitError> {
-        let client = build_client(reqwest::Client::builder(), REQUEST_TIMEOUT)?;
-        Ok(Self { client, config })
+    /// Builds the client: rustls with the webpki roots, no proxy, no
+    /// redirect, no retry, a 2-second connect timeout and an 8-second request
+    /// timeout. It is HTTPS only unless the validated endpoint is `http` on a
+    /// loopback host (a local Mailpit or test peer). A
+    /// [`MailTransport::NotConfigured`] builds, and every send then fails
+    /// with [`InvalidInput::NotConfigured`].
+    pub fn new(transport: impl Into<MailTransport>) -> Result<Self, NativeInitError> {
+        let transport = transport.into();
+        let https_only = match &transport {
+            MailTransport::ZeptoMail(config) => is_https(config.endpoint().as_str()),
+            MailTransport::Mailpit(config) => is_https(config.send_url()),
+            MailTransport::NotConfigured => true,
+        };
+        let client = build_client(reqwest::Client::builder(), REQUEST_TIMEOUT, https_only)?;
+        Ok(Self { client, transport })
     }
 
     /// Makes at most one request. `remaining` is the host's admitted lifetime;
@@ -55,7 +66,7 @@ impl NativeTransport {
         if remaining.is_zero() {
             return Err(InvalidInput::Expired);
         }
-        let prepared = self.config.prepare(message)?;
+        let prepared = self.transport.prepare(message)?;
         let operation = self.send_prepared(prepared);
         match tokio::time::timeout(remaining.min(REQUEST_TIMEOUT), operation).await {
             Ok(outcome) => Ok(outcome),
@@ -66,23 +77,17 @@ impl NativeTransport {
     }
 
     async fn send_prepared(&self, prepared: PreparedRequest) -> DeliveryOutcome {
-        let authorization = match HeaderValue::from_str(prepared.authorization()) {
-            Ok(value) => value,
-            Err(_) => {
+        let mut request = self.client.post(prepared.endpoint());
+        for (name, value) in prepared.headers() {
+            let Ok(mut value) = HeaderValue::from_str(value) else {
                 return DeliveryOutcome::Unknown {
                     reason: UnknownReason::Network,
                 };
-            }
-        };
-        let response = match self
-            .client
-            .post(prepared.endpoint())
-            .header(AUTHORIZATION, authorization)
-            .header(CONTENT_TYPE, "application/json")
-            .body(prepared.body().to_vec())
-            .send()
-            .await
-        {
+            };
+            value.set_sensitive(name == "authorization");
+            request = request.header(HeaderName::from_static(name), value);
+        }
+        let response = match request.body(prepared.body().to_vec()).send().await {
             Ok(response) => response,
             Err(error) => {
                 return DeliveryOutcome::Unknown {
@@ -108,7 +113,7 @@ impl NativeTransport {
                 Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_RESPONSE_BYTES => {
                     body.extend_from_slice(&chunk);
                 }
-                Ok(None) => return classify_response(status, content_length, &body),
+                Ok(None) => return prepared.classify(status, content_length, &body),
                 Ok(Some(_)) => {
                     return DeliveryOutcome::Unknown {
                         reason: UnknownReason::ResponseTooLarge,
@@ -140,20 +145,29 @@ impl NativeTransport {
         if let Some(root) = root {
             builder = builder.add_root_certificate(root);
         }
-        let client = build_client(builder, timeout)?;
-        Ok(Self { client, config })
+        let client = build_client(builder, timeout, true)?;
+        Ok(Self {
+            client,
+            transport: config.into(),
+        })
     }
+}
+
+/// True when the (already validated) URL uses `https`.
+fn is_https(url: &str) -> bool {
+    url.starts_with("https://")
 }
 
 fn build_client(
     builder: reqwest::ClientBuilder,
     timeout: Duration,
+    https_only: bool,
 ) -> Result<reqwest::Client, NativeInitError> {
     builder
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())
-        .https_only(true)
+        .https_only(https_only)
         .connect_timeout(CONNECT_TIMEOUT.min(timeout))
         .timeout(timeout)
         .build()

@@ -31,7 +31,9 @@ pub enum UnknownReason {
     /// A status outside 2xx, 4xx and 5xx (for example a redirect, which is
     /// never followed).
     UnexpectedStatus,
-    /// A 2xx status without exactly one `EM_104` entry and a valid request id.
+    /// A 2xx status without the provider's success shape: for ZeptoMail
+    /// exactly one `EM_104` entry and a valid request id, for Mailpit a valid
+    /// `ID`.
     MalformedSuccess,
     /// The response body exceeds [`MAX_RESPONSE_BYTES`].
     ResponseTooLarge,
@@ -59,8 +61,29 @@ pub enum DeliveryOutcome {
     },
 }
 
-/// Classifies a fully captured bounded response without retaining its body.
+/// Classifies a fully captured, bounded ZeptoMail response without
+/// retaining its body.
 pub fn classify_response(status: u16, content_length: Option<u64>, body: &[u8]) -> DeliveryOutcome {
+    classify(status, content_length, body, accepted_response)
+}
+
+/// Classifies a fully captured, bounded Mailpit response without retaining
+/// its body. Success is a 2xx with `{"ID": "<id>"}`; other statuses follow
+/// the same rules as [`classify_response`].
+pub fn classify_mailpit_response(
+    status: u16,
+    content_length: Option<u64>,
+    body: &[u8],
+) -> DeliveryOutcome {
+    classify(status, content_length, body, accepted_mailpit_response)
+}
+
+fn classify(
+    status: u16,
+    content_length: Option<u64>,
+    body: &[u8],
+    accepted: fn(&[u8]) -> Option<DeliveryOutcome>,
+) -> DeliveryOutcome {
     if content_length.is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
         || body.len() > MAX_RESPONSE_BYTES
     {
@@ -69,7 +92,7 @@ pub fn classify_response(status: u16, content_length: Option<u64>, body: &[u8]) 
         };
     }
     if (200..=299).contains(&status) {
-        return accepted_response(body).unwrap_or(DeliveryOutcome::Unknown {
+        return accepted(body).unwrap_or(DeliveryOutcome::Unknown {
             reason: UnknownReason::MalformedSuccess,
         });
     }
@@ -110,6 +133,19 @@ fn accepted_response(body: &[u8]) -> Option<DeliveryOutcome> {
     }
     Some(DeliveryOutcome::Accepted {
         provider_request_id: ProviderRequestId(body.request_id),
+    })
+}
+
+#[derive(Deserialize)]
+struct MailpitSuccess {
+    #[serde(rename = "ID")]
+    id: String,
+}
+
+fn accepted_mailpit_response(body: &[u8]) -> Option<DeliveryOutcome> {
+    let body: MailpitSuccess = serde_json::from_slice(body).ok()?;
+    provider_id(&body.id).then_some(DeliveryOutcome::Accepted {
+        provider_request_id: ProviderRequestId(body.id),
     })
 }
 

@@ -6,7 +6,7 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
-use mail_delivery::{MailConfig, Message, PROVIDER_ENDPOINT};
+use mail_delivery::{MailConfig, Message, ZEPTOMAIL_ENDPOINT};
 use passwordless_email::{Branding, SignIn, render};
 
 #[test]
@@ -39,7 +39,7 @@ fn ordinary_renderer_output_prepares_one_provider_request() {
 
     let request = config.prepare(&message).expect("request should prepare");
     let body: serde_json::Value = serde_json::from_slice(request.body()).unwrap();
-    assert_eq!(request.endpoint(), PROVIDER_ENDPOINT);
+    assert_eq!(request.endpoint(), ZEPTOMAIL_ENDPOINT);
     assert_eq!(body["subject"], "Sign in to Synthetic App");
     assert!(body["textbody"].as_str().unwrap().contains("012345"));
     assert!(
