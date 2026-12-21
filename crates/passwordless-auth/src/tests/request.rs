@@ -84,6 +84,20 @@ fn l3_form_values_are_percent_decoded_and_cookies_parsed_exactly() {
         "an ambiguous header binds nothing"
     );
     assert_eq!(cookie("", "b"), None);
+    // Review 12, N4: only the exact name matches, never a prefix of it or
+    // a name that it is a prefix of.
+    let name = format!("{CONFIRM_COOKIE_PREFIX}{ID}");
+    for header in [
+        format!("{name}x=1"),
+        format!("x{name}=1"),
+        format!("{name}=1"),
+    ] {
+        let shorter = &name[..name.len() - 1];
+        assert_eq!(cookie(&header, shorter), None, "{header}");
+    }
+    assert_eq!(cookie("bx=1", "b"), None);
+    assert_eq!(cookie("b=1", "bx"), None);
+    assert_eq!(cookie(&format!("{name}=1"), &name), Some("1"));
 }
 
 #[test]
