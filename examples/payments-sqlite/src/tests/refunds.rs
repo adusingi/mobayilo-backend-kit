@@ -84,6 +84,20 @@ async fn partial_refunds_reverse_the_refunded_share_once_in_any_order() {
 }
 
 #[tokio::test]
+async fn f7_a_refund_share_is_rounded_for_the_merchant() {
+    // 100 units for 500 minor units: 1 minor unit refunded is 0.2 units,
+    // 6 are 1.2 units. The share taken back is rounded up, never down.
+    for (refunded_minor, balance) in [(1, 99), (6, 98), (499, 0)] {
+        let pool = memory_db().await;
+        run_batch(&pool, &completed()).await.unwrap();
+        run_batch(&pool, &refunded("evt_refund", refunded_minor))
+            .await
+            .unwrap();
+        assert_eq!(check_ledger(&pool).await, balance, "{refunded_minor}");
+    }
+}
+
+#[tokio::test]
 async fn m4_an_open_dispute_withdraws_the_credit_and_a_won_dispute_restores_it() {
     let pool = memory_db().await;
     run_batch(&pool, &completed()).await.unwrap();
