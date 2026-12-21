@@ -9,6 +9,7 @@
 )]
 
 mod binding;
+mod endpoints;
 mod exactly_once;
 mod refunds;
 mod subscriptions;

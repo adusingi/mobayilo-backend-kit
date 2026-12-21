@@ -3,7 +3,7 @@
 
 use crate::charge::charge_fact;
 use crate::json::{required_id, string};
-use crate::topup_object::{is_owned, session_fact, validate_object_mode};
+use crate::topup_object::{is_owned, is_topup_session, session_fact, validate_object_mode};
 use crate::{
     ChargeFact, Error, MAX_BODY_BYTES, Ownership, Request, SupportedVersion, VerifiedEnvelope,
     digest, verify_envelope,
@@ -58,6 +58,11 @@ pub enum Ignored {
     /// A refund or dispute without a PaymentIntent (for example a charge of
     /// another application made with the legacy Charges API).
     NoPayment,
+    /// A Checkout Session with this application's marker that is not a
+    /// top-up: another mode (the subscription Checkout of the same
+    /// application) or no `metadata[purchase_id]`. Sharing one marker
+    /// between the top-up and the subscription crates is therefore safe.
+    NotTopup,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -134,10 +139,12 @@ const CHARGE_EVENTS: [&str; 9] = [
 
 /// Verifies a webhook and interprets only one-time top-up facts.
 ///
-/// Errors only for a bad signature, a configuration fault, or an object of
-/// this application that it cannot read ([`Error::answer`] says how to
-/// answer). Sessions of another application, unknown event types, and
-/// refunds or disputes without a PaymentIntent are [`TopupFact::Ignored`].
+/// Errors only for a bad signature, a configuration fault, or a top-up
+/// object of this application that it cannot read ([`Error::answer`] says
+/// how to answer). Sessions of another application, sessions of this
+/// application that are not top-ups (subscription Checkout), unknown event
+/// types, and refunds or disputes without a PaymentIntent are
+/// [`TopupFact::Ignored`].
 pub fn verify_topup_event(
     raw: &[u8],
     signature_header: &str,
@@ -153,11 +160,13 @@ pub fn verify_topup_event(
     let envelope = verify_envelope(raw, signature_header, secrets, now, version)?;
     let kind = envelope.event_type();
     let fact = if SESSION_EVENTS.contains(&kind) {
-        if is_owned(envelope.object(), ownership) {
+        if !is_owned(envelope.object(), ownership) {
+            TopupFact::Ignored(Ignored::NotOwned)
+        } else if !is_topup_session(envelope.object()) {
+            TopupFact::Ignored(Ignored::NotTopup)
+        } else {
             validate_object_mode(envelope.object(), "checkout.session", envelope.livemode())?;
             TopupFact::Session(session_event_fact(kind, envelope.object())?)
-        } else {
-            TopupFact::Ignored(Ignored::NotOwned)
         }
     } else if CHARGE_EVENTS.contains(&kind) {
         match charge_fact(kind, envelope.object(), envelope.livemode(), ownership) {

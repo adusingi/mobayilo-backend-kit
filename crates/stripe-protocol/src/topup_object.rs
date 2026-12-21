@@ -29,6 +29,17 @@ pub(crate) fn is_owned(value: &Value, ownership: Ownership<'_>) -> bool {
         == Some(ownership.metadata_value)
 }
 
+/// True for a session that a top-up request made: `mode` is `payment` and
+/// `metadata[purchase_id]` is present. The subscription Checkout of the same
+/// application (same marker) is not a top-up and is ignored, not an error.
+pub(crate) fn is_topup_session(value: &Value) -> bool {
+    value.get("mode").and_then(Value::as_str) == Some("payment")
+        && value
+            .get("metadata")
+            .and_then(|metadata| metadata.get("purchase_id"))
+            .is_some_and(|id| !id.is_null())
+}
+
 pub(crate) fn session_fact(value: &Value) -> Result<SessionFact, Error> {
     if string(value, "object")? != "checkout.session" || string(value, "mode")? != "payment" {
         return Err(Error::Envelope);
