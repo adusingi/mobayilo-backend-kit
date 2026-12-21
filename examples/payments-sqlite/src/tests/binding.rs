@@ -187,3 +187,27 @@ async fn the_endpoint_answers_reject_for_forgeries_accept_for_others_retry_for_o
     let down = handle_topup_webhook(pool, &raw, &sign(&raw), &[SECRET], OWNER, NOW).await;
     assert_eq!(down.answer, Answer::Retry);
 }
+
+#[tokio::test]
+async fn an_owned_payment_for_a_missing_purchase_row_is_listed_for_review() {
+    let pool = memory_db().await;
+    let mut object = session("paid");
+    object["metadata"]["purchase_id"] = json!("purchase_lost");
+    object["id"] = json!("cs_lost");
+    object["payment_intent"] = json!("pi_lost");
+    let batch = planned(&topup_event(
+        "evt_lost",
+        "checkout.session.completed",
+        object,
+    ));
+    run_batch(&pool, &batch).await.unwrap();
+    let rows = run(
+        &pool,
+        &Statement::new(sql::SELECT_RECEIPT_REVIEW, Vec::new()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<String, _>("purchase_id"), "purchase_lost");
+    assert_eq!(check_ledger(&pool).await, 0);
+}

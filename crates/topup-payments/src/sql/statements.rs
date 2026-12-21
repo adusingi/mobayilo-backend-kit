@@ -151,3 +151,13 @@ OR EXISTS (SELECT 1 FROM topup_refund_failures AS f WHERE f.payment_id = p.payme
 OR EXISTS (SELECT 1 FROM topup_charges AS c WHERE c.payment_id = p.payment_id \
 AND (c.unsupported <> 0 OR c.currency <> p.currency OR c.charged_minor <> p.amount_minor)) \
 ORDER BY p.purchase_id";
+
+/// Receipts that an operator must look at: an owned session event for a
+/// purchase id that has no row (money may be collected with no purchase to
+/// credit), or an event id seen again with another body. No parameter.
+/// Returns `receipt_id`, `purchase_id`, `digest_conflict`.
+pub const SELECT_RECEIPT_REVIEW: &str = "SELECT r.receipt_id, r.purchase_id, r.digest_conflict \
+FROM topup_receipts AS r WHERE r.digest_conflict = 1 \
+OR (r.purchase_id IS NOT NULL AND NOT EXISTS \
+(SELECT 1 FROM topup_purchases AS p WHERE p.purchase_id = r.purchase_id)) \
+ORDER BY r.receipt_id";
