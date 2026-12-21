@@ -13,6 +13,7 @@ mod limits;
 mod races;
 mod review;
 mod rollback;
+mod signout;
 
 use crate::bearer::{now_unix_seconds, random_hex};
 use crate::{IssueRequest, Issued, Presented, RedeemRequest, initialize, issue_challenge};

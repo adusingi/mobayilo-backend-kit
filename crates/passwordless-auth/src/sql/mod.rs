@@ -26,18 +26,29 @@
 //! 4. **One refusal.** No reservation, a wrong proof and a lost claim all
 //!    give the same reply.
 //!
+//! 5. **Sign-out retires** a session ([`retire_session`],
+//!    [`retire_principal_sessions`]); it never deletes one.
+//!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement uses every
 //! number from 1 to its parameter count.
+
+/// The time of the database in Unix seconds, read by the statement itself
+/// (SQLite and D1 core function; one value per statement).
+macro_rules! db_now {
+    () => {
+        "CAST(strftime('%s', 'now') AS INTEGER)"
+    };
+}
 
 mod challenge;
 mod reserve;
 mod schema;
 mod sends;
+mod session;
 
 pub use challenge::{
     CONSUME_CHALLENGE, INSERT_AUTHENTICATION_CAUSE, INSERT_CHALLENGE, INSERT_SIGNED_IN_SESSION,
-    SELECT_LINK_TARGET, SELECT_SIGNED_IN_SESSION, SUPERSEDE_CHALLENGES, SessionRotation, issue,
-    redeem, select_link_target, select_signed_in_session,
+    SELECT_LINK_TARGET, SUPERSEDE_CHALLENGES, SessionRotation, issue, redeem, select_link_target,
 };
 pub use reserve::{
     RESERVE_CODE_ATTEMPT, RESERVE_LINK_ATTEMPT, Reserve, reserve_code, reserve_link,
@@ -46,6 +57,10 @@ pub use schema::SCHEMA;
 pub use sends::{
     PRUNE_AUTHENTICATION_CAUSES, PRUNE_BROWSER_SESSIONS, PRUNE_CHALLENGES, PRUNE_SENDS,
     RECORD_SEND, SendSubject, prune,
+};
+pub use session::{
+    RETIRE_PRINCIPAL_SESSIONS, RETIRE_SESSION, SELECT_SIGNED_IN_SESSION, retire_principal_sessions,
+    retire_session, select_signed_in_session,
 };
 
 /// One SQL parameter value. It deliberately has no `Debug`: parameters hold

@@ -71,11 +71,14 @@ fn every_builder_binds_every_numbered_parameter() {
     let link_target = sql::select_link_target("app-a", "sign-in", record.identifier(), 1_001);
     let redeem = sql::redeem(&proposal, &rotation);
     let signed_in = sql::select_signed_in_session("app-a", &digest, 1_001);
+    let sign_out = sql::retire_session("app-a", &digest);
+    let everywhere = sql::retire_principal_sessions("app-a", "user-1");
     let prune = sql::prune(1_000);
     statements.extend(issue_first.iter().chain(&issue_again));
     statements.extend([code.statement(), link.statement(), &link_target, &signed_in]);
+    statements.extend([&sign_out, &everywhere]);
     statements.extend(redeem.iter().chain(&prune));
-    assert_eq!(statements.len(), 6 + 4 + 3 + prune.len());
+    assert_eq!(statements.len(), 6 + 4 + 2 + 3 + prune.len());
     for statement in statements {
         assert_binds(statement);
     }
@@ -93,6 +96,8 @@ const STATEMENTS: &[&str] = &[
     sql::INSERT_SIGNED_IN_SESSION,
     sql::INSERT_AUTHENTICATION_CAUSE,
     sql::SELECT_SIGNED_IN_SESSION,
+    sql::RETIRE_SESSION,
+    sql::RETIRE_PRINCIPAL_SESSIONS,
     sql::PRUNE_CHALLENGES,
     sql::PRUNE_SENDS,
     sql::PRUNE_AUTHENTICATION_CAUSES,

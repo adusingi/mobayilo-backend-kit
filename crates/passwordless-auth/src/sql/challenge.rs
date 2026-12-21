@@ -68,13 +68,6 @@ SELECT c.app, c.identifier, s.id FROM passwordless_challenges AS c \
 JOIN browser_sessions AS s ON s.app = c.app AND s.token_digest = c.claim_digest \
 WHERE c.app = ?1 AND c.purpose = ?2 AND c.identifier = ?3 AND c.claim_digest = ?4";
 
-/// Finds a signed-in session. `?1` app, `?2` token digest, `?3` now.
-/// Returns `id`, `principal`, `csrf_state`, `expires_at`; compare the CSRF
-/// state with [`crate::csrf_matches`].
-pub const SELECT_SIGNED_IN_SESSION: &str = "SELECT id, principal, csrf_state, expires_at \
-FROM browser_sessions WHERE app = ?1 AND token_digest = ?2 AND authorized = 1 \
-AND authenticated_at IS NOT NULL AND retired_at IS NULL AND expires_at > ?3";
-
 /// The new session of one redemption. The host makes the token and CSRF
 /// state from 32 random bytes each and keeps only the token's SHA-256
 /// digest; it returns the token to the browser only after the batch commits
@@ -191,20 +184,4 @@ pub fn redeem<'a>(
             vec![app, purpose, identifier, claim],
         ),
     ]
-}
-
-/// [`SELECT_SIGNED_IN_SESSION`] with its parameters.
-pub fn select_signed_in_session<'a>(
-    app: &'a str,
-    token_digest: &'a [u8; 32],
-    now: i64,
-) -> Statement<'a> {
-    Statement::new(
-        SELECT_SIGNED_IN_SESSION,
-        vec![
-            Value::Text(app),
-            Value::Blob(token_digest),
-            Value::Integer(now),
-        ],
-    )
 }
