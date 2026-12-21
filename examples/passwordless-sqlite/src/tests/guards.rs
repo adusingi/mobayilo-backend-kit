@@ -105,5 +105,5 @@ async fn a5_an_expired_link_reserves_nothing_and_counts_no_attempt() {
         .await
         .unwrap();
     assert!(row.is_none());
-    assert_eq!(attempts(&fixture.first, &issued).await, 0);
+    assert_eq!(link_attempts(&fixture.first, &issued).await, 0);
 }

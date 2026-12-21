@@ -174,9 +174,28 @@ async fn counts(pool: &SqlitePool, issued: &Issued) -> (i64, i64, i64) {
     (consumed, active, causes)
 }
 
-/// The attempt count of the challenge of `issued`.
+/// The code attempt count of the challenge of `issued`.
 async fn attempts(pool: &SqlitePool, issued: &Issued) -> i64 {
-    sqlx::query_scalar("SELECT attempts FROM passwordless_challenges WHERE identifier = ?")
+    column(
+        pool,
+        issued,
+        "SELECT attempts FROM passwordless_challenges WHERE identifier = ?",
+    )
+    .await
+}
+
+/// The link attempt count of the challenge of `issued`.
+async fn link_attempts(pool: &SqlitePool, issued: &Issued) -> i64 {
+    column(
+        pool,
+        issued,
+        "SELECT link_attempts FROM passwordless_challenges WHERE identifier = ?",
+    )
+    .await
+}
+
+async fn column(pool: &SqlitePool, issued: &Issued, query: &'static str) -> i64 {
+    sqlx::query_scalar(query)
         .bind(issued.record.identifier())
         .fetch_one(pool)
         .await

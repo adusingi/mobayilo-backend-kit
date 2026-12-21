@@ -5,7 +5,10 @@
 /// - `passwordless_challenges`: one row per challenge, with keyed digests
 ///   only. `session_digest` is the SHA-256 of the asking browser's pending
 ///   token: the browser binding, and the pending session itself (there is
-///   no pending row in `browser_sessions`). `reservation` is the marker of
+///   no pending row in `browser_sessions`). `attempts` counts code proofs
+///   and `link_attempts` link proofs, each against its own limit, so link
+///   guesses by challenge id cannot use up the code of the browser that
+///   asked. `reservation` is the marker of
 ///   the last reserved attempt. `claim_digest` is the token digest of the
 ///   session that a redemption created; it links the statements of one
 ///   redemption batch.
@@ -28,6 +31,9 @@ CREATE TABLE IF NOT EXISTS passwordless_challenges (
     expires_at INTEGER NOT NULL,
     attempts INTEGER NOT NULL CHECK(attempts >= 0 AND attempts <= attempt_limit),
     attempt_limit INTEGER NOT NULL CHECK(attempt_limit >= 1),
+    link_attempts INTEGER NOT NULL
+        CHECK(link_attempts >= 0 AND link_attempts <= link_attempt_limit),
+    link_attempt_limit INTEGER NOT NULL CHECK(link_attempt_limit >= 1),
     consumed_at INTEGER,
     claim_digest BLOB UNIQUE CHECK(claim_digest IS NULL OR length(claim_digest) = 32),
     reservation INTEGER,

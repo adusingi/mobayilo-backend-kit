@@ -19,15 +19,17 @@ RETURNING identifier, principal, code_digest AS digest, expires_at, attempts, \
 attempt_limit, reservation";
 
 /// Reserves one attempt for a link, after the confirm page showed the
-/// principal (see [`reserve_link`]). `?1` app, `?2` purpose, `?3` identifier,
+/// principal (see [`reserve_link`]). It counts `link_attempts`, never the
+/// code's `attempts`: someone who has only the challenge id cannot use up
+/// the code of the browser that asked. `?1` app, `?2` purpose, `?3` identifier,
 /// `?4` the principal that the confirm page showed, `?5` now,
 /// `?6` reservation marker. No row: refuse.
 pub const RESERVE_LINK_ATTEMPT: &str = "UPDATE passwordless_challenges \
-SET attempts = attempts + 1, revision = revision + 1, reservation = ?6 \
+SET link_attempts = link_attempts + 1, revision = revision + 1, reservation = ?6 \
 WHERE app = ?1 AND purpose = ?2 AND identifier = ?3 AND principal = ?4 \
-AND consumed_at IS NULL AND expires_at > ?5 AND attempts < attempt_limit \
-RETURNING identifier, principal, link_digest AS digest, expires_at, attempts, \
-attempt_limit, reservation";
+AND consumed_at IS NULL AND expires_at > ?5 AND link_attempts < link_attempt_limit \
+RETURNING identifier, principal, link_digest AS digest, expires_at, \
+link_attempts AS attempts, link_attempt_limit AS attempt_limit, reservation";
 
 /// One reservation: the statement to run, and what its row must be.
 ///

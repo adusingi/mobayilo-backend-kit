@@ -44,11 +44,38 @@ async fn m1_a_link_in_another_browser_needs_the_confirmed_address() {
         let outcome = redeem_and_rotate(&fixture.first, &keys(), link(&issued, unconfirmed)).await;
         assert!(matches!(outcome, RedeemOutcome::Refused));
     }
-    assert_eq!(attempts(&fixture.first, &issued).await, 0, "never compared");
+    assert_eq!(
+        link_attempts(&fixture.first, &issued).await,
+        0,
+        "never compared"
+    );
     let confirmed = redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await;
     assert!(matches!(confirmed, RedeemOutcome::Authenticated(_)));
     let after = link_target(&fixture.first, "app-a", "sign-in", id, now).await;
     assert_eq!(after, None, "a used link shows no address");
+}
+
+/// N2 (review 08): someone who has only the challenge id (for example from
+/// a log that keeps `id=` and drops `token=`) uses up the link attempts,
+/// but the code of the browser that asked still works.
+#[tokio::test]
+async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
+    let fixture = Fixture::new("n2").await;
+    let issued = ask(&fixture.first, "principal-a", ChallengePolicy::default()).await;
+    let wrong = "0".repeat(64);
+    for _ in 0..6 {
+        let mut request = link(&issued, "principal-a");
+        if let Presented::Link { token, .. } = &mut request.presented {
+            *token = &wrong;
+        }
+        let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
+        assert!(matches!(outcome, RedeemOutcome::Refused));
+    }
+    assert_eq!(link_attempts(&fixture.first, &issued).await, 5);
+    assert_eq!(attempts(&fixture.first, &issued).await, 0);
+    let owner = code(&issued, issued.secrets.code());
+    let outcome = redeem_and_rotate(&fixture.first, &keys(), owner).await;
+    assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));
 }
 
 /// L1: the signed-in session lasts as long as the host asks, although the

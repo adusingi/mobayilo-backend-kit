@@ -4,6 +4,8 @@ use super::*;
 use crate::{RedeemOutcome, redeem_and_rotate};
 use passwordless_auth::session_digest;
 
+/// Five wrong codes use up the code; the right code is then refused. The
+/// link has its own five attempts (review 08, N2), so it still works.
 #[tokio::test]
 async fn five_wrong_attempts_then_the_right_code_creates_no_session() {
     let fixture = Fixture::new("five-attempts").await;
@@ -14,15 +16,13 @@ async fn five_wrong_attempts_then_the_right_code_creates_no_session() {
         assert!(matches!(outcome, RedeemOutcome::Refused));
         assert_eq!(attempts(&fixture.first, &issued).await, expected);
     }
-    for request in [
-        code(&issued, issued.secrets.code()),
-        link(&issued, "principal-a"),
-    ] {
-        let outcome = redeem_and_rotate(&fixture.second, &keys(), request).await;
-        assert!(matches!(outcome, RedeemOutcome::Refused));
-    }
+    let right = code(&issued, issued.secrets.code());
+    let outcome = redeem_and_rotate(&fixture.second, &keys(), right).await;
+    assert!(matches!(outcome, RedeemOutcome::Refused));
     assert_eq!(attempts(&fixture.first, &issued).await, 5);
     assert_eq!(counts(&fixture.first, &issued).await, (0, 0, 0));
+    let link = redeem_and_rotate(&fixture.second, &keys(), link(&issued, "principal-a")).await;
+    assert!(matches!(link, RedeemOutcome::Authenticated(_)));
 }
 
 #[tokio::test]

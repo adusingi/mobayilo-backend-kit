@@ -107,17 +107,28 @@ const STATEMENTS: &[&str] = &[
 
 #[test]
 fn only_a_reservation_counts_an_attempt_and_none_takes_one_back() {
+    let code = "SET attempts = attempts + 1";
+    let link = "SET link_attempts = link_attempts + 1";
     for statement in STATEMENTS {
-        let counts = statement.matches("attempts = ").count();
-        let increments = statement.matches("attempts = attempts + 1").count();
-        assert_eq!(counts, increments, "only increments: {statement}");
-        let is_reservation =
-            *statement == sql::RESERVE_CODE_ATTEMPT || *statement == sql::RESERVE_LINK_ATTEMPT;
-        assert_eq!(increments == 1, is_reservation, "{statement}");
-        if is_reservation {
-            assert!(statement.contains("AND attempts < attempt_limit"));
-            assert!(statement.contains("reservation = ?"));
-        }
+        // Every write of either counter is one of the two increments.
+        let writes = statement.matches("attempts = ").count();
+        let increments = statement.matches(code).count() + statement.matches(link).count();
+        assert_eq!(writes, increments, "only increments: {statement}");
+        let expected = match *statement {
+            sql::RESERVE_CODE_ATTEMPT => (1, 0),
+            sql::RESERVE_LINK_ATTEMPT => (0, 1),
+            _ => (0, 0),
+        };
+        let found = (
+            statement.matches(code).count(),
+            statement.matches(link).count(),
+        );
+        assert_eq!(found, expected, "{statement}");
+    }
+    assert!(sql::RESERVE_CODE_ATTEMPT.contains("AND attempts < attempt_limit"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("AND link_attempts < link_attempt_limit"));
+    for reservation in [sql::RESERVE_CODE_ATTEMPT, sql::RESERVE_LINK_ATTEMPT] {
+        assert!(reservation.contains("reservation = ?"));
     }
 }
 
