@@ -41,7 +41,7 @@ pub use event::{
 };
 pub use fact::{Status, SubscriptionFact};
 pub use lifecycle::{
-    CustomerBinding, LifecycleIgnore, LifecycleOutcome, Mismatch, decide_lifecycle,
+    CustomerBinding, LifecycleIgnore, LifecycleOutcome, Mismatch, decide_lifecycle, decide_refresh,
 };
 pub use lookup::{
     FetchedSubscription, SubscriptionPage, parse_subscription_page, parse_subscription_response,

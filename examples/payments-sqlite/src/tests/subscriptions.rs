@@ -26,7 +26,7 @@ fn subscription(id: &str, status: &str, created: i64) -> Value {
         "livemode": false, "created": created, "status": status,
         "cancel_at_period_end": false,
         "items": {"data": [{"quantity": 1, "price": {"id": "price_pro"},
-            "current_period_end": NOW + 2_592_000}]}})
+            "current_period_start": NOW - 1000, "current_period_end": NOW + 2_592_000}]}})
 }
 
 async fn with_customer() -> SqlitePool {
@@ -44,16 +44,19 @@ async fn stored(pool: &SqlitePool) -> Vec<StoredSubscription> {
         .iter()
         .map(|row| StoredSubscription {
             subscription_id: row.get("subscription_id"),
+            customer_id: row.get("customer_id"),
             price_id: row.get("price_id"),
             status: Status::parse(row.get("status")).unwrap(),
             current_period_end: row.get("current_period_end"),
             trial_used: row.get::<i64, _>("trial_used") == 1,
+            unsettled: row.get::<i64, _>("unsettled") == 1,
         })
         .collect()
 }
 
-/// The batch of one event, decided with a state fetched at `fetched_at`.
-fn decided(kind: &str, fresh: &Value, fetched_at: i64) -> Vec<Statement> {
+/// The batch of one event, decided with a state fetched at `fetched_at`
+/// (host time, audit only) after the row's `revision` was read.
+fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64) -> Vec<Statement> {
     let raw = event("evt_sub", kind, DAHLIA, fresh.clone());
     let SubscriptionEvent::Lifecycle(event) =
         verify_subscription_event(&raw, &sign(&raw), &[SECRET], NOW, OWNER).unwrap()
@@ -67,6 +70,7 @@ fn decided(kind: &str, fresh: &Value, fetched_at: i64) -> Vec<Statement> {
         customer_id: "cus_user",
         user_id: "user_42",
         livemode: false,
+        revision,
     };
     match decide_lifecycle(&event, Some(binding), &fresh, PRICES, fetched_at).unwrap() {
         LifecycleOutcome::Apply(batch) => batch.statements().to_vec(),
@@ -80,6 +84,7 @@ async fn m3_a_stale_fetch_cannot_restore_access_after_cancel_in_any_order() {
         "customer.subscription.deleted",
         &subscription("sub_1", "canceled", NOW - 1000),
         NOW,
+        0,
     );
     // The stale "active" was fetched before, at the same second, and (clock
     // skew) after the cancellation's fetch.
@@ -88,6 +93,7 @@ async fn m3_a_stale_fetch_cannot_restore_access_after_cancel_in_any_order() {
             "customer.subscription.updated",
             &subscription("sub_1", "active", NOW - 1000),
             fetched_at,
+            0,
         );
         let deliveries = [
             vec![Unit::Read, Unit::Batch(canceled.clone())],
@@ -117,18 +123,24 @@ async fn replacement_rules_preserve_current_and_allow_equal_nonterminal_restore(
     let pool = with_customer().await;
     let old = subscription("sub_old", "canceled", NOW - 200);
     let new = subscription("sub_new", "active", NOW - 100);
-    run_batch(&pool, &decided("customer.subscription.created", &new, NOW))
-        .await
-        .unwrap();
-    run_batch(&pool, &decided("customer.subscription.deleted", &old, NOW))
-        .await
-        .unwrap();
+    run_batch(
+        &pool,
+        &decided("customer.subscription.created", &new, NOW, 0),
+    )
+    .await
+    .unwrap();
+    run_batch(
+        &pool,
+        &decided("customer.subscription.deleted", &old, NOW, 0),
+    )
+    .await
+    .unwrap();
     assert_eq!(access(&stored(&pool).await, NOW, 0), Access::Granted);
     // A late, stale "active" for the canceled one changes nothing.
     let stale = subscription("sub_old", "active", NOW - 200);
     run_batch(
         &pool,
-        &decided("customer.subscription.updated", &stale, NOW + 1),
+        &decided("customer.subscription.updated", &stale, NOW + 1, 1),
     )
     .await
     .unwrap();
@@ -138,17 +150,18 @@ async fn replacement_rules_preserve_current_and_allow_equal_nonterminal_restore(
         rows.iter()
             .any(|row| row.subscription_id == "sub_old" && row.status == Status::Canceled)
     );
-    // A nonterminal state can move back and forth with newer fetches.
+    // A nonterminal state can move back and forth with newer fetches (each
+    // read the revision that the write before it left).
     let past_due = subscription("sub_new", "past_due", NOW - 100);
     run_batch(
         &pool,
-        &decided("customer.subscription.updated", &past_due, NOW + 2),
+        &decided("customer.subscription.updated", &past_due, NOW + 2, 1),
     )
     .await
     .unwrap();
     run_batch(
         &pool,
-        &decided("customer.subscription.updated", &new, NOW + 3),
+        &decided("customer.subscription.updated", &new, NOW + 3, 2),
     )
     .await
     .unwrap();

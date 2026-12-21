@@ -163,10 +163,12 @@ fn l5_history_is_bound_to_the_customer_and_the_trial_is_per_user() {
 fn l6_n4_a_second_subscription_keeps_access_when_the_first_ends() {
     let row = |id: &str, status: Status, end: i64| StoredSubscription {
         subscription_id: id.into(),
+        customer_id: "cus_user".into(),
         price_id: "price_pro".into(),
         status,
         current_period_end: end,
         trial_used: false,
+        unsettled: false,
     };
     let both = [
         row("sub_first", Status::Active, NOW + 100),

@@ -29,6 +29,7 @@ const BINDING: CustomerBinding<'static> = CustomerBinding {
     customer_id: "cus_user",
     user_id: "user_42",
     livemode: false,
+    revision: 0,
 };
 const PRICES: &[&str] = &["price_pro"];
 
@@ -47,6 +48,7 @@ fn subscription(id: &str, status: &str, created: i64) -> Value {
         "items": {"data": [{
             "quantity": 1,
             "price": {"id": "price_pro"},
+            "current_period_start": NOW - 100,
             "current_period_end": NOW + 2_592_000
         }]}
     })

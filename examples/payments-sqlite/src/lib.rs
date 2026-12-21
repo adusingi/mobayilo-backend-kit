@@ -19,7 +19,9 @@ mod subscription;
 mod topup;
 
 pub use store::{initialize, run, run_batch};
-pub use subscription::{SubscriptionApp, SubscriptionWebhook, handle_subscription_event};
+pub use subscription::{
+    SubscriptionApp, SubscriptionWebhook, handle_subscription_event, refresh_subscription,
+};
 pub use topup::{
     LedgerEntry, WebhookResult, apply_session_lookup, balance, handle_topup_webhook,
     insert_purchase,

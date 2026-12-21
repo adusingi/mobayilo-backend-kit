@@ -11,6 +11,7 @@
 mod binding;
 mod endpoints;
 mod exactly_once;
+mod ordering;
 mod refunds;
 mod subscriptions;
 

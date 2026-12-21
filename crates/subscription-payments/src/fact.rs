@@ -84,6 +84,7 @@ pub struct SubscriptionFact {
     status: Status,
     trial_start: Option<i64>,
     trial_end: Option<i64>,
+    current_period_start: i64,
     current_period_end: i64,
     cancel_at_period_end: bool,
 }
@@ -122,6 +123,12 @@ impl SubscriptionFact {
     /// The status.
     pub fn status(&self) -> Status {
         self.status
+    }
+
+    /// Start of the current billing period, from the subscription item. It
+    /// only moves forward, so it orders two fetched states (R-M2).
+    pub fn current_period_start(&self) -> i64 {
+        self.current_period_start
     }
 
     /// End of the current billing period, from the subscription item.
@@ -185,13 +192,18 @@ pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
         status,
         trial_start: optional_time(value.get("trial_start"))?,
         trial_end: optional_time(value.get("trial_end"))?,
+        current_period_start: number(item, "current_period_start")?,
         current_period_end: number(item, "current_period_end")?,
         cancel_at_period_end: value
             .get("cancel_at_period_end")
             .and_then(Value::as_bool)
             .ok_or(Error::InvalidProviderFact)?,
     };
-    if !valid_time(fact.created) || !valid_time(fact.current_period_end) {
+    if !valid_time(fact.created)
+        || !valid_time(fact.current_period_start)
+        || !valid_time(fact.current_period_end)
+        || fact.current_period_start > fact.current_period_end
+    {
         return Err(Error::InvalidProviderFact);
     }
     Ok(fact)

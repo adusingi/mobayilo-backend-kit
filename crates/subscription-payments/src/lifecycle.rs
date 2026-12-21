@@ -5,8 +5,8 @@ use crate::fields::valid_time;
 use crate::sql::{SubscriptionBatch, apply_subscription};
 use crate::{Error, FetchedSubscription, VerifiedLifecycleEvent};
 
-/// The host's own customer row, loaded by [`VerifiedLifecycleEvent::customer_id`]
-/// (statement [`crate::sql::SELECT_CUSTOMER`]).
+/// The host's own customer row and the subscription's `revision`, loaded
+/// in ONE statement ([`crate::sql::select_customer`]) BEFORE the fetch.
 #[derive(Clone, Copy, Debug)]
 pub struct CustomerBinding<'a> {
     /// The customer (`cus_...`).
@@ -15,6 +15,11 @@ pub struct CustomerBinding<'a> {
     pub user_id: &'a str,
     /// The mode the customer was created in.
     pub livemode: bool,
+    /// The `revision` column of the same statement: the subscription row's
+    /// write count when it was read, 0 when there was no row. It must be
+    /// read before the fetch is sent; it orders the fetch against other
+    /// writes without any clock (see [`crate::sql::UPSERT_SUBSCRIPTION`]).
+    pub revision: i64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,13 +62,14 @@ pub enum LifecycleOutcome {
 ///
 /// `event` comes from [`crate::verify_subscription_event`]; `binding` is the
 /// host's customer row for `event.customer_id()` (`None` if it has none);
-/// `fresh` is Stripe's current state, fetched after the event arrived with
+/// `fresh` is Stripe's current state, fetched after that read with
 /// [`crate::subscription_lookup_request`]; `known_prices` are the prices the
-/// application sells; `now` is the host's time, recorded as the fetch time.
+/// application sells; `now` is the host's time, stored for audit only.
 ///
 /// The fresh state is stored, never the event's snapshot, and the SQL keeps
 /// a terminal state final, so an old or repeated event cannot restore
-/// access after a cancellation.
+/// access after a cancellation. Two fetches are ordered by facts, never by
+/// `now` (see [`crate::sql::UPSERT_SUBSCRIPTION`]).
 pub fn decide_lifecycle(
     event: &VerifiedLifecycleEvent,
     binding: Option<CustomerBinding<'_>>,
@@ -71,8 +77,7 @@ pub fn decide_lifecycle(
     known_prices: &[&str],
     now: i64,
 ) -> Result<LifecycleOutcome, Error> {
-    let fact = fresh.fact();
-    if !valid_time(now) || fact.subscription_id() != event.subscription_id() {
+    if fresh.fact().subscription_id() != event.subscription_id() {
         return Err(Error::InvalidInput);
     }
     let Some(binding) = binding else {
@@ -81,11 +86,41 @@ pub fn decide_lifecycle(
     if binding.customer_id != event.customer_id() {
         return Err(Error::InvalidInput);
     }
+    decide(binding, fresh, known_prices, now, Some(event.livemode()))
+}
+
+/// Decides a refresh: the host fetched a subscription without an event,
+/// because [`crate::access`] answered `RefreshFirst` or a batch returned
+/// `unsettled = 1`. Read `binding` ([`crate::sql::select_customer`] with
+/// the subscription's customer and id) BEFORE the fetch, exactly as for
+/// an event. A refresh that no other write interleaves settles the row.
+pub fn decide_refresh(
+    binding: CustomerBinding<'_>,
+    fresh: &FetchedSubscription,
+    known_prices: &[&str],
+    now: i64,
+) -> Result<LifecycleOutcome, Error> {
+    decide(binding, fresh, known_prices, now, None)
+}
+
+fn decide(
+    binding: CustomerBinding<'_>,
+    fresh: &FetchedSubscription,
+    known_prices: &[&str],
+    now: i64,
+    event_livemode: Option<bool>,
+) -> Result<LifecycleOutcome, Error> {
+    let fact = fresh.fact();
+    if !valid_time(now) || binding.revision < 0 {
+        return Err(Error::InvalidInput);
+    }
     let mismatch = if fact.customer_id() != binding.customer_id {
         Some(Mismatch::Customer)
     } else if fact.user_id() != binding.user_id {
         Some(Mismatch::User)
-    } else if fact.livemode() != binding.livemode || event.livemode() != binding.livemode {
+    } else if fact.livemode() != binding.livemode
+        || event_livemode.is_some_and(|livemode| livemode != binding.livemode)
+    {
         Some(Mismatch::Mode)
     } else {
         None
@@ -96,5 +131,7 @@ pub fn decide_lifecycle(
     if !fact.status().terminal() && !known_prices.contains(&fact.price_id()) {
         return Ok(LifecycleOutcome::Ignore(LifecycleIgnore::UnknownPrice));
     }
-    Ok(LifecycleOutcome::Apply(apply_subscription(fact, now)))
+    Ok(LifecycleOutcome::Apply(apply_subscription(
+        fact, binding, now,
+    )))
 }

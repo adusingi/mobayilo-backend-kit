@@ -3,19 +3,28 @@
 //! One row per subscription (not one "current" pointer per user), so a
 //! second paid subscription keeps its own row and its own access when the
 //! first ends (finding L6). Each row is written only from a fresh lookup,
-//! by one guarded upsert: a terminal status is final, an older fetch never
-//! overwrites a newer one, and a row never changes its user or customer.
+//! by one guarded upsert ([`UPSERT_SUBSCRIPTION`]): a terminal status is
+//! final, fetches are ordered by the row's `revision` and by Stripe's facts
+//! (never by a host clock), and a row never changes its user or customer.
 //! Parameters are numbered (`?1`, `?2`, ...).
+//!
+//! The contract is for Cloudflare D1 and SQLite. PostgreSQL is not
+//! supported in this release.
 
-use crate::SubscriptionFact;
+use crate::{CustomerBinding, SubscriptionFact};
 pub use stripe_protocol::sql::{Statement, Value};
+
+mod upsert;
+pub use upsert::UPSERT_SUBSCRIPTION;
 
 /// The tables, for a D1 migration or a SQLite start-up.
 ///
 /// - `subscription_customers`: the host's customer per user, written right
 ///   after the customer is created (before Checkout).
 /// - `subscriptions`: the last fetched state of each subscription;
-///   `trial_used` stays 1 once a trial was seen (trial per user, L5).
+///   `trial_used` stays 1 once a trial was seen (trial per user, L5);
+///   `revision` counts the writes and `unsettled` is 1 while the order of
+///   two fetches is not decided (see [`UPSERT_SUBSCRIPTION`]).
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS subscription_customers (
     customer_id TEXT PRIMARY KEY,
@@ -32,10 +41,13 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     status TEXT NOT NULL,
     livemode INTEGER NOT NULL CHECK(livemode IN (0, 1)),
     created INTEGER NOT NULL,
+    current_period_start INTEGER NOT NULL,
     current_period_end INTEGER NOT NULL,
     cancel_at_period_end INTEGER NOT NULL CHECK(cancel_at_period_end IN (0, 1)),
     trial_used INTEGER NOT NULL CHECK(trial_used IN (0, 1)),
-    fetched_at INTEGER NOT NULL
+    fetched_at INTEGER NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision >= 1),
+    unsettled INTEGER NOT NULL CHECK(unsettled IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS subscriptions_user ON subscriptions(user_id);
 "#;
@@ -46,34 +58,13 @@ pub const INSERT_CUSTOMER: &str = "INSERT INTO subscription_customers \
 (customer_id, user_id, livemode, created_at) VALUES (?1, ?2, ?3, ?4) \
 ON CONFLICT(customer_id) DO NOTHING";
 
-/// Loads the customer row for [`crate::CustomerBinding`]. `?1` customer id.
-/// Returns `customer_id`, `user_id`, `livemode`.
-pub const SELECT_CUSTOMER: &str = "SELECT customer_id, user_id, livemode \
-FROM subscription_customers WHERE customer_id = ?1";
-
-/// Writes the fresh state of one subscription. The update applies only if
-/// the stored status is not terminal, the stored fetch is not newer (a
-/// terminal status always applies, even against a skewed clock), and the
-/// user and customer are the same. `?1` subscription id, `?2` user id,
-/// `?3` customer id, `?4` price id, `?5` status, `?6` livemode, `?7`
-/// created, `?8` current period end, `?9` cancel at period end, `?10`
-/// trial used, `?11` fetched at. Returns the stored `status`; no row means
-/// the stored row was kept.
-pub const UPSERT_SUBSCRIPTION: &str = "INSERT INTO subscriptions \
-(subscription_id, user_id, customer_id, price_id, status, livemode, created, \
-current_period_end, cancel_at_period_end, trial_used, fetched_at) \
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) \
-ON CONFLICT(subscription_id) DO UPDATE SET price_id = excluded.price_id, \
-status = excluded.status, current_period_end = excluded.current_period_end, \
-cancel_at_period_end = excluded.cancel_at_period_end, \
-trial_used = CASE WHEN subscriptions.trial_used = 1 THEN 1 ELSE excluded.trial_used END, \
-fetched_at = excluded.fetched_at \
-WHERE subscriptions.status NOT IN ('canceled', 'incomplete_expired') \
-AND (excluded.status IN ('canceled', 'incomplete_expired') \
-OR subscriptions.fetched_at <= excluded.fetched_at) \
-AND subscriptions.user_id = excluded.user_id \
-AND subscriptions.customer_id = excluded.customer_id \
-RETURNING status";
+/// Loads the customer row and the subscription's `revision` for
+/// [`crate::CustomerBinding`], in ONE statement, BEFORE the fetch. `?1`
+/// customer id, `?2` subscription id. Returns `customer_id`, `user_id`,
+/// `livemode`, and `revision` (0 when the subscription has no row yet).
+pub const SELECT_CUSTOMER: &str = "SELECT c.customer_id, c.user_id, c.livemode, \
+coalesce((SELECT s.revision FROM subscriptions AS s WHERE s.subscription_id = ?2), 0) \
+AS revision FROM subscription_customers AS c WHERE c.customer_id = ?1";
 
 /// The subscriptions of a user that are not terminal. `?1` user id.
 /// Returns `subscription_id`. More than one row is a duplicate (L6).
@@ -83,15 +74,18 @@ ORDER BY created, subscription_id";
 
 /// Every stored subscription of a user, for [`crate::access`] and
 /// [`crate::plan_checkout`]. `?1` user id. Returns `subscription_id`,
-/// `price_id`, `status`, `current_period_end`, `trial_used`.
-pub const SELECT_USER_SUBSCRIPTIONS: &str = "SELECT subscription_id, price_id, status, \
-current_period_end, trial_used FROM subscriptions WHERE user_id = ?1 \
+/// `customer_id`, `price_id`, `status`, `current_period_end`, `trial_used`,
+/// `unsettled`.
+pub const SELECT_USER_SUBSCRIPTIONS: &str = "SELECT subscription_id, customer_id, price_id, \
+status, current_period_end, trial_used, unsettled FROM subscriptions WHERE user_id = ?1 \
 ORDER BY created, subscription_id";
 
 /// The statements of one applied event, for ONE D1 `batch`:
-/// [`UPSERT_SUBSCRIPTION`] then [`SELECT_LIVE_SUBSCRIPTIONS`]. The last
-/// statement returns the user's subscriptions that are not terminal; more
-/// than one means the user pays twice: alert or refund (L6).
+/// [`UPSERT_SUBSCRIPTION`] then [`SELECT_LIVE_SUBSCRIPTIONS`]. The first
+/// statement returns `unsettled`: when it is 1, refresh the subscription
+/// ([`crate::decide_refresh`]) now or before the next access check. The
+/// last statement returns the user's subscriptions that are not terminal;
+/// more than one means the user pays twice: alert or refund (L6).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubscriptionBatch {
     statements: Vec<Statement>,
@@ -104,7 +98,11 @@ impl SubscriptionBatch {
     }
 }
 
-pub(crate) fn apply_subscription(fact: &SubscriptionFact, now: i64) -> SubscriptionBatch {
+pub(crate) fn apply_subscription(
+    fact: &SubscriptionFact,
+    binding: CustomerBinding<'_>,
+    now: i64,
+) -> SubscriptionBatch {
     SubscriptionBatch {
         statements: vec![
             Statement::new(
@@ -117,10 +115,12 @@ pub(crate) fn apply_subscription(fact: &SubscriptionFact, now: i64) -> Subscript
                     fact.status().as_str().into(),
                     Value::flag(fact.livemode()),
                     fact.created().into(),
+                    fact.current_period_start().into(),
                     fact.current_period_end().into(),
                     Value::flag(fact.cancel_at_period_end()),
                     Value::flag(fact.used_trial()),
                     now.into(),
+                    binding.revision.into(),
                 ],
             ),
             Statement::new(SELECT_LIVE_SUBSCRIPTIONS, vec![fact.user_id().into()]),
@@ -141,9 +141,12 @@ pub fn insert_customer(customer_id: &str, user_id: &str, livemode: bool, now: i6
     )
 }
 
-/// [`SELECT_CUSTOMER`] with its parameter.
-pub fn select_customer(customer_id: &str) -> Statement {
-    Statement::new(SELECT_CUSTOMER, vec![customer_id.into()])
+/// [`SELECT_CUSTOMER`] with its parameters. Run it before the fetch.
+pub fn select_customer(customer_id: &str, subscription_id: &str) -> Statement {
+    Statement::new(
+        SELECT_CUSTOMER,
+        vec![customer_id.into(), subscription_id.into()],
+    )
 }
 
 /// [`SELECT_USER_SUBSCRIPTIONS`] with its parameter.
