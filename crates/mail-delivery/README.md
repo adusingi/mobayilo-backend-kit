@@ -2,7 +2,7 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:39:47+09:00" }
 ---
 
 # mail-delivery
@@ -158,5 +158,10 @@ connect timeout and at most 8 s in total. It is HTTPS only, except for an
 
 ## Measurements
 
-CPU time per send and Wasm size are measured in the example Worker
-(ticket 05) and recorded here then.
+Measured in `examples/worker-starter` (2026-12-22, local; a measurement on a
+deployed Worker is still open): the crate adds 100 KB raw, 43 KB gzip to a
+Worker's Wasm. Selection, `prepare` and `classify` of
+one sign-in email are part of the 12.5 µs of `POST /sign-in` as Wasm on V8
+(`examples/sign-in-bench`). The `fetch` part of the Worker snippet above runs
+unchanged in that example (`src/mail.rs`), against a local Mailpit under
+`wrangler dev`.

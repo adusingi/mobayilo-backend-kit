@@ -1,0 +1,13 @@
+{
+  "name": "worker-starter",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "wrangler dev --local-protocol https",
+    "migrate:local": "wrangler d1 migrations apply DB --local",
+    "e2e": "bash scripts/e2e.sh"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.2"
+  }
+}

@@ -3,6 +3,9 @@
 # member manifests.
 [workspace]
 resolver = "3"
+# The example Worker is its own workspace (its own Cargo.lock, wasm32 only),
+# so a product can copy the folder as it is.
+exclude = ["examples/worker-starter"]
 members = [
     "crates/mail-delivery",
     "crates/passwordless-auth",
@@ -12,6 +15,7 @@ members = [
     "crates/topup-payments",
     "examples/passwordless-sqlite",
     "examples/payments-sqlite",
+    "examples/sign-in-bench",
 ]
 
 # Shared package fields; every member inherits them with `.workspace = true`.

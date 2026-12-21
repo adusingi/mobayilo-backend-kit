@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-auth
 description: Passwordless sign-in for Rust and Cloudflare Workers — a six-digit code and a link token kept only as keyed digests, an attempt reserved before every comparison, a confirm page bound to its browser, the D1 and SQLite storage contract and fail-closed send limits.
 tags: [rust, auth, passwordless, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:46:38+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:39:47+09:00" }
 ---
 
 # passwordless-auth
@@ -78,7 +78,7 @@ module has every statement as a constant (numbered parameters `?1`, `?2`, ...) a
 builder that returns it with its parameters in order. A D1 adapter is one function:
 
 ```rust
-// Sketch for the `worker` crate; ticket 05 builds the example Worker.
+// The `worker` crate; examples/worker-starter/src/store.rs is the full adapter.
 fn prepare(db: &D1Database, statement: &sql::Statement<'_>) -> worker::Result<D1PreparedStatement> {
     let values: Vec<JsValue> = statement.params().iter().map(|value| match *value {
         sql::Value::Null => JsValue::NULL,
@@ -91,6 +91,8 @@ fn prepare(db: &D1Database, statement: &sql::Statement<'_>) -> worker::Result<D1
 ```
 
 Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53.
+D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `serde`
+(`D1Result::results`) accepts it.
 
 1. **Schema.** Put `sql::SCHEMA` in a D1 migration. Tables from an earlier version of
    this crate must be dropped first (`CREATE TABLE IF NOT EXISTS` keeps them, and the
@@ -115,7 +117,8 @@ Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53
 5. **Send.** On `SendDecision::Send(delivery)`: set `delivery.pending_cookie()` as
    `Set-Cookie`, and email the link `/sign-in/link?id=<identifier>&token=<link>` and,
    when `delivery.secrets().code()` is `Some`, the code. A link-only email says "use
-   the link". On `Refuse`: send nothing. Show the same neutral message either way.
+   the link". `passwordless-email` renders only an email with a code; for a link-only
+   email the host writes its own text (as `examples/worker-starter/src/mail.rs` does). On `Refuse`: send nothing. Show the same neutral message either way.
    Never log the code, link or token.
 6. **Code** (`POST`, same browser only). Same-origin check. `let reserve =
    sql::reserve_code(app, purpose, &session_digest(pending_cookie), code, now)?;` Run
@@ -125,8 +128,10 @@ Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53
    A SQLite host must not run the reservation inside a transaction that it may roll
    back: a rollback would give the attempt back (D1 cannot do this).
 7. **Confirm page** (`GET /sign-in/link?id=…&token=…`). `let page =
-   sql::open_confirm(app, purpose, req.method(), raw_query, now)?;` with the real
-   method and the raw query string. An error or no row: the neutral page (below).
+   sql::open_confirm(app, purpose, method, raw_query, now)?;` with the real
+   method and the raw query string. With the `worker` crate the real method is
+   `req.inner().method()`: `req.method()` turns an unknown method into `GET`. An
+   error or no row: the neutral page (below).
    Run `page.statement()` as ONE statement. One row: render the page with its
    `principal`, and the hidden fields `id` = `page.identifier()`, `token` =
    `page.link_token()`, `principal`, `nonce` = `page.nonce()`; send
@@ -135,7 +140,7 @@ Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53
 8. **Confirm `POST`.** Same-origin check. Refuse a `Content-Length` above
    `MAX_CONFIRM_FORM_BYTES` (4 KiB) before you read the body. Read the body as text
    (`req.text()`, not a parsed form) and pass it with the raw `Cookie` header: `let confirmation =
-   sql::LinkConfirmation::from_post(req.method(), cookie_header, &body)?;` then
+   sql::LinkConfirmation::from_post(method, cookie_header, &body)?;` then
    `sql::reserve_link(app, purpose, &confirmation, now)?` and the same steps as in 6.
    Send `confirmation.clear_cookie()`. `open_confirm` refuses a `POST`. `from_post`
    refuses a body that a urlencoded form serializer did not make (a raw `;`, space,
@@ -291,6 +296,7 @@ These risks remain after the final review (review 12) and its fixes.
 
 - `cargo test -p passwordless-auth -p passwordless-sqlite`
 - `cargo clippy -p passwordless-auth --lib --target wasm32-unknown-unknown -- -D warnings`
-- Wasm size: a smoke module that issues and evaluates one challenge is about 60 KB
-  after `wasm-bindgen` (release, no `wasm-opt`), measured before ticket 08; ticket 05
-  measures it again, and the CPU time on a Worker.
+- Measured in `examples/worker-starter` (2026-12-22, local): the crate adds 44 KB raw,
+  16 KB gzip to a Worker's Wasm. The crate work of one sign-in route (with the email
+  and the mail request for `POST /sign-in`) is 1.6–12.5 µs as Wasm on V8
+  (`examples/sign-in-bench`). A measurement on a deployed Worker is still open.

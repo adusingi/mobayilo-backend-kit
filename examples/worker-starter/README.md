@@ -1,0 +1,141 @@
+---
+type: Guide
+title: "worker-starter"
+description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
+tags: [rust, cloudflare-workers, d1, auth, mail, example]
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:37:46+09:00" }
+---
+
+# worker-starter
+
+A Cloudflare Worker in Rust that uses the crates of this repository together. It is the
+integration test of the crates and the start for a new product: copy this folder.
+
+- Sign-in by email with a 6-digit code and a link (`passwordless-auth`), the email text
+  (`passwordless-email`), mail over HTTP (`mail-delivery`): ZeptoMail in production,
+  Mailpit in development. When no provider is configured, sign-in is refused and nothing
+  is stored.
+- D1 for storage. The migration is the crate's `sql::SCHEMA`; the build fails when the
+  migration and the crate differ.
+- A session cookie `__Host-session`, the protected page `/account`, sign-out and sign-out
+  everywhere (CSRF state in the form, same-origin check on every `POST`).
+- Server-rendered HTML, no JavaScript framework. The only script is the one that enables
+  the button of the link confirm page.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `src/lib.rs` | The `fetch` and `scheduled` entry points. |
+| `src/config.rs` | Reads and checks every setting; selects the mail provider. |
+| `src/routes/` | One file per step: `issue.rs` (send the email), `code.rs`, `link.rs` (confirm page and its `POST`), `session.rs` (redeem, protected page, sign-out). |
+| `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
+| `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
+| `src/http.rs`, `src/pages.rs` | Request helpers, security headers, HTML. |
+| `migrations/0001_passwordless_auth.sql` | `sql::SCHEMA` as a D1 migration. |
+| `scripts/e2e.sh` | The end-to-end test. |
+
+## Run it locally
+
+You need Rust (the toolchain of `rust-toolchain.toml` and the `wasm32-unknown-unknown`
+target), `cargo install worker-build@^0.9`, Node.js 22 or later and
+[Mailpit](https://mailpit.axllent.org). No Cloudflare account is needed.
+
+```sh
+cd examples/worker-starter
+npm install                                   # wrangler, pinned in package.json
+cp .dev.vars.example .dev.vars                # then set AUTH_MASTER_KEY:
+openssl rand -hex 32                          # paste the output into .dev.vars
+mailpit                                       # in a second terminal; UI on http://127.0.0.1:8025
+npx wrangler d1 migrations apply DB --local   # creates the local D1 tables
+npx wrangler dev --local-protocol https       # builds with worker-build, serves https://localhost:8787
+```
+
+Open `https://localhost:8787` and accept the local certificate. The sign-in email
+arrives in Mailpit. `https` is necessary: the `__Host-` cookies need `Secure`, and
+`passwordless-email` accepts only an `https` link.
+
+`wrangler dev` prints one line per request without the query string. Do not add
+logging of the query or of form bodies: the link token is in them.
+
+## End-to-end test
+
+```sh
+bash scripts/e2e.sh
+```
+
+The script starts its own Mailpit (port 18025) and `wrangler dev` (port 8790) with a fresh
+local D1 and a throwaway key under `.wrangler/e2e` (git-ignored); it does not read your
+`.dev.vars`. It drives the Worker with `curl` (one cookie jar per browser) and checks:
+the code flow (also a code from another browser and a used code), the link flow opened in
+another browser (also a cross-site `POST` and a `POST` without the nonce cookie, and a used
+link), five wrong codes followed by the right one, sign-out (also a wrong CSRF value), sign-out
+everywhere (other devices and an open code stop working), the cron handler, and a Worker
+without a mail provider (sign-in refused with 503, no cookie). Result on 2026-12-22:
+**38 of 38 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a stub).
+
+## Deploy
+
+1. `npx wrangler d1 create worker-starter`; put the id into `wrangler.jsonc`.
+2. `npx wrangler d1 migrations apply DB --remote`.
+3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN` and `EMAIL_FROM` (a sender verified in
+   ZeptoMail) in `wrangler.jsonc`.
+4. `npx wrangler secret put AUTH_MASTER_KEY` and
+   `npx wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`.
+5. `npx wrangler deploy`. Do not set `APP_DEPLOYMENT` or `MAILPIT_*` in production: the
+   Worker is then production, and Mailpit is refused.
+6. Put a rate limiting rule per IP (and per IPv6 /48) in front of `POST /sign-in`
+   (passwordless-auth README, risk 4). Workers Logs stay off (`observability`), because a
+   log of the full URL holds a working link.
+
+In a copy outside this repository, replace the three `path` dependencies in `Cargo.toml`
+with `{ git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }`.
+
+## Measurements
+
+Measured on 2026-12-22 on an Apple M5 laptop. These numbers are local; **a measurement
+on a deployed Worker is still open**.
+
+**Wasm size** (`worker-build --release`, worker-build 0.9.0 with its `wasm-opt`):
+
+| Build | Raw | gzip -9 |
+| --- | --- | --- |
+| This Worker, `build/index_bg.wasm` | 678 316 B (662 KiB) | 245 097 B (239 KiB) |
+| Upload that `wrangler deploy --dry-run` reports (Wasm and JavaScript) | 707.92 KiB | 253.51 KiB |
+| Baseline: `worker` with D1 and `serde_json`, no crate of this repository | 212 729 B | 65 538 B |
+| Baseline + `passwordless-auth` | 256 668 B (+44 KB) | 81 610 B (+16 KB) |
+| Baseline + `mail-delivery` | 312 927 B (+100 KB) | 108 337 B (+43 KB) |
+| Baseline + `passwordless-email` | 432 656 B (+220 KB) | 150 179 B (+85 KB) |
+| Baseline + all three | 564 988 B (+352 KB) | 206 090 B (+141 KB) |
+
+The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
+comes from its `url` dependency (IDNA and Unicode tables).
+
+**CPU time.** `wrangler dev` does not report CPU time, and the Workers runtime freezes
+the clock during a request, so a Worker cannot time itself. Two measurements instead:
+
+1. *The crate work of each route*, without D1 and `fetch`: `examples/sign-in-bench`
+   runs it 15 × 1 000 times. Natively (`cargo run --release -p sign-in-bench`) and as
+   Wasm on V8, the engine of Workers (`cargo build --release -p sign-in-bench --target
+   wasm32-wasip1`, then `node examples/sign-in-bench/run-wasm.mjs`, from the repository
+   root). Median per call, warm:
+
+   | Route (crate work) | Native | Wasm on V8 (Node.js 26) |
+   | --- | --- | --- |
+   | Key derivation (every request) | 3.9 µs | 2.3 µs |
+   | `POST /sign-in` (issue, decision, email, mail request) | 11.0 µs | 12.5 µs |
+   | `POST /sign-in/code` (reserve, compare, redeem batch) | 3.4 µs | 3.8 µs |
+   | `GET /sign-in/link` (confirm page) | 1.5 µs | 1.6 µs |
+   | `POST /sign-in/link` (parse, reserve, compare, redeem batch) | 4.3 µs | 4.9 µs |
+   | `GET /account` (session statement) | 0.2 µs | 0.3 µs |
+
+   So the crates use far less than 1 % of the 10 ms CPU limit of the free plan. Limits:
+   warm code after many calls; the first request of a new isolate is slower; the
+   `worker` crate, `serde-wasm-bindgen` and the JavaScript glue are not in it.
+2. *Wall time of the whole request* under `wrangler dev`, as it prints it, during the
+   end-to-end test: median 2–4 ms per route (`POST /sign-in` 4 ms, with the Mailpit
+   `fetch`; the first request of the session 20 ms). This includes local D1 (SQLite) and
+   the local proxy, so it is an upper bound of the CPU time on this machine, not a CPU
+   time.
+3. *Start-up*: `npx wrangler check startup` measured 3.8 ms of active CPU time for the
+   start-up phase on this machine (Wasm compile and instantiation).

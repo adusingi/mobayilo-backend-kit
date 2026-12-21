@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "worker-starter",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-01",
+  // worker-build compiles the crate to Wasm and writes build/index.js.
+  "build": { "command": "worker-build --release" },
+
+  // Settings that are not secret. `.dev.vars` overrides them in `wrangler dev`.
+  // APP_DEPLOYMENT is deliberately absent: a missing value is production,
+  // so Mailpit can never be selected in a deployed Worker.
+  "vars": {
+    "APP_ID": "worker-starter",
+    "APP_NAME": "Worker Starter",
+    "APP_ORIGIN": "https://example.com",
+    "EMAIL_FROM": "noreply@example.com"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "worker-starter",
+      // Local mode needs no id. Before `wrangler deploy`, run
+      // `npx wrangler d1 create worker-starter` and put its id here.
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Housekeeping: delete challenges, sends and sessions that ended.
+  "triggers": { "crons": ["17 3 * * *"] },
+
+  // The sign-in link carries its token in the query string. Workers Logs
+  // would record the full URL, so logs stay off (passwordless-auth README,
+  // "The confirm page").
+  "observability": { "enabled": false }
+}

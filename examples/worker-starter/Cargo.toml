@@ -1,0 +1,39 @@
+# A Cloudflare Worker in Rust: sign-in by email (code and link), a session,
+# one protected page, sign-out. It is its own Cargo workspace (the root
+# workspace excludes it), so a new product can copy this folder as it is
+# and replace the three `path` dependencies with git dependencies by tag.
+[package]
+name = "worker-starter"
+description = "Copy-ready Cloudflare Worker: passwordless sign-in on D1, mail through ZeptoMail or a local Mailpit."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# In a copy: { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }
+mail-delivery = { path = "../../crates/mail-delivery" }
+passwordless-auth = { path = "../../crates/passwordless-auth" }
+passwordless-email = { path = "../../crates/passwordless-email" }
+getrandom = { version = "0.4.3", features = ["wasm_js"] }
+serde = { version = "1.0.230", features = ["derive"] }
+worker = { version = "0.9.0", features = ["d1"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+
+# CPU time is what the Workers Free plan limits (10 ms per request), so
+# optimise for speed. Do not set `strip = true`: worker-build needs the
+# names that wasm-bindgen reads.
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

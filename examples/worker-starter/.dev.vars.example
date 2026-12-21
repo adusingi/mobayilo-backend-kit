@@ -1,0 +1,17 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+# In production, set secrets with `npx wrangler secret put <NAME>`.
+
+# The only value that selects development (Mailpit). Absent in production.
+APP_DEPLOYMENT=development
+# The origin of `wrangler dev --local-protocol https` (the default port).
+APP_ORIGIN=https://localhost:8787
+
+# 32 random bytes as 64 hex digits, one per app: `openssl rand -hex 32`.
+AUTH_MASTER_KEY=replace-with-64-hex-digits
+
+# Mail: Mailpit over HTTP (loopback only) ...
+MAILPIT_ENABLED=true
+MAILPIT_URL=http://127.0.0.1:8025
+EMAIL_FROM=noreply@example.com
+# ... or ZeptoMail: a token wins over Mailpit. Leave unset in development.
+# ZEPTOMAIL_SEND_MAIL_TOKEN=

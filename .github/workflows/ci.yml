@@ -1,0 +1,105 @@
+# The checks of README.md "Checks", and the build of the example Worker.
+# Actions are pinned to a commit; the toolchain comes from rust-toolchain.toml.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  crates:
+    name: Crates (fmt, clippy, tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: crates-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo fmt --check
+      - name: Clippy, native, all features
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Clippy, wasm32, crate libraries
+        run: >-
+          cargo clippy --locked --lib --target wasm32-unknown-unknown
+          -p passwordless-auth -p mail-delivery -p stripe-protocol
+          -p topup-payments -p subscription-payments -- -D warnings
+      - run: cargo test --workspace --all-features --locked
+
+  supply-chain:
+    name: Supply chain (audit, deny)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-audit@0.23.0,cargo-deny@0.22.3
+      - name: Workspace
+        run: |
+          cargo audit
+          cargo deny check
+      - name: Example Worker (its own Cargo.lock)
+        working-directory: examples/worker-starter
+        run: |
+          cargo audit
+          cargo deny --config ../../deny.toml check
+
+  worker:
+    name: Example Worker build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: examples/worker-starter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            examples/worker-starter/target
+          key: worker-${{ runner.os }}-${{ hashFiles('examples/worker-starter/Cargo.lock', 'rust-toolchain.toml') }}
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: worker-build@0.9.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: examples/worker-starter/package-lock.json
+      - run: cargo fmt --check
+      - name: Clippy, wasm32
+        run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
+      - run: npm ci
+      - name: Build and bundle (no deploy, no Cloudflare login)
+        run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+      - name: Wasm size
+        run: |
+          raw=$(wc -c < build/index_bg.wasm)
+          gz=$(gzip -9 -c build/index_bg.wasm | wc -c)
+          echo "index_bg.wasm: ${raw} bytes, ${gz} bytes gzip -9" | tee -a "$GITHUB_STEP_SUMMARY"
