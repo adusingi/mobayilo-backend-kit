@@ -96,7 +96,6 @@ fn code_and_link_are_alternative_proofs_of_one_row() {
     };
     assert_eq!(proposal.identifier(), record.identifier());
     assert_eq!(proposal.principal(), "user-1");
-    assert_eq!(proposal.consumed_at(), 1_001);
 }
 
 #[test]

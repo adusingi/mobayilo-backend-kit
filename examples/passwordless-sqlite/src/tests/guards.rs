@@ -74,9 +74,12 @@ async fn a5_a_redeem_batch_on_an_expired_challenge_changes_nothing() {
         new_csrf_state: &[1; 32],
         requested_expires_at: now + 600,
     };
-    let changes = run_batch(&fixture.first, &sql::redeem(&proposal, &rotation))
-        .await
-        .unwrap();
+    let changes = run_batch(
+        &fixture.first,
+        &sql::redeem(proposal, &rotation).statements(),
+    )
+    .await
+    .unwrap();
     assert_eq!(changes, vec![0, 0, 0]);
     assert_eq!(counts(&fixture.first, &issued).await, (0, 0, 0));
 }

@@ -69,7 +69,8 @@ fn every_builder_binds_every_numbered_parameter() {
     let issue_first = sql::issue(&record, &send, Some(&digest), 1_000);
     let issue_again = sql::issue(&record, &send, None, 1_000);
     let link_target = sql::select_link_target("app-a", "sign-in", record.identifier(), 1_001);
-    let redeem = sql::redeem(&proposal, &rotation);
+    let redeem = sql::redeem(proposal, &rotation);
+    let redeem = redeem.statements();
     let signed_in = sql::select_signed_in_session("app-a", &digest, 1_001);
     let sign_out = sql::retire_session("app-a", &digest);
     let everywhere = sql::retire_principal_sessions("app-a", "user-1");

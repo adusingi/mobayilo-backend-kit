@@ -34,29 +34,37 @@ WHERE app = ?1 AND purpose = ?2 AND identifier = ?3 AND consumed_at IS NULL \
 AND expires_at > ?4 AND attempts < attempt_limit";
 
 /// Redeem, step 1: the claim. Consumes the challenge only if it is still
-/// unconsumed and unexpired. The attempt was counted by the reservation, so
-/// no revision is compared: a right proof is not lost to a parallel guess.
-/// `?1` app, `?2` purpose, `?3` identifier, `?4` now, `?5` new session
-/// token digest. Returns `principal` and `expires_at`; one row means
-/// success. A host whose batch may wait for a lock checks `expires_at`
-/// against a fresh clock before it commits.
-pub const CONSUME_CHALLENGE: &str = "UPDATE passwordless_challenges \
-SET consumed_at = ?4, revision = revision + 1, claim_digest = ?5 \
-WHERE app = ?1 AND purpose = ?2 AND identifier = ?3 \
-AND consumed_at IS NULL AND expires_at > ?4 \
-RETURNING principal, expires_at";
+/// unconsumed and unexpired **at the time of the database when the batch
+/// runs**, so a batch that waited (a retry, a queue) after
+/// [`crate::evaluate`] cannot sign in after the expiry. The attempt was
+/// counted by the reservation, so no revision is compared: a right proof is
+/// not lost to a parallel guess. `?1` app, `?2` purpose, `?3` identifier,
+/// `?4` new session token digest. Returns `principal` and `expires_at`; one
+/// row means success.
+pub const CONSUME_CHALLENGE: &str = concat!(
+    "UPDATE passwordless_challenges SET consumed_at = ",
+    db_now!(),
+    ", revision = revision + 1, claim_digest = ?4 \
+WHERE app = ?1 AND purpose = ?2 AND identifier = ?3 AND consumed_at IS NULL \
+AND expires_at > ",
+    db_now!(),
+    " RETURNING principal, expires_at"
+);
 
 /// Redeem, step 2: inserts the signed-in session, only for the claim of
 /// step 1. Its expiry is the host's requested expiry: the pending session
 /// does not limit it. `?1` app, `?2` purpose, `?3` identifier, `?4` new
-/// session token digest, `?5` new CSRF state, `?6` requested expiry,
-/// `?7` now. Returns `id` and `expires_at`.
-pub const INSERT_SIGNED_IN_SESSION: &str = "INSERT INTO browser_sessions \
+/// session token digest, `?5` new CSRF state, `?6` requested expiry.
+/// Returns `id` and `expires_at`.
+pub const INSERT_SIGNED_IN_SESSION: &str = concat!(
+    "INSERT INTO browser_sessions \
 (app, principal, token_digest, csrf_state, authorized, expires_at, authenticated_at) \
-SELECT c.app, c.principal, c.claim_digest, ?5, 1, ?6, ?7 \
-FROM passwordless_challenges AS c \
+SELECT c.app, c.principal, c.claim_digest, ?5, 1, ?6, ",
+    db_now!(),
+    " FROM passwordless_challenges AS c \
 WHERE c.app = ?1 AND c.purpose = ?2 AND c.identifier = ?3 AND c.claim_digest = ?4 \
-RETURNING id, expires_at";
+RETURNING id, expires_at"
+);
 
 /// Redeem, step 3: records the challenge as the cause of the new session.
 /// The primary key allows one session per challenge; a second insert fails
@@ -144,44 +152,75 @@ pub fn select_link_target<'a>(
     )
 }
 
-/// The three statements of one redemption, for ONE D1 `batch` (or one
-/// SQLite transaction), in this order: [`CONSUME_CHALLENGE`],
-/// [`INSERT_SIGNED_IN_SESSION`], [`INSERT_AUTHENTICATION_CAUSE`].
+/// One redemption: it owns the [`ConsumeProposal`], so a proposal builds
+/// one batch only. Deliberately without `Debug` and `Clone`.
+pub struct Redeem<'a> {
+    proposal: ConsumeProposal,
+    session: &'a SessionRotation<'a>,
+}
+
+impl Redeem<'_> {
+    /// The three statements, for ONE D1 `batch` (or one SQLite
+    /// transaction), in this order: [`CONSUME_CHALLENGE`],
+    /// [`INSERT_SIGNED_IN_SESSION`], [`INSERT_AUTHENTICATION_CAUSE`].
+    /// Running the same batch again finds the challenge consumed and fails
+    /// or changes nothing.
+    pub fn statements(&self) -> [Statement<'_>; 3] {
+        let proposal = &self.proposal;
+        let app = Value::Text(&proposal.app);
+        let purpose = Value::Text(&proposal.purpose);
+        let identifier = Value::Text(&proposal.identifier);
+        let claim = Value::Blob(self.session.new_token_digest);
+        [
+            Statement::new(CONSUME_CHALLENGE, vec![app, purpose, identifier, claim]),
+            Statement::new(
+                INSERT_SIGNED_IN_SESSION,
+                vec![
+                    app,
+                    purpose,
+                    identifier,
+                    claim,
+                    Value::Blob(self.session.new_csrf_state),
+                    Value::Integer(self.session.requested_expires_at),
+                ],
+            ),
+            Statement::new(
+                INSERT_AUTHENTICATION_CAUSE,
+                vec![app, purpose, identifier, claim],
+            ),
+        ]
+    }
+}
+
+/// The redemption of one proven proposal; run [`Redeem::statements`] as
+/// ONE D1 `batch`, as soon as [`crate::evaluate`] returned.
 ///
-/// Only a [`ConsumeProposal`] from [`crate::evaluate`] can build it. The
-/// redemption succeeded only if the batch committed and step 1 returned one
-/// row; otherwise steps 2 and 3 changed nothing. Give the same refusal as
-/// for a wrong proof: a claim fails only when the challenge is already
+/// Only a [`ConsumeProposal`] from [`crate::evaluate`] can build it, and
+/// this function takes it by value: one proposal, one redemption. The claim
+/// checks the expiry with the time of the database when the batch runs.
+/// The redemption succeeded only if the batch committed and step 1 returned
+/// one row; otherwise steps 2 and 3 changed nothing. Give the same refusal
+/// as for a wrong proof: a claim fails only when the challenge is already
 /// consumed or expired, so the refusal reveals nothing that can be used.
-pub fn redeem<'a>(
-    proposal: &'a ConsumeProposal,
-    session: &SessionRotation<'a>,
-) -> [Statement<'a>; 3] {
-    let app = Value::Text(&proposal.app);
-    let purpose = Value::Text(&proposal.purpose);
-    let identifier = Value::Text(&proposal.identifier);
-    let now = Value::Integer(proposal.consumed_at);
-    let claim = Value::Blob(session.new_token_digest);
-    [
-        Statement::new(
-            CONSUME_CHALLENGE,
-            vec![app, purpose, identifier, now, claim],
-        ),
-        Statement::new(
-            INSERT_SIGNED_IN_SESSION,
-            vec![
-                app,
-                purpose,
-                identifier,
-                claim,
-                Value::Blob(session.new_csrf_state),
-                Value::Integer(session.requested_expires_at),
-                now,
-            ],
-        ),
-        Statement::new(
-            INSERT_AUTHENTICATION_CAUSE,
-            vec![app, purpose, identifier, claim],
-        ),
-    ]
+///
+/// A proposal cannot be used twice:
+///
+/// ```compile_fail
+/// use passwordless_auth::ConsumeProposal;
+/// use passwordless_auth::sql::{self, SessionRotation};
+/// fn twice(proposal: ConsumeProposal, rotation: &SessionRotation<'_>) {
+///     let first = sql::redeem(proposal, rotation);
+///     let second = sql::redeem(proposal, rotation); // E0382: moved value
+/// }
+/// ```
+///
+/// ```
+/// use passwordless_auth::ConsumeProposal;
+/// use passwordless_auth::sql::{self, SessionRotation};
+/// fn once(proposal: ConsumeProposal, rotation: &SessionRotation<'_>) -> usize {
+///     sql::redeem(proposal, rotation).statements().len()
+/// }
+/// ```
+pub fn redeem<'a>(proposal: ConsumeProposal, session: &'a SessionRotation<'a>) -> Redeem<'a> {
+    Redeem { proposal, session }
 }

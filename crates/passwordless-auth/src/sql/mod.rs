@@ -48,7 +48,8 @@ mod session;
 
 pub use challenge::{
     CONSUME_CHALLENGE, INSERT_AUTHENTICATION_CAUSE, INSERT_CHALLENGE, INSERT_SIGNED_IN_SESSION,
-    SELECT_LINK_TARGET, SUPERSEDE_CHALLENGES, SessionRotation, issue, redeem, select_link_target,
+    Redeem, SELECT_LINK_TARGET, SUPERSEDE_CHALLENGES, SessionRotation, issue, redeem,
+    select_link_target,
 };
 pub use reserve::{
     RESERVE_CODE_ATTEMPT, RESERVE_LINK_ATTEMPT, Reserve, reserve_code, reserve_link,

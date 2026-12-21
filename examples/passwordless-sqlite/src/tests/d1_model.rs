@@ -63,7 +63,7 @@ async fn step<'a>(pool: &SqlitePool, stage: Stage<'a>, comparisons: &mut usize) 
                 new_csrf_state: &[1; 32],
                 requested_expires_at: now_unix_seconds() + 600,
             };
-            let changes = run_batch(pool, &sql::redeem(&proposal, &rotation)).await;
+            let changes = run_batch(pool, &sql::redeem(proposal, &rotation).statements()).await;
             match changes.ok().and_then(|changes| changes.first().copied()) {
                 Some(1) => Stage::Done(Reply::Authenticated),
                 _ => Stage::Done(Reply::Refused),

@@ -7,13 +7,13 @@ use crate::{ChallengeKeys, Reservation};
 
 /// A successful comparison. This is not an authenticated identity,
 /// authorization, session, or reusable grant: it only builds the one atomic
-/// redeem batch ([`crate::sql::redeem`]).
+/// redeem batch ([`crate::sql::redeem`]), which takes it by value.
+/// Deliberately without `Debug` and `Clone`.
 pub struct ConsumeProposal {
     pub(crate) app: String,
     pub(crate) purpose: String,
     pub(crate) identifier: String,
     pub(crate) principal: String,
-    pub(crate) consumed_at: i64,
 }
 
 impl ConsumeProposal {
@@ -25,11 +25,6 @@ impl ConsumeProposal {
     /// The principal that the new session will be for.
     pub fn principal(&self) -> &str {
         &self.principal
-    }
-
-    /// The consume time to write: the `now` given to [`evaluate`].
-    pub fn consumed_at(&self) -> i64 {
-        self.consumed_at
     }
 }
 
@@ -77,7 +72,6 @@ pub fn evaluate(keys: &ChallengeKeys, reservation: Reservation<'_>, now: i64) ->
         purpose: reservation.purpose.to_owned(),
         identifier: reservation.identifier,
         principal: reservation.principal,
-        consumed_at: now,
     })
 }
 

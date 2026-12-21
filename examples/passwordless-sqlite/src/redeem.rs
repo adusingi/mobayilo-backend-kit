@@ -93,7 +93,8 @@ pub(crate) async fn redeem_inner(
         new_csrf_state: &new_csrf_state,
         requested_expires_at: request.requested_session_expires_at,
     };
-    let [consume, insert, cause] = sql::redeem(&proposal, &rotation);
+    let batch = sql::redeem(proposal, &rotation);
+    let [consume, insert, cause] = batch.statements();
     // Unit 2: the redeem batch, as one transaction.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.ok()?;
     let claimed = bound(&consume).fetch_optional(&mut *tx).await.ok()??;
