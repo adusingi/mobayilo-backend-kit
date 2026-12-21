@@ -1,7 +1,7 @@
 //! Pure proof evaluation and the transitions it proposes.
 
-use crate::issue::TOKEN_HEX;
 use crate::keys::{digest_matches, proof_digest};
+use crate::random::TOKEN_HEX;
 use crate::{ChallengeKeys, ChallengeRecord};
 
 /// A proof presented to the common challenge row.

@@ -1,6 +1,7 @@
 //! The challenge policy and the persistable challenge row.
 
-use crate::issue::{valid_identifier, validate_scope};
+use crate::issue::validate_scope;
+use crate::random::valid_identifier;
 use crate::{DEFAULT_ATTEMPTS, DEFAULT_LIFETIME, Error, ProofDigest};
 use std::time::Duration;
 
