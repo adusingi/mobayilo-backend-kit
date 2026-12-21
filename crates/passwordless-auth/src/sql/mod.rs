@@ -43,7 +43,10 @@ pub use reserve::{
     RESERVE_CODE_ATTEMPT, RESERVE_LINK_ATTEMPT, Reserve, reserve_code, reserve_link,
 };
 pub use schema::SCHEMA;
-pub use sends::{PRUNE_CHALLENGES, PRUNE_SENDS, RECORD_SEND, SendSubject, prune};
+pub use sends::{
+    PRUNE_AUTHENTICATION_CAUSES, PRUNE_BROWSER_SESSIONS, PRUNE_CHALLENGES, PRUNE_SENDS,
+    RECORD_SEND, SendSubject, prune,
+};
 
 /// One SQL parameter value. It deliberately has no `Debug`: parameters hold
 /// keyed digests and session state.

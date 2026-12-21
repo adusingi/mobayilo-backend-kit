@@ -69,3 +69,51 @@ async fn l1_the_signed_in_session_is_not_capped_by_the_pending_session() {
     assert_eq!(expires, wanted);
     assert!(issued.record.expires_at() < now_unix_seconds() + 61);
 }
+
+/// Inserts a signed-in session row with the given expiry and retirement.
+async fn session_row(pool: &SqlitePool, byte: u8, expires_at: i64, retired_at: Option<i64>) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO browser_sessions (app, principal, token_digest, csrf_state, authorized, \
+         expires_at, retired_at, authenticated_at) VALUES ('app-a', 'p', ?1, ?1, 1, ?2, ?3, 0) \
+         RETURNING id",
+    )
+    .bind(vec![byte; 32])
+    .bind(expires_at)
+    .bind(retired_at)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// L3: housekeeping deletes expired and retired sessions (and their causes,
+/// first, because of the foreign key) and keeps live ones.
+#[tokio::test]
+async fn l3_prune_deletes_dead_sessions_and_their_causes() {
+    let fixture = Fixture::new("l3").await;
+    let now = now_unix_seconds();
+    let long_ago = now - 3 * 86_400;
+    let expired = session_row(&fixture.first, 1, long_ago, None).await;
+    session_row(&fixture.first, 2, now + 86_400, Some(long_ago)).await;
+    let live = session_row(&fixture.first, 3, now + 86_400, None).await;
+    for (challenge, session) in [("c-expired", expired), ("c-live", live)] {
+        sqlx::query("INSERT INTO authentication_causes VALUES ('app-a', ?, ?)")
+            .bind(challenge)
+            .bind(session)
+            .execute(&fixture.first)
+            .await
+            .unwrap();
+    }
+    crate::run_batch(&fixture.first, &passwordless_auth::sql::prune(now))
+        .await
+        .unwrap();
+    let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM browser_sessions")
+        .fetch_all(&fixture.first)
+        .await
+        .unwrap();
+    assert_eq!(left, vec![live]);
+    let causes: Vec<i64> = sqlx::query_scalar("SELECT session_id FROM authentication_causes")
+        .fetch_all(&fixture.first)
+        .await
+        .unwrap();
+    assert_eq!(causes, vec![live]);
+}

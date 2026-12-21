@@ -95,6 +95,8 @@ const STATEMENTS: &[&str] = &[
     sql::SELECT_SIGNED_IN_SESSION,
     sql::PRUNE_CHALLENGES,
     sql::PRUNE_SENDS,
+    sql::PRUNE_AUTHENTICATION_CAUSES,
+    sql::PRUNE_BROWSER_SESSIONS,
 ];
 
 #[test]

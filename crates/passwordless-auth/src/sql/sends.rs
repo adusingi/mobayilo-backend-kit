@@ -29,6 +29,18 @@ pub const PRUNE_CHALLENGES: &str = "DELETE FROM passwordless_challenges WHERE ex
 /// Housekeeping: deletes sends before `?1`; they no longer count.
 pub const PRUNE_SENDS: &str = "DELETE FROM passwordless_sends WHERE sent_at < ?1";
 
+/// Housekeeping, before [`PRUNE_BROWSER_SESSIONS`]: deletes the
+/// authentication causes of the sessions that it deletes (the foreign key
+/// needs them gone first). `?1` the cut-off time.
+pub const PRUNE_AUTHENTICATION_CAUSES: &str = "DELETE FROM authentication_causes \
+WHERE session_id IN (SELECT id FROM browser_sessions \
+WHERE expires_at < ?1 OR retired_at < ?1)";
+
+/// Housekeeping: deletes sessions that expired or were retired before `?1`.
+/// They can no longer sign anyone in.
+pub const PRUNE_BROWSER_SESSIONS: &str =
+    "DELETE FROM browser_sessions WHERE expires_at < ?1 OR retired_at < ?1";
+
 /// Who causes one sign-in email, for the send limits of the issue batch.
 /// Make the digests with [`crate::ChallengeKeys::limit_subject`], with the
 /// kinds `address` and `client`.
@@ -65,12 +77,17 @@ pub(crate) fn record_send<'a>(
     )
 }
 
-/// The two housekeeping statements; run them now and then (for example
-/// from a cron trigger). Rows older than one day before `now` go.
-pub fn prune(now: i64) -> [Statement<'static>; 2] {
+/// The four housekeeping statements, in this order, as one D1 `batch` (or
+/// one transaction); run them now and then (for example from a cron
+/// trigger): [`PRUNE_CHALLENGES`], [`PRUNE_SENDS`],
+/// [`PRUNE_AUTHENTICATION_CAUSES`], [`PRUNE_BROWSER_SESSIONS`]. Rows that
+/// ended more than one day before `now` go.
+pub fn prune(now: i64) -> [Statement<'static>; 4] {
     let before = Value::Integer(now.saturating_sub(DAY));
     [
         Statement::new(PRUNE_CHALLENGES, vec![before]),
         Statement::new(PRUNE_SENDS, vec![before]),
+        Statement::new(PRUNE_AUTHENTICATION_CAUSES, vec![before]),
+        Statement::new(PRUNE_BROWSER_SESSIONS, vec![before]),
     ]
 }
