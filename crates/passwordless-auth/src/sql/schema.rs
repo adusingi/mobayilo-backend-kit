@@ -21,7 +21,8 @@
 /// - `passwordless_sends`: the send log for [`crate::SendLimits`], by keyed
 ///   digest of the address, the client and the principal (never the raw
 ///   values), with the challenge that each send issued and whether its
-///   email carries a code (`with_code`). A link-only challenge has
+///   email carries a code (`with_code`; the index `passwordless_sends_codes`
+///   serves the app-wide code count). A link-only challenge has
 ///   `attempt_limit = 0`, so no code is ever compared for it.
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS passwordless_challenges (
@@ -78,6 +79,8 @@ CREATE INDEX IF NOT EXISTS passwordless_sends_client
     ON passwordless_sends(app, client_digest, sent_at);
 CREATE INDEX IF NOT EXISTS passwordless_sends_principal
     ON passwordless_sends(app, principal_digest, sent_at);
+CREATE INDEX IF NOT EXISTS passwordless_sends_codes
+    ON passwordless_sends(app, with_code, sent_at);
 CREATE INDEX IF NOT EXISTS passwordless_sends_challenge
     ON passwordless_sends(app, challenge_id);
 "#;

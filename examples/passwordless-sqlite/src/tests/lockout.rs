@@ -33,8 +33,9 @@ async fn send(
 
 /// Before review 08, three clients that asked once each made a new client
 /// of the owner get `LimitReached` for a day. Now the attackers' requests
-/// use up only the 10 code mails of the address; the owner's new client
-/// gets a link-only email that signs in. Only the 50-mail cap refuses.
+/// use up only the 3 code mails of the address (10 before review 10, M1);
+/// the owner's new client gets a link-only email that signs in. Only the
+/// 50-mail cap refuses.
 #[tokio::test]
 async fn a2_past_the_code_cap_the_owner_gets_a_link_and_only_the_mail_cap_refuses() {
     let fixture = Fixture::new("a2").await;
@@ -47,10 +48,9 @@ async fn a2_past_the_code_cap_the_owner_gets_a_link_and_only_the_mail_cap_refuse
     }
     for index in 0..7 {
         let client = format!("attacker-more-{index}");
-        assert_eq!(request(pool, victim, victim, &client).await, Sent::Code);
-        codes += 1;
+        assert_eq!(request(pool, victim, victim, &client).await, Sent::LinkOnly);
     }
-    assert_eq!(codes, 10);
+    assert_eq!(codes, 3);
     let owner = send(pool, victim, victim, "owner-new").await.ok().unwrap();
     assert!(
         owner.secrets.code().is_none(),
@@ -81,12 +81,12 @@ async fn a2_past_the_code_cap_the_owner_gets_a_link_and_only_the_mail_cap_refuse
 
 /// N3: the code cap counts per principal, so a principal with several
 /// addresses (or a host whose account lookup is looser than the address
-/// normalization) still gets at most 10 code mails a day.
+/// normalization) still gets at most 3 code mails a day.
 #[tokio::test]
 async fn n3_the_code_cap_holds_per_principal_across_addresses() {
     let fixture = Fixture::new("n3").await;
     let pool = &fixture.first;
-    for index in 0..10 {
+    for index in 0..3 {
         let address = format!("user+{index}@example.com");
         let client = format!("client-{index}");
         assert_eq!(request(pool, "user-7", &address, &client).await, Sent::Code);

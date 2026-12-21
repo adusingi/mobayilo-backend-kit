@@ -27,7 +27,7 @@ async fn batch_redeem(pool: &SqlitePool, proposal: ConsumeProposal) -> u64 {
     let rotation = SessionRotation {
         new_token_digest: &new_digest,
         new_csrf_state: &csrf,
-        requested_expires_at: now_unix_seconds() + 600,
+        lifetime: ten_minutes(),
     };
     let changes = run_batch(pool, &sql::redeem(proposal, &rotation).statements())
         .await
@@ -64,7 +64,7 @@ async fn a_replayed_redeem_batch_changes_nothing() {
     let rotation = SessionRotation {
         new_token_digest: &digest,
         new_csrf_state: &[7; 32],
-        requested_expires_at: now_unix_seconds() + 600,
+        lifetime: ten_minutes(),
     };
     let batch = sql::redeem(proposal, &rotation);
     let first = run_batch(&fixture.first, &batch.statements()).await;

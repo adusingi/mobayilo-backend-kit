@@ -77,7 +77,7 @@ pub enum RedeemOutcome {
 }
 
 /// What the browser presented.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum Presented<'a> {
     /// The code typed in the browser that asked, with its pending cookie.
     Code {
@@ -86,19 +86,16 @@ pub enum Presented<'a> {
         /// The code as typed.
         code: &'a str,
     },
-    /// The link, after the confirm page showed the address and the user
-    /// pressed its button; any browser, but the one that opened that page.
+    /// The confirm `POST` of a link, as the request carried it: the crate
+    /// reads the nonce of the cookie only from the `Cookie` header and the
+    /// nonce of the form only from the body.
     Link {
-        /// The challenge id from the form.
-        challenge_id: &'a str,
-        /// The link token from the form.
-        token: &'a str,
-        /// The principal that the confirm page showed (see [`confirm_page`]).
-        shown_principal: &'a str,
-        /// The nonce from the `__Host-sign-in-confirm` cookie (`""`: none).
-        cookie_nonce: &'a str,
-        /// The nonce from the form.
-        form_nonce: &'a str,
+        /// The request method (only `POST` is accepted).
+        method: &'a str,
+        /// The raw `Cookie` request header (`None`: absent).
+        cookie_header: Option<String>,
+        /// The raw form body: `id`, `token`, `principal`, `nonce`.
+        form_body: String,
     },
 }
 
@@ -110,9 +107,9 @@ pub struct RedeemRequest<'a> {
     pub purpose: &'a str,
     /// The code or the link.
     pub presented: Presented<'a>,
-    /// Host-selected expiry for the new session; the challenge does not
-    /// limit it.
-    pub requested_session_expires_at: i64,
+    /// Host-selected lifetime of the new session; the challenge does not
+    /// limit it, and the database clock starts it.
+    pub session_lifetime: passwordless_auth::SessionLifetime,
 }
 
 #[cfg(test)]

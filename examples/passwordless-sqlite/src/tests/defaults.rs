@@ -49,8 +49,7 @@ async fn asking_again_from_the_same_browser_supersedes_its_challenge() {
     .ok()
     .unwrap();
     let (id, token) = (old.record.identifier(), old.secrets.link_token());
-    let now = now_unix_seconds();
-    let stale_page = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
+    let stale_page = open_page(&fixture.first, id, token).await;
     assert!(
         stale_page.is_none(),
         "a superseded link opens no confirm page"

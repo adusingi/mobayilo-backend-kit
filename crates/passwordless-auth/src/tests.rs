@@ -9,6 +9,7 @@ mod confirm;
 mod known_answers;
 mod limits;
 mod policy;
+mod request;
 mod sql;
 
 use super::*;
@@ -52,13 +53,11 @@ fn row(
 }
 
 /// The confirm `POST` of a link, with the same nonce in cookie and form.
-fn confirmed<'a>(
-    identifier: &'a str,
-    token: &'a str,
-    shown: &'a str,
-) -> crate::sql::LinkConfirmation<'a> {
+fn confirmed(identifier: &str, token: &str, shown: &str) -> crate::sql::LinkConfirmation {
     let nonce = "c".repeat(64);
-    crate::sql::LinkConfirmation::new(identifier, token, shown, &nonce, &nonce)
+    let cookie = format!("{CONFIRM_COOKIE_PREFIX}{identifier}={nonce}");
+    let body = format!("id={identifier}&token={token}&principal={shown}&nonce={nonce}");
+    crate::sql::LinkConfirmation::from_post("POST", Some(&cookie), &body).unwrap()
 }
 
 /// Reserves one attempt for `code` on `record` and compares it at `now`.

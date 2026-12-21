@@ -115,7 +115,7 @@ pub fn reserve_code<'a>(
 pub fn reserve_link<'a>(
     app: &'a str,
     purpose: &'a str,
-    confirmation: &'a LinkConfirmation<'a>,
+    confirmation: &'a LinkConfirmation,
     now: i64,
 ) -> Result<Reserve<'a>, Error> {
     crate::issue::validate_now(now)?;
@@ -130,8 +130,8 @@ pub fn reserve_link<'a>(
             vec![
                 Value::Text(app),
                 Value::Text(purpose),
-                Value::Text(confirmation.identifier),
-                Value::Text(confirmation.shown_principal),
+                Value::Text(&confirmation.identifier),
+                Value::Text(&confirmation.shown_principal),
                 Value::Integer(now),
                 Value::Integer(marker),
                 nonce,
@@ -140,9 +140,9 @@ pub fn reserve_link<'a>(
         expected: Expected {
             app,
             purpose,
-            proof: Proof::Link(confirmation.token),
-            identifier: Some(confirmation.identifier),
-            principal: Some(confirmation.shown_principal),
+            proof: Proof::Link(&confirmation.token),
+            identifier: Some(&confirmation.identifier),
+            principal: Some(&confirmation.shown_principal),
             marker,
         },
     })

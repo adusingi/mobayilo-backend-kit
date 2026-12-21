@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - Decisions N1–N9 recorded in `decisions.md` and confirmed by the owner (code ration, app-wide cap, `past_due` grace, D1 and SQLite only, money records kept).
+- Ticket 12 resolved: review 10 findings closed test-first. M1 code ration 3 per address and principal a day, app-wide 1 000 code mails an hour in the issue batch, `CodePolicy::LinkOnly`; L1 sign out everywhere also consumes open challenges; L2 session lifetime as `SessionLifetime` (max 400 days) on the database clock, challenge lifetime max 1 hour; L3 the crate parses the raw `Cookie` header, form body and query and checks the method; N5 one confirm cookie per challenge. README: bounds per 24-hour window, "Risks you accept", contract frozen for the first release. Every gate passes (passwordless-auth 35, passwordless-sqlite 48).
 - Ticket 10 resolved: review 08 findings closed test-first. A1 confirm page bound to its browser by a one-time nonce (needs the whole link); A2 link-only email past 10 code mails per address or principal, refused only past 50 mails; A3 redeem claim on the database clock, one batch per proposal; A4 sign-out statements; A5 guard tests; N2 separate link attempts; `now` must be seconds. Every gate passes (passwordless-auth 28, passwordless-sqlite 39, mail-delivery 36).
 
 ## 2026-12-22

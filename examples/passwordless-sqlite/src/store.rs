@@ -171,31 +171,36 @@ async fn issue_batch(
 }
 
 /// What the link's confirm page shows and carries: the principal to show
-/// (HTML-escaped by the page), and the one-time nonce for the
-/// `__Host-sign-in-confirm` cookie and the hidden form field. Deliberately
-/// without `Debug`.
+/// (HTML-escaped by the page), the one-time nonce for the hidden form field,
+/// and the `Set-Cookie` value of this challenge's confirm cookie.
+/// Deliberately without `Debug`.
 pub struct ConfirmPage {
     /// The principal that the page asks about.
     pub principal: String,
-    /// The nonce, in the cookie and in the form.
+    /// The nonce of the hidden form field `nonce`.
     pub nonce: String,
+    /// The `Set-Cookie` header value with the same nonce.
+    pub set_cookie: String,
 }
 
 /// Opens the confirm page of a link ([`sql::open_confirm`], one statement),
-/// while the challenge can still be used; it needs the id and the token. `None`: show the same neutral
-/// "this link no longer works" page for every cause.
+/// while the challenge can still be used. Pass the request method and the
+/// raw query string (`id` and `token`). `None`: show the same neutral
+/// "this link no longer works" page for every cause, also for a method
+/// other than `GET`.
 pub async fn confirm_page(
     pool: &SqlitePool,
     app: &str,
     purpose: &str,
-    challenge_id: &str,
-    token: &str,
+    method: &str,
+    query: &str,
     now: i64,
 ) -> Option<ConfirmPage> {
-    let page = sql::open_confirm(app, purpose, challenge_id, token, now).ok()?;
+    let page = sql::open_confirm(app, purpose, method, query, now).ok()?;
     let row = bound(&page.statement()).fetch_optional(pool).await.ok()??;
     Some(ConfirmPage {
         principal: sqlx::Row::try_get(&row, "principal").ok()?,
         nonce: page.nonce().to_owned(),
+        set_cookie: page.set_cookie(),
     })
 }

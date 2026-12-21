@@ -47,7 +47,7 @@ fn every_builder_binds_every_numbered_parameter() {
     let rotation = SessionRotation {
         new_token_digest: &digest,
         new_csrf_state: &digest,
-        requested_expires_at: 2_000,
+        lifetime: SessionLifetime::new(Duration::from_secs(600)).unwrap(),
     };
     let send = SendSubject {
         limits: SendLimits::default(),
@@ -61,7 +61,8 @@ fn every_builder_binds_every_numbered_parameter() {
     let mut statements: Vec<&Statement<'_>> = Vec::new();
     let issue_first = sql::issue(&record, &send, Some(&digest));
     let issue_again = sql::issue(&record, &send, None);
-    let confirm = sql::open_confirm("app-a", "sign-in", record.identifier(), "ab", 1_001).unwrap();
+    let query = format!("id={}&token=ab", record.identifier());
+    let confirm = sql::open_confirm("app-a", "sign-in", "GET", &query, 1_001).unwrap();
     let link_target = confirm.statement();
     let redeem = sql::redeem(proposal, &rotation);
     let redeem = redeem.statements();
@@ -71,9 +72,10 @@ fn every_builder_binds_every_numbered_parameter() {
     let prune = sql::prune(1_000).unwrap();
     statements.extend(issue_first.iter().chain(&issue_again));
     statements.extend([code.statement(), link.statement(), &link_target, &signed_in]);
-    statements.extend([&sign_out, &everywhere]);
+    statements.extend([&sign_out]);
+    statements.extend(&everywhere);
     statements.extend(redeem.iter().chain(&prune));
-    assert_eq!(statements.len(), 6 + 4 + 2 + 3 + prune.len());
+    assert_eq!(statements.len(), 6 + 4 + 3 + 3 + prune.len());
     for statement in statements {
         assert_binds(statement);
     }
@@ -93,6 +95,7 @@ const STATEMENTS: &[&str] = &[
     sql::SELECT_SIGNED_IN_SESSION,
     sql::RETIRE_SESSION,
     sql::RETIRE_PRINCIPAL_SESSIONS,
+    sql::CONSUME_PRINCIPAL_CHALLENGES,
     sql::PRUNE_CHALLENGES,
     sql::PRUNE_SENDS,
     sql::PRUNE_AUTHENTICATION_CAUSES,

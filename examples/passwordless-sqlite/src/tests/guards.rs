@@ -82,7 +82,7 @@ async fn a5_a_redeem_batch_on_an_expired_challenge_changes_nothing() {
     let rotation = SessionRotation {
         new_token_digest: &digest,
         new_csrf_state: &[1; 32],
-        requested_expires_at: now + 600,
+        lifetime: ten_minutes(),
     };
     let changes = run_batch(
         &fixture.first,
@@ -102,9 +102,10 @@ async fn a5_an_expired_link_reserves_nothing_and_counts_no_attempt() {
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
     let page = confirm(&fixture.first, &issued).await;
     expire(&fixture.first, &issued).await;
-    let id = issued.record.identifier();
     let token = issued.secrets.link_token();
-    let confirmation = LinkConfirmation::new(id, token, &page.principal, &page.nonce, &page.nonce);
+    let cookie = page.set_cookie.split(';').next().unwrap();
+    let body = form(&issued, token, &page.principal, &page.nonce);
+    let confirmation = LinkConfirmation::from_post("POST", Some(cookie), &body).unwrap();
     let reserve = sql::reserve_link("app-a", "sign-in", &confirmation, now_unix_seconds()).unwrap();
     let row = bound(reserve.statement())
         .fetch_optional(&fixture.first)

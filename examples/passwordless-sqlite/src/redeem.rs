@@ -63,19 +63,13 @@ pub(crate) async fn redeem_inner(
             sql::reserve_code(app, purpose, &pending_digest, code, now_unix_seconds())
         }
         Presented::Link {
-            challenge_id,
-            token,
-            shown_principal,
-            cookie_nonce,
-            form_nonce,
+            method,
+            cookie_header,
+            form_body,
         } => {
-            confirmation = sql::LinkConfirmation::new(
-                challenge_id,
-                token,
-                shown_principal,
-                cookie_nonce,
-                form_nonce,
-            );
+            confirmation =
+                sql::LinkConfirmation::from_post(method, cookie_header.as_deref(), &form_body)
+                    .ok()?;
             sql::reserve_link(app, purpose, &confirmation, now_unix_seconds())
         }
     }
@@ -96,7 +90,7 @@ pub(crate) async fn redeem_inner(
     let rotation = SessionRotation {
         new_token_digest: &new_token_digest,
         new_csrf_state: &new_csrf_state,
-        requested_expires_at: request.requested_session_expires_at,
+        lifetime: request.session_lifetime,
     };
     let batch = sql::redeem(proposal, &rotation);
     let [consume, insert, cause] = batch.statements();

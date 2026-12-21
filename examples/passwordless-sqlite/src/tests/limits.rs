@@ -193,8 +193,9 @@ async fn a_refused_send_issues_no_challenge() {
 
 /// L2: one client that uses all of its sends for an address does not lock
 /// the address out for the owner's own client. Since review 08 (A2) the
-/// attacker's 10 mails also use up the address's 10 code mails of the day,
-/// so the owner's client gets a link-only email (see `lockout.rs`).
+/// attacker's 10 mails also use up the address's code mails of the day (3
+/// since review 10, M1), so the owner's client gets a link-only email (see
+/// `lockout.rs`).
 #[tokio::test]
 async fn l2_one_client_cannot_lock_an_address_out_for_another_client() {
     let fixture = Fixture::new("send-lockout").await;
@@ -215,7 +216,9 @@ async fn l2_one_client_cannot_lock_an_address_out_for_another_client() {
     let mut sent = 0;
     for hour in 0..5 {
         for _ in 0..3 {
-            if send("attacker", start + hour * 3_601).await == Sent::Code {
+            if send("attacker", start + hour * 3_601).await
+                != Sent::Refused(SendRefusal::LimitReached)
+            {
                 sent += 1;
             }
         }

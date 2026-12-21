@@ -6,9 +6,11 @@
 /// `Path=/` and no `Domain`, so a sibling subdomain cannot set or toss it.
 pub const PENDING_COOKIE: &str = "__Host-sign-in-pending";
 
-/// The one-time nonce cookie of the link confirm page (see
-/// [`crate::sql::open_confirm`]).
-pub const CONFIRM_COOKIE: &str = "__Host-sign-in-confirm";
+/// The name prefix of the one-time nonce cookie of a link confirm page;
+/// the challenge id follows it, so each challenge has its own cookie (see
+/// [`crate::sql::OpenConfirm::set_cookie`]). The crate makes and reads the
+/// name itself.
+pub const CONFIRM_COOKIE_PREFIX: &str = "__Host-sign-in-confirm-";
 
 /// A `Set-Cookie` value for one of the cookies above:
 /// `<name>=<value>; Path=/; Max-Age=<n>; Secure; HttpOnly; SameSite=Lax`.

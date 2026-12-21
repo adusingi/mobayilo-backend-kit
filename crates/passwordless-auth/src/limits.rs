@@ -1,11 +1,27 @@
 //! The fail-closed policy for sign-in emails: per address and client, per
-//! client, and per address and principal, per hour and per day.
+//! client, and per address and principal, per hour and per day, and the
+//! ration of emails that carry a code (review 10, finding M1).
 
 use crate::{Delivery, Error, IssuedChallenge};
 
 /// One day in seconds: the long window, and the age at which housekeeping
 /// deletes rows.
 pub(crate) const DAY: i64 = 24 * 60 * 60;
+
+/// Whether sign-in emails may carry a six-digit code.
+///
+/// A code can be guessed (one in a million per attempt); a link cannot. So
+/// codes are rationed, and a host can turn them off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CodePolicy {
+    /// An email carries a code while the code rations of [`SendLimits`]
+    /// allow it, and only the link past them.
+    #[default]
+    Rationed,
+    /// No email carries a code: every challenge accepts the link only, so
+    /// no guessable secret exists at all.
+    LinkOnly,
+}
 
 /// How many sign-in emails may be sent, to whom, and which carry a code.
 ///
@@ -20,15 +36,25 @@ pub(crate) const DAY: i64 = 24 * 60 * 60;
 ///   client asks for.
 /// - **Code mails** (`code_mails_per_day`): emails with a code in a day, per
 ///   address **and** per principal (a principal with several addresses
-///   shares one budget). Past it, the email carries only the link.
+///   shares one ration). Past it, the email carries only the link.
+/// - **Code mails of the app** (`app_code_mails_per_hour`): emails with a
+///   code in one hour for the whole application, whatever the number of
+///   clients. Past it, every email carries only the link until the hour
+///   slides on. This bounds a mass attack on many accounts.
 /// - **Mails per address** (`mails_per_address_per_day`): every email to
 ///   one address in a day; past it, refuse. This bounds mail bombing.
+/// - **Code policy** ([`CodePolicy`]): `LinkOnly` turns codes off.
+///
+/// Only the mail limits refuse. A code limit that is reached, or a limiter
+/// result that is not a clear "with code", gives a link-only email, never
+/// an email with a code. A storage error refuses, because then no
+/// challenge was stored.
 ///
 /// The SQL statement [`crate::sql::RECORD_SEND`] applies every limit and
 /// records the send in one guarded `INSERT`, as step 1 of the issue batch,
-/// so parallel requests cannot pass a limit together.
-/// [`SendLimits::decide`] turns its result into a decision and refuses on
-/// every error.
+/// so parallel requests cannot pass a limit together, and the app-wide
+/// count is part of the same statement. [`SendLimits::decide`] turns its
+/// result into a decision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SendLimits {
     address_client_per_hour: u32,
@@ -37,7 +63,14 @@ pub struct SendLimits {
     client_per_day: u32,
     code_mails_per_day: u32,
     mails_per_address_per_day: u32,
+    app_code_mails_per_hour: u32,
+    codes: CodePolicy,
 }
+
+/// The default app-wide ration: emails with a code per hour for the whole
+/// application. A host changes it with
+/// [`SendLimits::with_app_code_mails_per_hour`].
+pub const DEFAULT_APP_CODE_MAILS_PER_HOUR: u32 = 1_000;
 
 /// Whether the host may send the sign-in email. Deliberately without
 /// `Debug` and `Clone`: [`Self::Send`] holds the secrets.
@@ -61,9 +94,11 @@ pub enum SendRefusal {
 }
 
 impl SendLimits {
-    /// Builds the limits. Every limit must be at least one, an hourly limit
-    /// must not be above the daily limit of the same subject, and the code
-    /// cap must not be above the mail cap.
+    /// Builds the limits, with the default app-wide code ration
+    /// ([`DEFAULT_APP_CODE_MAILS_PER_HOUR`]) and [`CodePolicy::Rationed`].
+    /// Every limit must be at least one, an hourly limit must not be above
+    /// the daily limit of the same subject, and the code cap must not be
+    /// above the mail cap.
     pub fn new(
         address_client_per_hour: u32,
         address_client_per_day: u32,
@@ -86,8 +121,27 @@ impl SendLimits {
                 client_per_day,
                 code_mails_per_day,
                 mails_per_address_per_day,
+                app_code_mails_per_hour: DEFAULT_APP_CODE_MAILS_PER_HOUR,
+                codes: CodePolicy::Rationed,
             })
             .ok_or(Error::InvalidPolicy)
+    }
+
+    /// Sets the app-wide ration: emails with a code per hour for the whole
+    /// application (a host setting). It must be at least one; to turn codes
+    /// off, use [`CodePolicy::LinkOnly`].
+    pub fn with_app_code_mails_per_hour(self, limit: u32) -> Result<Self, Error> {
+        (limit >= 1)
+            .then_some(Self {
+                app_code_mails_per_hour: limit,
+                ..self
+            })
+            .ok_or(Error::InvalidPolicy)
+    }
+
+    /// Sets the code policy.
+    pub fn with_code_policy(self, codes: CodePolicy) -> Self {
+        Self { codes, ..self }
     }
 
     /// Emails to one address caused by one client in one hour.
@@ -120,18 +174,39 @@ impl SendLimits {
         self.mails_per_address_per_day
     }
 
+    /// Emails with a code in one hour for the whole application.
+    pub fn app_code_mails_per_hour(self) -> u32 {
+        self.app_code_mails_per_hour
+    }
+
+    /// Whether emails may carry a code.
+    pub fn code_policy(self) -> CodePolicy {
+        self.codes
+    }
+
     /// Decides from the result of [`crate::sql::RECORD_SEND`], step 1 of
     /// [`crate::sql::issue`]: the `with_code` column of the rows that it
     /// returned, or the storage error. Only a `Send` releases the secrets of
     /// `issued`; a refusal drops them.
     ///
-    /// `[1]`: send the code and the link. `[0]`: send the link only (the
-    /// code is dropped here, and the stored challenge accepts no code).
-    /// `[]`: a limit is reached. An error, or anything else, refuses.
+    /// `[1]`: send the code and the link, unless the policy is
+    /// [`CodePolicy::LinkOnly`]. Any other single value (`[0]`, or an
+    /// unexpected one): send the link only; the code is dropped here, and
+    /// the stored challenge accepts no code. `[]`: a mail limit is reached.
+    /// An error, or more than one row, refuses.
+    ///
+    /// This function trusts the slice (review 10, N1). A host that calls
+    /// it without running the issue batch, or with a forged slice, gets
+    /// secrets that cannot sign in (no challenge row exists, or it accepts
+    /// no code), but it bypasses the mail limits. Always pass the rows of
+    /// step 1 of [`crate::sql::issue`].
     pub fn decide<E>(self, issued: IssuedChallenge, with_code: Result<&[i64], E>) -> SendDecision {
         match with_code {
             Ok([]) => SendDecision::Refuse(SendRefusal::LimitReached),
-            Ok([flag @ (0 | 1)]) => SendDecision::Send(Box::new(Delivery::new(issued, *flag == 1))),
+            Ok([flag]) => {
+                let code = *flag == 1 && self.codes == CodePolicy::Rationed;
+                SendDecision::Send(Box::new(Delivery::new(issued, code)))
+            }
             Ok(_) | Err(_) => SendDecision::Refuse(SendRefusal::LimiterUnavailable),
         }
     }
@@ -139,16 +214,19 @@ impl SendLimits {
 
 impl Default for SendLimits {
     /// 3 emails per address and client per hour and 10 per day; 10 per
-    /// client per hour and 50 per day; 10 emails with a code per address
-    /// and per principal per day; 50 emails per address per day.
+    /// client per hour and 50 per day; 3 emails with a code per address
+    /// and per principal per day; 1 000 emails with a code per hour for the
+    /// application; 50 emails per address per day; codes rationed.
     fn default() -> Self {
         Self {
             address_client_per_hour: 3,
             address_client_per_day: 10,
             client_per_hour: 10,
             client_per_day: 50,
-            code_mails_per_day: 10,
+            code_mails_per_day: 3,
             mails_per_address_per_day: 50,
+            app_code_mails_per_hour: DEFAULT_APP_CODE_MAILS_PER_HOUR,
+            codes: CodePolicy::Rationed,
         }
     }
 }

@@ -44,7 +44,7 @@ struct World<'a> {
     owner_pending: [u8; 32],
     wrong_token: String,
     pages: Vec<OnceCell<ConfirmPage>>,
-    posts: Vec<OnceCell<LinkConfirmation<'a>>>,
+    posts: Vec<OnceCell<LinkConfirmation>>,
 }
 
 #[derive(Default)]
@@ -69,7 +69,7 @@ async fn step<'a>(
                 Kind::Stranger => &world.wrong_token,
                 _ => world.owner.secrets.link_token(),
             };
-            match confirm_page(pool, "app-a", "sign-in", id, token, now).await {
+            match open_page(pool, id, token).await {
                 Some(page) => {
                     let _ = world.pages[index].set(page);
                     Stage::Post
@@ -111,7 +111,7 @@ async fn step<'a>(
             let rotation = SessionRotation {
                 new_token_digest: &digest,
                 new_csrf_state: &[1; 32],
-                requested_expires_at: now + 600,
+                lifetime: ten_minutes(),
             };
             let batch = sql::redeem(proposal, &rotation);
             let changes = run_batch(pool, &batch.statements()).await;
@@ -122,21 +122,23 @@ async fn step<'a>(
 }
 
 /// The confirm `POST` of one link request.
-fn post<'a>(world: &'a World<'a>, index: usize, kind: Kind) -> LinkConfirmation<'a> {
+fn post(world: &World<'_>, index: usize, kind: Kind) -> LinkConfirmation {
     if kind == Kind::Forger {
         let attacker = world.attacker;
         let page = world.attacker_page;
-        let (id, token) = (attacker.record.identifier(), attacker.secrets.link_token());
         // Cross-site: no cookie; the form holds the attacker's own nonce.
-        return LinkConfirmation::new(id, token, &page.principal, "", &page.nonce);
+        let token = attacker.secrets.link_token();
+        let body = form(attacker, token, &page.principal, &page.nonce);
+        return LinkConfirmation::from_post("POST", None, &body).unwrap();
     }
     let page = world.pages[index].get().unwrap();
     let token = match kind {
         Kind::OwnerLink => world.owner.secrets.link_token(),
         _ => &world.wrong_token,
     };
-    let id = world.owner.record.identifier();
-    LinkConfirmation::new(id, token, &page.principal, &page.nonce, &page.nonce)
+    let cookie = page.set_cookie.split(';').next().unwrap();
+    let body = form(world.owner, token, &page.principal, &page.nonce);
+    LinkConfirmation::from_post("POST", Some(cookie), &body).unwrap()
 }
 
 #[tokio::test]

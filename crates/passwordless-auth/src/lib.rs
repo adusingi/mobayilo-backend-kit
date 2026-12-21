@@ -20,8 +20,10 @@
 //! Modules: `keys` derives keys and computes digests, `random` generates the
 //! secrets, `record` holds the policy and the new row, `issue` creates a
 //! challenge, `reservation` holds a reserved attempt, `evaluate` compares a
-//! proof, `session` hashes tokens and checks CSRF state, `web` makes the
-//! cookie headers and checks the origin of a form, `limits` decides
+//! proof, `session` hashes tokens, checks CSRF state and bounds the session
+//! lifetime, `web` makes the cookie headers and checks the origin of a
+//! form, `request` parses the raw query, form and `Cookie` header of the
+//! confirm step, `limits` decides
 //! whether an email may be sent, [`sql`] is the storage contract.
 
 use std::time::Duration;
@@ -32,6 +34,7 @@ mod keys;
 mod limits;
 mod random;
 mod record;
+mod request;
 mod reservation;
 mod session;
 pub mod sql;
@@ -40,14 +43,21 @@ mod web;
 pub use evaluate::{ConsumeProposal, Verdict, evaluate};
 pub use issue::{Delivery, DeliverySecrets, IssuedChallenge, PendingSession, issue};
 pub use keys::ChallengeKeys;
-pub use limits::{SendDecision, SendLimits, SendRefusal};
+pub use limits::{
+    CodePolicy, DEFAULT_APP_CODE_MAILS_PER_HOUR, SendDecision, SendLimits, SendRefusal,
+};
 pub use record::{ChallengePolicy, ChallengeRecord};
 pub use reservation::{Reservation, ReservedRow};
-pub use session::{csrf_matches, session_digest};
-pub use web::{CONFIRM_COOKIE, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie};
+pub use session::{MAX_SESSION_LIFETIME, SessionLifetime, csrf_matches, session_digest};
+pub use web::{
+    CONFIRM_COOKIE_PREFIX, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie,
+};
 
 /// The default challenge lifetime: ten minutes (map decision D3).
 pub const DEFAULT_LIFETIME: Duration = Duration::from_secs(10 * 60);
+/// The longest challenge lifetime that [`ChallengePolicy::new`] accepts: one
+/// hour (review 10, N3). The send-limit bounds of the README assume it.
+pub const MAX_CHALLENGE_LIFETIME: Duration = Duration::from_secs(60 * 60);
 /// The default number of proofs compared per challenge (map decision D3).
 pub const DEFAULT_ATTEMPTS: u32 = 5;
 /// Every `now` that the host passes is Unix **seconds** below this value
@@ -69,14 +79,18 @@ pub type ProofDigest = [u8; 32];
 pub enum Error {
     /// The master key is not exactly 32 bytes, or key derivation failed.
     InvalidKey,
-    /// The lifetime is zero or too large, the attempt limit is zero, a send
-    /// limit is zero or inconsistent, or the clock value is negative, not
-    /// below [`LATEST_UNIX_SECONDS`] (for example milliseconds), or
-    /// overflows the expiry.
+    /// A challenge or session lifetime is zero or above its maximum, the
+    /// attempt limit is zero, a send limit is zero or inconsistent, or the
+    /// clock value is negative or not below [`LATEST_UNIX_SECONDS`] (for
+    /// example milliseconds).
     InvalidPolicy,
     /// An app, principal or purpose is not 1 to 255 visible ASCII bytes, or a
     /// returned row is not the row that the reservation wrote.
     InvalidScope,
+    /// A request of the link confirm flow has the wrong method, or a field
+    /// is missing, repeated or malformed (see [`sql::open_confirm`] and
+    /// [`sql::LinkConfirmation::from_post`]).
+    InvalidRequest,
     /// The operating-system random generator failed.
     Random,
 }
@@ -87,6 +101,7 @@ impl std::fmt::Display for Error {
             Self::InvalidKey => "passwordless key must contain exactly 32 bytes",
             Self::InvalidPolicy => "passwordless challenge policy is invalid",
             Self::InvalidScope => "passwordless challenge scope is invalid",
+            Self::InvalidRequest => "passwordless confirm request is invalid",
             Self::Random => "secure random generation failed",
         })
     }

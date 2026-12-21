@@ -29,14 +29,17 @@
 //! 4. **One refusal.** No reservation, a wrong proof and a lost claim all
 //!    give the same reply.
 //!
-//! 5. **Sign-out retires** a session ([`retire_session`],
-//!    [`retire_principal_sessions`]); it never deletes one.
+//! 5. **Sign-out retires** a session ([`retire_session`]); it never
+//!    deletes one. "Sign out everywhere" ([`retire_principal_sessions`]) is
+//!    one batch that retires every session of the principal and consumes
+//!    its open challenges.
 //!
 //! Time: the host binds `now` in Unix **seconds**, below
 //! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
 //! `Math.floor(Date.now() / 1000)`); a builder refuses milliseconds. The
-//! redeem claim and the sign-out read the time of the database instead, so
-//! a delayed batch cannot use a stale clock.
+//! redeem claim, the expiry of the new session (the clock of the database
+//! plus a [`crate::SessionLifetime`]) and the sign-out read the time of the
+//! database instead, so a delayed batch cannot use a stale clock.
 //!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement uses every
 //! number from 1 to its parameter count.
@@ -70,8 +73,8 @@ pub use sends::{
     RECORD_SEND, SendSubject, prune,
 };
 pub use session::{
-    RETIRE_PRINCIPAL_SESSIONS, RETIRE_SESSION, SELECT_SIGNED_IN_SESSION, retire_principal_sessions,
-    retire_session, select_signed_in_session,
+    CONSUME_PRINCIPAL_CHALLENGES, RETIRE_PRINCIPAL_SESSIONS, RETIRE_SESSION,
+    SELECT_SIGNED_IN_SESSION, retire_principal_sessions, retire_session, select_signed_in_session,
 };
 
 /// One SQL parameter value. It deliberately has no `Debug`: parameters hold
