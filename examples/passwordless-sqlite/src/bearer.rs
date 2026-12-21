@@ -1,8 +1,7 @@
 //! Session bearer secrets, their digests and small conversions.
 
 use crate::{SessionBearer, StorageError};
-use ring::digest::{SHA256, digest};
-use ring::rand::{SecureRandom, SystemRandom};
+use sha2::{Digest, Sha256};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) fn new_bearer() -> Result<SessionBearer, StorageError> {
@@ -14,16 +13,13 @@ pub(crate) fn new_bearer() -> Result<SessionBearer, StorageError> {
 
 pub(crate) fn random_hex() -> Result<String, StorageError> {
     let mut bytes = [0_u8; 32];
-    SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| StorageError::Random)?;
+    getrandom::fill(&mut bytes).map_err(|_| StorageError::Random)?;
     Ok(hex(&bytes))
 }
 
+/// SHA-256 of a session token: the only form of the token that is stored.
 pub(crate) fn session_digest(token: &[u8]) -> [u8; 32] {
-    let mut value = [0_u8; 32];
-    value.copy_from_slice(digest(&SHA256, token).as_ref());
-    value
+    Sha256::digest(token).into()
 }
 
 pub(crate) fn now_unix_seconds() -> i64 {
@@ -32,10 +28,6 @@ pub(crate) fn now_unix_seconds() -> i64 {
         .ok()
         .and_then(|value| i64::try_from(value.as_secs()).ok())
         .unwrap_or(i64::MAX)
-}
-
-pub(crate) fn as_i64(value: u64) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
 }
 
 fn hex(bytes: &[u8]) -> String {

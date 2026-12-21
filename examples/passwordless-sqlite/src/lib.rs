@@ -1,20 +1,25 @@
 //! Async SQLx/SQLite reference for atomic passwordless redemption.
 //!
 //! This is a deliberately concrete reference, not a storage trait or a
-//! production adapter. Every successful redemption uses an owned
-//! `BEGIN IMMEDIATE` transaction to consume one challenge, recheck the current
-//! browser session and authorization, retire that session, and insert exactly
-//! one replacement session with a unique authentication cause. Bearer material
-//! is returned only after an acknowledged commit.//!
-//! Modules: `store` creates the schema and inserts rows, `redeem` runs the
-//! redemption transaction, `bearer` makes and digests session secrets.
+//! production adapter. It runs the statements of `passwordless_auth::sql`
+//! on a real SQLite database, so it is the executable proof of the storage
+//! contract that a Worker uses with D1. Every successful redemption uses an
+//! owned `BEGIN IMMEDIATE` transaction to consume one challenge, check the
+//! current browser session (the browser binding), retire that session, and
+//! insert exactly one replacement session with a unique authentication
+//! cause. Sessions are stored only as SHA-256 digests of their tokens.
+//! Bearer material is returned only after an acknowledged commit.
+//!
+//! Modules: `store` creates the schema, inserts rows, records sends and
+//! emulates a D1 batch; `redeem` runs the redemption transaction; `bearer`
+//! makes and digests session secrets.
 
 mod bearer;
 mod redeem;
 mod store;
 
 pub use redeem::redeem_and_rotate;
-pub use store::{create_browser_session, initialize, insert_challenge};
+pub use store::{create_browser_session, initialize, insert_challenge, record_send, run_batch};
 
 use passwordless_auth::{Proof, Refusal};
 

@@ -10,7 +10,8 @@ publish.workspace = true
 
 [dependencies]
 passwordless-auth.workspace = true
-ring.workspace = true
+getrandom.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
 
 [dev-dependencies]
