@@ -85,3 +85,14 @@ fn r_l3_a_cancellation_applies_whatever_the_item_shape() {
     live["status"] = json!("active");
     assert!(matches!(fetch(&live), Err(Error::Unsupported)));
 }
+
+#[test]
+fn r_n3_customer_request_debug_prints_no_email() {
+    let input = CustomerRequest {
+        user_id: "user_42",
+        email: "person@example.com",
+        ownership: OWNER,
+    };
+    let printed = format!("{input:?}");
+    assert!(!printed.contains("person") && printed.contains("email_bytes: 18"));
+}

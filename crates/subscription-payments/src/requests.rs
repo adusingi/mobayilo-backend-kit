@@ -8,8 +8,8 @@ use crate::fields::{prefixed_id, provider_id};
 use crate::{Error, VERSION};
 use stripe_protocol::{Ownership, Request, ReturnOrigin, idempotency_key};
 
-#[derive(Clone, Copy, Debug)]
-/// Inputs of [`customer_request`].
+#[derive(Clone, Copy)]
+/// Inputs of [`customer_request`]. `Debug` prints the email's length only.
 pub struct CustomerRequest<'a> {
     /// The host's user id, stored as `metadata[user_id]`; also the attempt
     /// part of the idempotency key, so one user gets one customer.
@@ -18,6 +18,17 @@ pub struct CustomerRequest<'a> {
     pub email: &'a str,
     /// The ownership marker, written to the customer's metadata.
     pub ownership: Ownership<'a>,
+}
+
+impl std::fmt::Debug for CustomerRequest<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CustomerRequest")
+            .field("user_id", &self.user_id)
+            .field("email_bytes", &self.email.len())
+            .field("ownership", &self.ownership)
+            .finish()
+    }
 }
 
 /// Builds `POST /v1/customers` with the email, the user id and the marker.
