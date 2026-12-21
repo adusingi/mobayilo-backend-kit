@@ -7,6 +7,7 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 # Shared Rust crates
 
 * [Map: shared Rust crates](map.md) - Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
+* [Decisions taken for the owner on 2026-12-22](decisions.md) - The design decisions that the CTO session took while the owner was away, with the reason and the effect of each one, confirmed by the owner.
 
 ## Tickets
 

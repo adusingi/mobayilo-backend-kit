@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Decisions N1–N9 recorded in `decisions.md` and confirmed by the owner (code ration, app-wide cap, `past_due` grace, D1 and SQLite only, money records kept).
 - Ticket 10 resolved: review 08 findings closed test-first. A1 confirm page bound to its browser by a one-time nonce (needs the whole link); A2 link-only email past 10 code mails per address or principal, refused only past 50 mails; A3 redeem claim on the database clock, one batch per proposal; A4 sign-out statements; A5 guard tests; N2 separate link attempts; `now` must be seconds. Every gate passes (passwordless-auth 28, passwordless-sqlite 39, mail-delivery 36).
 
 ## 2026-12-22
