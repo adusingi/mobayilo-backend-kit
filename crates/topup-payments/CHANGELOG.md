@@ -3,12 +3,23 @@ type: Changelog
 title: topup-payments changelog
 description: Changes of the topup-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:41:35+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 14 (final reviews)
+
+`sql::SCHEMA` changed (drop and recreate the tables; no release exists yet).
+
+- Stripe's readable dispute result wins over an operator's close (F5): column
+  `topup_disputes.operator_closed`; `RESOLVE_DISPUTE` sets it; `UPSERT_DISPUTE`
+  moves an operator-closed dispute to the status of the next readable event (one
+  with a currency) and clears the mark. An unreadable event changes nothing.
+- `SELECT_REVIEW` lists purchases with an open or lost dispute, as its doc said
+  (F6); a dispute stored before the purchase was bound is now visible.
 
 ### Ticket 13 (third-round review)
 

@@ -16,6 +16,7 @@ mod exactly_once;
 mod file_db;
 mod guards;
 mod lost_recovery;
+mod operator_close;
 mod ordering;
 mod past_due;
 mod prune;
