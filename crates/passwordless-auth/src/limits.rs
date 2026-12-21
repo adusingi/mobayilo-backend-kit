@@ -43,9 +43,10 @@ pub struct SendLimits {
 /// Whether the host may send the sign-in email.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendDecision {
-    /// The send is recorded; issue the challenge and send the email.
+    /// The send is recorded and the issue batch stored the challenge; send
+    /// the email and set the pending cookie.
     Send,
-    /// Do not issue a challenge and do not send an email.
+    /// The issue batch stored no challenge; send no email.
     Refuse(SendRefusal),
 }
 
@@ -111,8 +112,9 @@ impl SendLimits {
         self.clients_per_address_per_day
     }
 
-    /// Decides from the result of [`crate::sql::record_send`]: the number of
-    /// rows that the guarded `INSERT` wrote, or the storage error.
+    /// Decides from the result of [`crate::sql::RECORD_SEND`], step 1 of
+    /// [`crate::sql::issue`]: the number of rows that the guarded `INSERT`
+    /// wrote, or the storage error.
     ///
     /// One row means the send is recorded. Zero rows means a limit is
     /// reached. An error, or any other count, refuses the request.
