@@ -3,7 +3,9 @@
 
 use crate::fields::valid_time;
 use crate::sql::{SubscriptionBatch, apply_subscription};
-use crate::{CustomerBinding, Error, FetchedSubscription, SubscriptionFact, VerifiedLifecycleEvent};
+use crate::{
+    CustomerBinding, Error, FetchedSubscription, SubscriptionFact, VerifiedLifecycleEvent,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// Why an event of this application changes nothing. Answer 2xx.
@@ -70,11 +72,19 @@ pub fn decide_lifecycle(
     {
         return Err(Error::InvalidInput);
     }
-    Ok(match decide(binding, fresh.fact(), known_prices, now, Some(event.livemode()))? {
-        Decision::Apply(batch) => LifecycleOutcome::Apply(batch),
-        Decision::Mismatch(mismatch) => LifecycleOutcome::Review(mismatch),
-        Decision::UnknownPrice => LifecycleOutcome::Ignore(LifecycleIgnore::UnknownPrice),
-    })
+    Ok(
+        match decide(
+            binding,
+            fresh.fact(),
+            known_prices,
+            now,
+            Some(event.livemode()),
+        )? {
+            Decision::Apply(batch) => LifecycleOutcome::Apply(batch),
+            Decision::Mismatch(mismatch) => LifecycleOutcome::Review(mismatch),
+            Decision::UnknownPrice => LifecycleOutcome::Ignore(LifecycleIgnore::UnknownPrice),
+        },
+    )
 }
 
 /// What the fact means for the bound row, for an event or a refresh.

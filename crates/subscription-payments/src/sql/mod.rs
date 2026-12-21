@@ -11,9 +11,9 @@
 //! The contract is for Cloudflare D1 and SQLite. PostgreSQL is not
 //! supported in this release.
 
+pub use crate::binding::CustomerQuery;
 use crate::fields::valid_time;
 use crate::{CustomerBinding, Error, SubscriptionFact};
-pub use crate::binding::CustomerQuery;
 pub use stripe_protocol::sql::{Statement, Value};
 
 mod hold;
@@ -133,25 +133,24 @@ pub(crate) fn apply_subscription(
     now: i64,
 ) -> SubscriptionBatch {
     SubscriptionBatch::new(
-
-            Statement::new(
-                UPSERT_SUBSCRIPTION,
-                vec![
-                    fact.subscription_id().into(),
-                    fact.user_id().into(),
-                    fact.customer_id().into(),
-                    fact.price_id().into(),
-                    fact.status().as_str().into(),
-                    Value::flag(fact.livemode()),
-                    fact.created().into(),
-                    fact.current_period_start().into(),
-                    fact.current_period_end().into(),
-                    Value::flag(fact.cancel_at_period_end()),
-                    Value::flag(fact.used_trial()),
-                    now.into(),
-                    binding.revision().into(),
-                ],
-            ),
+        Statement::new(
+            UPSERT_SUBSCRIPTION,
+            vec![
+                fact.subscription_id().into(),
+                fact.user_id().into(),
+                fact.customer_id().into(),
+                fact.price_id().into(),
+                fact.status().as_str().into(),
+                Value::flag(fact.livemode()),
+                fact.created().into(),
+                fact.current_period_start().into(),
+                fact.current_period_end().into(),
+                Value::flag(fact.cancel_at_period_end()),
+                Value::flag(fact.used_trial()),
+                now.into(),
+                binding.revision().into(),
+            ],
+        ),
         fact.subscription_id(),
         fact.user_id(),
     )

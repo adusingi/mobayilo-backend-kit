@@ -9,6 +9,7 @@
 )]
 
 mod binding;
+mod disputes;
 mod endpoints;
 mod exactly_once;
 mod file_db;

@@ -40,8 +40,7 @@ fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
             "mode" => wrong["livemode"] = json!(true),
             _ => unreachable!(),
         }
-        let outcome = fetch(&wrong)
-            .and_then(|fresh| decide_lifecycle(&event, &fresh, PRICES, NOW));
+        let outcome = fetch(&wrong).and_then(|fresh| decide_lifecycle(&event, &fresh, PRICES, NOW));
         assert!(
             !matches!(outcome, Ok(LifecycleOutcome::Apply(_))),
             "{mutation}: {outcome:?}"

@@ -23,7 +23,10 @@
 //!
 //! - An operator releases a held credit (an unsupported refund or dispute
 //!   shape) with [`release_charge_hold`], after checking the charge in
-//!   Stripe; [`SELECT_HELD_PURCHASES`] lists the held purchases.
+//!   Stripe; [`SELECT_HELD_PURCHASES`] lists the held purchases. The
+//!   release is refused while a dispute of the payment is open; an
+//!   operator closes a dispute that no readable event closed with
+//!   [`resolve_dispute`] (P-L3).
 //! - [`prune`] deletes old receipts; it never deletes a purchase, a
 //!   ledger entry or a refund, dispute or failed-refund row (P-M1).
 //!
@@ -41,7 +44,10 @@ mod statements;
 
 pub use plan::{Batch, Plan, insert_purchase, plan_event, plan_lookup, select_balance};
 pub use prune::{PRUNE_MIN_AGE_SECONDS, PRUNE_RECEIPTS, prune};
-pub use review::{ChargeReview, RELEASE_CHARGE_HOLD, SELECT_HELD_PURCHASES, release_charge_hold};
+pub use review::{
+    ChargeReview, DisputeReview, RELEASE_CHARGE_HOLD, RESOLVE_DISPUTE, SELECT_HELD_PURCHASES,
+    release_charge_hold, resolve_dispute,
+};
 pub use schema::SCHEMA;
 pub use statements::{
     APPLY_SESSION, FLAG_PAYMENT, FLAG_SESSION_MISMATCH, INSERT_PURCHASE, MARK_UNSUPPORTED,

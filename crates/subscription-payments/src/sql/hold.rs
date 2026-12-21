@@ -33,10 +33,7 @@ pub(crate) fn hold_subscription(binding: &CustomerBinding) -> SubscriptionBatch 
     SubscriptionBatch::new(
         Statement::new(
             HOLD_SUBSCRIPTION,
-            vec![
-                binding.subscription_id().into(),
-                binding.revision().into(),
-            ],
+            vec![binding.subscription_id().into(), binding.revision().into()],
         ),
         binding.subscription_id(),
         binding.user_id(),

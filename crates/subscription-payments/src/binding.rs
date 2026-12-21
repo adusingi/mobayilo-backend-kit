@@ -70,8 +70,14 @@ impl CustomerQuery {
             text(column("subscription_id")).as_deref() == Some(&*self.subscription_id);
         let user_id = text(column("user_id")).filter(|user| provider_id(user));
         let livemode = integer(column("livemode")).filter(|flag| matches!(flag, 0 | 1));
-        let revision = integer(column("revision")).filter(|count| (0..=MAX_SAFE_INTEGER).contains(count));
-        match (same_customer && same_subscription, user_id, livemode, revision) {
+        let revision =
+            integer(column("revision")).filter(|count| (0..=MAX_SAFE_INTEGER).contains(count));
+        match (
+            same_customer && same_subscription,
+            user_id,
+            livemode,
+            revision,
+        ) {
             (true, Some(user_id), Some(livemode), Some(revision)) => Ok(CustomerBinding {
                 customer_id: self.customer_id,
                 subscription_id: self.subscription_id,

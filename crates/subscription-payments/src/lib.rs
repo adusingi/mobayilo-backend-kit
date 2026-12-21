@@ -39,6 +39,7 @@ pub mod sql;
 pub use access::{
     Access, MAX_PAST_DUE_GRACE_DAYS, PastDuePolicy, StoredSubscription, access, duplicates,
 };
+pub use binding::{CustomerBinding, PendingLookup, subscription_lookup_request};
 pub use checkout::{
     CheckoutAction, CheckoutAttempt, CheckoutPlan, CheckoutSessionFact, CompleteHistory,
     CustomerAction, SessionStatus, plan_checkout, plan_customer,
@@ -48,7 +49,6 @@ pub use event::{
     verify_subscription_event,
 };
 pub use fact::{Status, SubscriptionFact};
-pub use binding::{CustomerBinding, PendingLookup, subscription_lookup_request};
 pub use lifecycle::{LifecycleIgnore, LifecycleOutcome, Mismatch, decide_lifecycle};
 pub use lookup::{
     FetchedSubscription, SubscriptionPage, parse_subscription_from_own_stripe_call,
