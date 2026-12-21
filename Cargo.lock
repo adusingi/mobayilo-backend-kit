@@ -836,6 +836,7 @@ dependencies = [
  "sha2 0.10.9",
  "sqlx",
  "stripe-protocol",
+ "subscription-payments",
  "tokio",
  "topup-payments",
 ]

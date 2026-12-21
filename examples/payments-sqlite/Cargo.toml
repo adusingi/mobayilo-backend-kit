@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 stripe-protocol.workspace = true
+subscription-payments = { path = "../../crates/subscription-payments" }
 topup-payments = { path = "../../crates/topup-payments" }
 sqlx.workspace = true
 

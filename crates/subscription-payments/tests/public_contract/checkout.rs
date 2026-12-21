@@ -8,10 +8,11 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     historical_trial_value["trial_start"] = json!(NOW - 9_000);
     historical_trial_value["trial_end"] = json!(NOW - 100);
     let historical_trial = parse(&historical_trial_value);
-    let history = CompleteHistory::after_last_page(vec![historical_trial], 1, false).unwrap();
+    let history = super::history(vec![historical_trial]);
     let action = plan_checkout(CheckoutPlan {
         beta_access: false,
-        local: None,
+        local: &[],
+        trial_used_by_user: false,
         history: Some(&history),
         attempt: None,
         now: NOW,
@@ -24,10 +25,11 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     };
     assert!(!request.body.contains("trial_period_days"));
 
-    let empty = CompleteHistory::after_last_page(vec![], 1, false).unwrap();
+    let empty = super::history(vec![]);
     let first_use = plan_checkout(CheckoutPlan {
         beta_access: false,
-        local: None,
+        local: &[],
+        trial_used_by_user: false,
         history: Some(&empty),
         attempt: None,
         now: NOW,
@@ -50,7 +52,8 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     assert_eq!(
         plan_checkout(CheckoutPlan {
             beta_access: false,
-            local: None,
+            local: &[],
+            trial_used_by_user: false,
             history: Some(&empty),
             attempt: Some(&attempt),
             now: NOW,
@@ -64,7 +67,8 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     assert_eq!(
         plan_checkout(CheckoutPlan {
             beta_access: false,
-            local: None,
+            local: &[],
+            trial_used_by_user: false,
             history: Some(&empty),
             attempt: Some(&attempt),
             now: NOW,
@@ -84,7 +88,8 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     assert!(matches!(
         plan_checkout(CheckoutPlan {
             beta_access: false,
-            local: None,
+            local: &[],
+        trial_used_by_user: false,
             history: Some(&empty),
             attempt: Some(&attempt),
             now: NOW,
@@ -105,7 +110,8 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     assert_eq!(
         plan_checkout(CheckoutPlan {
             beta_access: false,
-            local: None,
+            local: &[],
+            trial_used_by_user: false,
             history: Some(&empty),
             attempt: Some(&attempt),
             now: NOW,
@@ -119,7 +125,8 @@ fn checkout_trial_history_retry_and_session_lifecycle_are_durable() {
     attempt.provider_session.as_mut().unwrap().status = SessionStatus::Expired;
     let replacement = plan_checkout(CheckoutPlan {
         beta_access: false,
-        local: None,
+        local: &[],
+        trial_used_by_user: false,
         history: Some(&empty),
         attempt: Some(&attempt),
         now: NOW,
@@ -136,7 +143,7 @@ fn matching_terminal_completed_checkout_can_be_replaced_without_another_trial() 
     local_value["trial_start"] = json!(NOW - 9_000);
     local_value["trial_end"] = json!(NOW - 100);
     let local = parse(&local_value);
-    let history = CompleteHistory::after_last_page(vec![local.clone()], 1, false).unwrap();
+    let history = super::history(vec![local.clone()]);
     let canonical = checkout_request(checkout(None, "attempt_previous")).unwrap();
     let attempt = CheckoutAttempt {
         request_id: "attempt_previous".into(),
@@ -152,7 +159,8 @@ fn matching_terminal_completed_checkout_can_be_replaced_without_another_trial() 
 
     let action = plan_checkout(CheckoutPlan {
         beta_access: false,
-        local: Some(&local),
+        local: &[StoredSubscription::from(&local)],
+        trial_used_by_user: false,
         history: Some(&history),
         attempt: Some(&attempt),
         now: NOW,
@@ -170,7 +178,7 @@ fn matching_terminal_completed_checkout_can_be_replaced_without_another_trial() 
 #[test]
 fn unconfirmed_or_different_completed_checkout_awaits_confirmation() {
     let local = parse(&subscription("sub_previous", "canceled", NOW - 10_000));
-    let history = CompleteHistory::after_last_page(vec![local.clone()], 1, false).unwrap();
+    let history = super::history(vec![local.clone()]);
     let canonical = checkout_request(checkout(None, "attempt_replacement")).unwrap();
     let mut attempt = CheckoutAttempt {
         request_id: "attempt_replacement".into(),
@@ -189,7 +197,8 @@ fn unconfirmed_or_different_completed_checkout_awaits_confirmation() {
         assert_eq!(
             plan_checkout(CheckoutPlan {
                 beta_access: false,
-                local: Some(&local),
+                local: &[StoredSubscription::from(&local)],
+                trial_used_by_user: false,
                 history: Some(&history),
                 attempt: Some(&attempt),
                 now: NOW,

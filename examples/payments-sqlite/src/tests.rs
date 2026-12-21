@@ -11,6 +11,7 @@
 mod binding;
 mod exactly_once;
 mod refunds;
+mod subscriptions;
 
 use crate::{initialize, run, run_batch};
 use hmac::{Hmac, Mac};
@@ -194,6 +195,9 @@ async fn memory_db() -> SqlitePool {
 
 async fn prepare(pool: &SqlitePool) {
     initialize(pool, sql::SCHEMA).await.unwrap();
+    initialize(pool, subscription_payments::sql::SCHEMA)
+        .await
+        .unwrap();
     crate::insert_purchase(pool, &purchase()).await.unwrap();
 }
 
