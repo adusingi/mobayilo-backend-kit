@@ -3,7 +3,7 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T07:53:20+09:00" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
 ---
 
 # mobayilo-backend-kit
@@ -15,8 +15,8 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** before the first release. The contracts are frozen for the first release,
-but no version tag exists yet.
+**Status:** first release, tag `v0.1.0`. Supported databases: Cloudflare D1 and SQLite.
+PostgreSQL support is the next work.
 
 ## Crates
 
@@ -33,7 +33,7 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.1.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
