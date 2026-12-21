@@ -20,7 +20,7 @@ fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str, io::Error> {
         .ok_or_else(|| invalid(format!("missing string {key}")))
 }
 
-fn dokomaps_grants_access(status: Status) -> bool {
+fn example_grants_access(status: Status) -> bool {
     matches!(status, Status::Active | Status::Trialing)
 }
 
@@ -152,7 +152,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "trial_end": fact.trial_end,
                         "current_period_end": fact.current_period_end,
                         "cancel_at_period_end": fact.cancel_at_period_end,
-                        "grants_access": dokomaps_grants_access(fact.status)
+                        "grants_access": example_grants_access(fact.status)
                     })),
                 ),
                 LifecycleEffect::RecordOnly(reason) => {
