@@ -1,0 +1,50 @@
+# cargo-deny policy for the Rust workspace (docs/rust-crates/map.md, quality
+# gates). Run it with `cargo deny check`.
+
+[graph]
+# Check every target that a consumer can build, Worker builds included.
+all-features = true
+
+[advisories]
+# Any RustSec advisory (vulnerability, unmaintained, unsound) fails the check;
+# yanked crates fail too. Add an `ignore` entry only with an issue link and a
+# date to remove it.
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Only licences that a dependency of the workspace needs today. Add one only
+# when a new dependency needs it, and record the reason here.
+allow = [
+    "MIT",          # this workspace (license.workspace) and most dependencies
+    "Apache-2.0",   # most dependencies (dual MIT OR Apache-2.0), ring
+    "ISC",          # ring (Apache-2.0 AND ISC), untrusted
+    "BSD-3-Clause", # subtle (constant-time comparison)
+    "Unicode-3.0",  # unicode-ident, icu_* (via url and idna)
+    "Zlib",         # foldhash (via hashbrown, used by sqlx in the example)
+    # webpki-roots: the Mozilla root certificates, a data licence; needed by
+    # reqwest with rustls for the `native` feature of mail-delivery.
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.93
+
+[licenses.private]
+# The workspace members have `publish = false`; still check their licence.
+ignore = false
+
+[bans]
+# Two versions of one crate cost build time and Wasm size; report them but do
+# not fail, because they come from upstream crates.
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between workspace members have no version; that is fine.
+allow-wildcard-paths = true
+
+[sources]
+# Only crates.io. No git dependencies, no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

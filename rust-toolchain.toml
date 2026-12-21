@@ -1,0 +1,7 @@
+# Toolchain for the Rust workspace. It is also the MSRV (`rust-version` in
+# Cargo.toml): CI builds and tests only with this version.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"
