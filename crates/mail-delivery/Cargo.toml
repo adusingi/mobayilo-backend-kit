@@ -1,24 +1,27 @@
 [package]
 name = "mail-delivery"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.99"
-publish = false
+description = "Prepares one transactional email request for the ZeptoMail HTTP API and classifies the response; optional native HTTPS transport."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [features]
 default = []
 native = ["dep:reqwest", "dep:tokio"]
 
 [dependencies]
-reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-webpki-roots"], optional = true }
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
-sha2 = "=0.10.9"
-tokio = { version = "=1.54.1", features = ["time"], optional = true }
+reqwest = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["time"], optional = true }
 
 [dev-dependencies]
-passwordless-email = { path = "../passwordless-email" }
-tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "time"] }
+passwordless-email.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true

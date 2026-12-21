@@ -1,16 +1,20 @@
 [package]
 name = "topup-payments"
-version = "0.1.0"
-edition = "2024"
-publish = false
+description = "Runtime-neutral lifecycle contracts for one-time Stripe credit top-ups."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [dependencies]
-stripe-protocol = { path = "../stripe-protocol" }
+stripe-protocol.workspace = true
 
 [dev-dependencies]
-hmac = "=0.12.1"
-serde_json = "=1.0.154"
-sha2 = "=0.10.9"
+hmac.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

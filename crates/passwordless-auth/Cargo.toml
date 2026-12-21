@@ -1,13 +1,16 @@
 [package]
 name = "passwordless-auth"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.99"
-publish = false
+description = "Passwordless sign-in challenges: a six-digit code and a link token, kept only as keyed digests, with compare-and-swap transition proposals."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [dependencies]
-ring = "=0.17.14"
-subtle = "=2.6.1"
+ring.workspace = true
+subtle.workspace = true
 
 [lints]
 workspace = true

@@ -1,17 +1,20 @@
 [package]
 name = "passwordless-sqlite"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.99"
-publish = false
+description = "Reference SQLx/SQLite transaction for atomic passwordless redemption with passwordless-auth."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [dependencies]
-passwordless-auth = { path = "../../crates/passwordless-auth" }
-ring = "=0.17.14"
-sqlx = { version = "=0.9.0", default-features = false, features = ["runtime-tokio", "sqlite"] }
+passwordless-auth.workspace = true
+ring.workspace = true
+sqlx.workspace = true
 
 [dev-dependencies]
-tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true
