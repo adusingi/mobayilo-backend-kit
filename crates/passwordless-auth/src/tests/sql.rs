@@ -1,7 +1,7 @@
 //! Every statement of the storage contract binds exactly its parameters.
 
 use super::*;
-use crate::sql::{self, SessionRotation, Statement};
+use crate::sql::{self, SendSubject, SessionRotation, Statement};
 
 /// The highest `?N` in the SQL text.
 fn highest_parameter(sql: &str) -> usize {
@@ -39,79 +39,93 @@ fn assert_binds(statement: &Statement<'_>) {
 #[test]
 fn every_builder_binds_every_numbered_parameter() {
     let key = keys(40);
-    let (record, _) = issue(
-        &key,
-        ChallengePolicy::default(),
-        "app-a",
-        "user-1",
-        "sign-in",
-        1_000,
-    )
-    .unwrap();
-    let Transition::Invalid {
-        expected_revision, ..
-    } = evaluate(
-        &key,
-        &record,
-        "app-a",
-        "sign-in",
-        record.identifier(),
-        Proof::Code("abc"),
-        1_001,
-    )
-    else {
-        panic!("a malformed code is a wrong attempt");
-    };
-    let (other, secrets) = issue(
-        &key,
-        ChallengePolicy::default(),
-        "app-a",
-        "user-1",
-        "sign-in",
-        1_000,
-    )
-    .unwrap();
-    let Transition::Proven(proposal) = evaluate(
-        &key,
-        &other,
-        "app-a",
-        "sign-in",
-        other.identifier(),
-        Proof::Code(secrets.code()),
-        1_001,
-    ) else {
+    let (record, secrets, pending) = issued(&key);
+    let Verdict::Proven(proposal) = try_code(&key, &record, secrets.code(), 1_001) else {
         panic!("the right code is proven");
     };
     let digest = [1_u8; 32];
     let rotation = SessionRotation {
-        current_token_digest: &digest,
         new_token_digest: &digest,
         new_csrf_state: &digest,
         requested_expires_at: 2_000,
     };
-    let mut statements: Vec<Statement<'_>> = Vec::new();
-    statements.extend(sql::issue(&record, 1_000));
-    statements.push(sql::select_challenge(
+    let send = SendSubject {
+        limits: SendLimits::default(),
+        address_digest: &digest,
+        client_digest: &digest,
+    };
+    let pending_digest = session_digest(pending.token());
+    let code = sql::reserve_code("app-a", "sign-in", &pending_digest, "123456", 1_001).unwrap();
+    let link = sql::reserve_link(
         "app-a",
         "sign-in",
         record.identifier(),
-    ));
-    statements.push(sql::record_wrong_attempt(&record, expected_revision, 1_001));
-    statements.extend(sql::redeem(&other, &proposal, &rotation));
-    statements.push(sql::insert_browser_session(
-        "app-a", "user-1", &digest, &digest, true, 2_000,
-    ));
-    statements.push(sql::select_signed_in_session("app-a", &digest, 1_001));
-    statements.push(sql::record_send(
-        SendLimits::default(),
-        "app-a",
-        &digest,
-        &digest,
-        1_000,
-    ));
-    statements.extend(sql::prune(1_000));
-    assert_eq!(statements.len(), 13);
-    for statement in &statements {
+        "ab",
+        "user-1",
+        1_001,
+    )
+    .unwrap();
+    let mut statements: Vec<&Statement<'_>> = Vec::new();
+    let issue_first = sql::issue(&record, &send, Some(&digest), 1_000);
+    let issue_again = sql::issue(&record, &send, None, 1_000);
+    let link_target = sql::select_link_target("app-a", "sign-in", record.identifier(), 1_001);
+    let redeem = sql::redeem(&proposal, &rotation);
+    let signed_in = sql::select_signed_in_session("app-a", &digest, 1_001);
+    let prune = sql::prune(1_000);
+    statements.extend(issue_first.iter().chain(&issue_again));
+    statements.extend([code.statement(), link.statement(), &link_target, &signed_in]);
+    statements.extend(redeem.iter().chain(&prune));
+    assert_eq!(statements.len(), 6 + 4 + 3 + prune.len());
+    for statement in statements {
         assert_binds(statement);
     }
+}
+
+/// Every statement of the contract that writes or returns rows.
+const STATEMENTS: &[&str] = &[
+    sql::RECORD_SEND,
+    sql::SUPERSEDE_CHALLENGES,
+    sql::INSERT_CHALLENGE,
+    sql::RESERVE_CODE_ATTEMPT,
+    sql::RESERVE_LINK_ATTEMPT,
+    sql::SELECT_LINK_TARGET,
+    sql::CONSUME_CHALLENGE,
+    sql::INSERT_SIGNED_IN_SESSION,
+    sql::INSERT_AUTHENTICATION_CAUSE,
+    sql::SELECT_SIGNED_IN_SESSION,
+    sql::PRUNE_CHALLENGES,
+    sql::PRUNE_SENDS,
+];
+
+#[test]
+fn only_a_reservation_counts_an_attempt_and_none_takes_one_back() {
+    for statement in STATEMENTS {
+        let counts = statement.matches("attempts = ").count();
+        let increments = statement.matches("attempts = attempts + 1").count();
+        assert_eq!(counts, increments, "only increments: {statement}");
+        let is_reservation =
+            *statement == sql::RESERVE_CODE_ATTEMPT || *statement == sql::RESERVE_LINK_ATTEMPT;
+        assert_eq!(increments == 1, is_reservation, "{statement}");
+        if is_reservation {
+            assert!(statement.contains("AND attempts < attempt_limit"));
+            assert!(statement.contains("reservation = ?"));
+        }
+    }
+}
+
+#[test]
+fn only_a_reservation_returns_a_proof_digest() {
+    for statement in STATEMENTS {
+        let returns_digest = statement
+            .split("RETURNING")
+            .nth(1)
+            .is_some_and(|returned| returned.contains("_digest AS digest"))
+            || (statement.starts_with("SELECT")
+                && (statement.contains("code_digest") || statement.contains("link_digest")));
+        let is_reservation =
+            *statement == sql::RESERVE_CODE_ATTEMPT || *statement == sql::RESERVE_LINK_ATTEMPT;
+        assert_eq!(returns_digest, is_reservation, "{statement}");
+    }
+    assert!(sql::RESERVE_CODE_ATTEMPT.contains("session_digest = ?3"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("principal = ?4"));
 }

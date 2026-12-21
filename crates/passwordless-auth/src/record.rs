@@ -1,11 +1,9 @@
-//! The challenge policy and the persistable challenge row.
+//! The challenge policy and the new challenge row.
 
-use crate::issue::validate_scope;
-use crate::random::valid_identifier;
 use crate::{DEFAULT_ATTEMPTS, DEFAULT_LIFETIME, Error, ProofDigest};
 use std::time::Duration;
 
-/// Expiry and failed-attempt policy copied into each durable record.
+/// Expiry and attempt policy copied into each durable record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChallengePolicy {
     lifetime: Duration,
@@ -14,7 +12,7 @@ pub struct ChallengePolicy {
 
 impl ChallengePolicy {
     /// Builds a policy. The lifetime must be at least one second (and fit in
-    /// `i64` seconds) and the failed-attempt limit at least one.
+    /// `i64` seconds) and the attempt limit at least one.
     pub fn new(lifetime: Duration, attempts: u32) -> Result<Self, Error> {
         if lifetime.as_secs() == 0 || lifetime.as_secs() > i64::MAX as u64 || attempts == 0 {
             return Err(Error::InvalidPolicy);
@@ -22,12 +20,13 @@ impl ChallengePolicy {
         Ok(Self { lifetime, attempts })
     }
 
-    /// Time from issue to expiry.
+    /// Time from issue to expiry. It is also the life of the pending session.
     pub fn lifetime(self) -> Duration {
         self.lifetime
     }
 
-    /// Number of failed proofs allowed before the challenge is refused.
+    /// Number of proofs that may be compared for one challenge. Every
+    /// presented proof uses one, right or wrong (see [`crate::sql::reserve_code`]).
     pub fn attempts(self) -> u32 {
         self.attempts
     }
@@ -42,64 +41,26 @@ impl Default for ChallengePolicy {
     }
 }
 
-/// The complete persistable challenge row. It intentionally has no `Debug`:
-/// keyed digests should not be copied into ordinary logs.
+/// A new challenge row, as [`crate::issue`] makes it, for
+/// [`crate::sql::issue`]. It intentionally has no `Debug`: keyed digests
+/// should not be copied into ordinary logs.
+///
+/// There is no way to load a row back into this type: the only way to
+/// compare a proof is a reservation ([`crate::sql::reserve_code`],
+/// [`crate::sql::reserve_link`]).
 pub struct ChallengeRecord {
     pub(crate) app: String,
     pub(crate) principal: String,
     pub(crate) purpose: String,
     pub(crate) identifier: String,
-    pub(crate) revision: u64,
     pub(crate) code_digest: ProofDigest,
     pub(crate) link_digest: ProofDigest,
+    pub(crate) session_digest: [u8; 32],
     pub(crate) expires_at: i64,
-    pub(crate) attempts: u32,
     pub(crate) attempt_limit: u32,
-    pub(crate) consumed_at: Option<i64>,
 }
 
 impl ChallengeRecord {
-    /// Restores a row loaded from durable storage. Invalid or inconsistent rows
-    /// are rejected rather than becoming usable proof records.
-    #[allow(clippy::too_many_arguments)]
-    pub fn restore(
-        app: String,
-        principal: String,
-        purpose: String,
-        identifier: String,
-        revision: u64,
-        code_digest: ProofDigest,
-        link_digest: ProofDigest,
-        expires_at: i64,
-        attempts: u32,
-        attempt_limit: u32,
-        consumed_at: Option<i64>,
-    ) -> Result<Self, Error> {
-        validate_scope(&app)?;
-        validate_scope(&principal)?;
-        validate_scope(&purpose)?;
-        if !valid_identifier(&identifier)
-            || attempt_limit == 0
-            || attempts > attempt_limit
-            || expires_at <= 0
-        {
-            return Err(Error::InvalidScope);
-        }
-        Ok(Self {
-            app,
-            principal,
-            purpose,
-            identifier,
-            revision,
-            code_digest,
-            link_digest,
-            expires_at,
-            attempts,
-            attempt_limit,
-            consumed_at,
-        })
-    }
-
     /// The application scope.
     pub fn app(&self) -> &str {
         &self.app
@@ -115,14 +76,10 @@ impl ChallengeRecord {
         &self.purpose
     }
 
-    /// The random challenge id: a lowercase UUID version 4.
+    /// The random challenge id: a lowercase UUID version 4. It is part of
+    /// the link only; the code form does not need it.
     pub fn identifier(&self) -> &str {
         &self.identifier
-    }
-
-    /// The compare-and-swap revision; every accepted transition increments it.
-    pub fn revision(&self) -> u64 {
-        self.revision
     }
 
     /// The keyed digest of the code (see [`ProofDigest`]).
@@ -135,23 +92,19 @@ impl ChallengeRecord {
         &self.link_digest
     }
 
+    /// SHA-256 of the pending-session token of the browser that asked: the
+    /// browser binding of the code (see [`crate::session_digest`]).
+    pub fn session_digest(&self) -> &[u8; 32] {
+        &self.session_digest
+    }
+
     /// Expiry in Unix seconds; a proof at or after it is refused.
     pub fn expires_at(&self) -> i64 {
         self.expires_at
     }
 
-    /// Failed proofs recorded so far.
-    pub fn attempts(&self) -> u32 {
-        self.attempts
-    }
-
-    /// Failed proofs allowed, copied from the policy at issue.
+    /// Proofs that may be compared, copied from the policy at issue.
     pub fn attempt_limit(&self) -> u32 {
         self.attempt_limit
-    }
-
-    /// When the challenge was consumed, in Unix seconds; `None` while unused.
-    pub fn consumed_at(&self) -> Option<i64> {
-        self.consumed_at
     }
 }

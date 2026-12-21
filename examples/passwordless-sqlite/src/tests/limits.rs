@@ -1,8 +1,34 @@
 //! The send limits on real SQLite: per address, per client, fail closed.
 
 use super::*;
-use crate::record_send;
-use passwordless_auth::{SendDecision, SendLimits, SendRefusal};
+use passwordless_auth::{SendDecision, SendRefusal};
+
+/// The issue batch for `address` from `client` at `at`, as a decision.
+async fn record_send(
+    pool: &SqlitePool,
+    keys: &ChallengeKeys,
+    limits: SendLimits,
+    app: &str,
+    address: &str,
+    client: &str,
+    at: i64,
+) -> SendDecision {
+    let request = IssueRequest {
+        app,
+        principal: address,
+        purpose: "sign-in",
+        policy: ChallengePolicy::default(),
+        limits,
+        address,
+        client,
+        previous_pending_token: None,
+        now: at,
+    };
+    match issue_challenge(pool, keys, &request).await {
+        Ok(_) => SendDecision::Send,
+        Err(refusal) => SendDecision::Refuse(refusal),
+    }
+}
 
 #[tokio::test]
 async fn address_and_client_limits_are_separate_and_counted_per_hour() {
@@ -116,4 +142,33 @@ async fn the_send_log_holds_no_address_or_client() {
     .await
     .unwrap();
     assert_eq!(found, 0);
+}
+
+#[tokio::test]
+async fn a_refused_send_issues_no_challenge() {
+    let fixture = Fixture::new("send-issue").await;
+    let limits = SendLimits::new(1, 1, 10, 10).unwrap();
+    let now = 1_000_000;
+    let key = keys();
+    let send = || {
+        record_send(
+            &fixture.first,
+            &key,
+            limits,
+            "app-a",
+            "a@example.com",
+            "c",
+            now,
+        )
+    };
+    assert_eq!(send().await, SendDecision::Send);
+    assert_eq!(
+        send().await,
+        SendDecision::Refuse(SendRefusal::LimitReached)
+    );
+    let challenges: i64 = sqlx::query_scalar("SELECT count(*) FROM passwordless_challenges")
+        .fetch_one(&fixture.first)
+        .await
+        .unwrap();
+    assert_eq!(challenges, 1, "the refused request wrote no challenge");
 }

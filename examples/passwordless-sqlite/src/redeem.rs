@@ -1,23 +1,26 @@
-//! The redemption transaction: consume one challenge and rotate the session.
+//! One redemption as three D1 units: reserve, compare, redeem batch.
 //!
-//! It runs the statements of `passwordless_auth::sql` in one `BEGIN
-//! IMMEDIATE` transaction. A D1 host sends the same four redeem statements
-//! as one `batch`; see `store::run_batch` and the batch tests.
+//! No transaction spans the units: the reservation commits on its own, so a
+//! counted attempt stays counted whatever happens later. The redeem batch
+//! runs in one `BEGIN IMMEDIATE` transaction, as a D1 `batch` does.
 
-use crate::bearer::{decode_hex, new_bearer, now_unix_seconds, session_digest};
+use crate::bearer::{decode_hex, new_bearer, now_unix_seconds};
 use crate::store::bound;
-use crate::{RedeemOutcome, RedeemRequest, StorageError};
+use crate::{Presented, RedeemOutcome, RedeemRequest};
 use passwordless_auth::sql::{self, SessionRotation};
-use passwordless_auth::{ChallengeKeys, ChallengeRecord, Refusal, Transition, evaluate};
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
+use passwordless_auth::{ChallengeKeys, ReservedRow, Verdict, evaluate, session_digest};
+use sqlx::sqlite::SqliteRow;
+use sqlx::{Row, SqlitePool};
 
-/// Authoritatively consumes a proof and rotates a currently authorized session.
+/// Redeems a code or a link and, on success, returns a new session bearer.
 pub async fn redeem_and_rotate(
     pool: &SqlitePool,
     keys: &ChallengeKeys,
     request: RedeemRequest<'_>,
 ) -> RedeemOutcome {
-    redeem_inner(pool, keys, request, TestHook::None).await
+    redeem_inner(pool, keys, request, TestHook::None)
+        .await
+        .unwrap_or(RedeemOutcome::Refused)
 }
 
 /// Fault-injection points for the rollback and cancellation tests. Outside
@@ -37,207 +40,101 @@ pub(crate) enum TestHook {
     },
 }
 
+/// `None` is a refusal; [`redeem_and_rotate`] gives every refusal the same
+/// outcome.
 pub(crate) async fn redeem_inner(
     pool: &SqlitePool,
     keys: &ChallengeKeys,
     request: RedeemRequest<'_>,
     hook: TestHook,
-) -> RedeemOutcome {
+) -> Option<RedeemOutcome> {
     // Outside tests `TestHook` has only `None`; this irrefutable match states it.
     #[cfg(not(test))]
     let TestHook::None = hook;
-    // Pool::begin_with owns its acquired connection for the Transaction's life.
-    let mut tx = match pool.begin_with("BEGIN IMMEDIATE").await {
-        Ok(tx) => tx,
-        Err(_) => return RedeemOutcome::Unavailable,
-    };
-    let fresh_now = now_unix_seconds();
-    let record =
-        match load_challenge(&mut tx, request.app, request.purpose, request.challenge_id).await {
-            Ok(Some(record)) => record,
-            Ok(None) => return RedeemOutcome::Refused(Refusal::ScopeMismatch),
-            Err(_) => return RedeemOutcome::Unavailable,
-        };
-    match evaluate(
-        keys,
-        &record,
-        request.app,
-        request.purpose,
-        request.challenge_id,
-        request.proof,
-        fresh_now,
-    ) {
-        Transition::Refused(reason) => RedeemOutcome::Refused(reason),
-        Transition::Invalid {
-            expected_revision,
-            next_attempts,
-            ..
+    let (app, purpose) = (request.app, request.purpose);
+    let pending_digest;
+    let reserve = match request.presented {
+        Presented::Code {
+            pending_token,
+            code,
         } => {
-            let updated = bound(&sql::record_wrong_attempt(
-                &record,
-                expected_revision,
-                fresh_now,
-            ))
-            .fetch_optional(&mut *tx)
-            .await;
-            let attempts = match updated {
-                Ok(Some(row)) => row.try_get::<i64, _>("attempts").ok(),
-                _ => None,
-            };
-            if attempts != Some(i64::from(next_attempts)) {
-                return RedeemOutcome::Contended;
-            }
-            if record.expires_at() <= now_unix_seconds() {
-                return RedeemOutcome::Refused(Refusal::Expired);
-            }
-            match tx.commit().await {
-                Ok(()) => RedeemOutcome::InvalidProof {
-                    attempts: next_attempts,
-                },
-                Err(_) => RedeemOutcome::CommitUnknown,
-            }
+            pending_digest = session_digest(pending_token);
+            sql::reserve_code(app, purpose, &pending_digest, code, now_unix_seconds())
         }
-        Transition::Proven(proposal) => {
-            let bearer = match new_bearer() {
-                Ok(value) => value,
-                Err(_) => return RedeemOutcome::Unavailable,
-            };
-            let Some(new_csrf_state) = decode_hex(&bearer.csrf) else {
-                return RedeemOutcome::Unavailable;
-            };
-            let new_token_digest = session_digest(bearer.token.as_bytes());
-            let current_token_digest = session_digest(request.current_session_token.as_bytes());
-            let rotation = SessionRotation {
-                current_token_digest: &current_token_digest,
-                new_token_digest: &new_token_digest,
-                new_csrf_state: &new_csrf_state,
-                requested_expires_at: request.requested_session_expires_at,
-            };
-            let [consume, insert, cause, retire] = sql::redeem(&record, &proposal, &rotation);
-            match bound(&consume).fetch_optional(&mut *tx).await {
-                Ok(Some(_)) => {}
-                Ok(None) => {
-                    return classify_lost_claim(&mut tx, &record, &current_token_digest, fresh_now)
-                        .await;
-                }
-                Err(_) => return RedeemOutcome::Unavailable,
-            }
-            #[cfg(test)]
-            if matches!(&hook, TestHook::FailAfterConsumption) {
-                return RedeemOutcome::Unavailable;
-            }
-            let replacement_expiry = match bound(&insert).fetch_optional(&mut *tx).await {
-                Ok(Some(row)) => match row.try_get::<i64, _>("expires_at") {
-                    Ok(value) => value,
-                    Err(_) => return RedeemOutcome::Unavailable,
-                },
-                Ok(None) => return RedeemOutcome::AuthorizationDenied,
-                Err(_) => return RedeemOutcome::Unavailable,
-            };
-            if !matches!(bound(&cause).execute(&mut *tx).await, Ok(result) if result.rows_affected() == 1)
-            {
-                return RedeemOutcome::Contended;
-            }
-            #[cfg(test)]
-            if matches!(&hook, TestHook::FailAfterSessionInsert) {
-                return RedeemOutcome::Unavailable;
-            }
-            if !matches!(bound(&retire).execute(&mut *tx).await, Ok(result) if result.rows_affected() == 1)
-            {
-                return RedeemOutcome::AuthorizationDenied;
-            }
-            // This fresh read occurs after every write and possible lock wait.
-            // The replacement expiry is at most the current session's expiry.
-            let final_now = now_unix_seconds();
-            if record.expires_at() <= final_now || replacement_expiry <= final_now {
-                return RedeemOutcome::Refused(Refusal::Expired);
-            }
-            #[cfg(test)]
-            if let TestHook::PauseBeforeCommit { reached, release } = hook {
-                let _ = reached.send(());
-                release.notified().await;
-            }
-            match tx.commit().await {
-                Ok(()) => RedeemOutcome::Authenticated(bearer),
-                Err(_) => RedeemOutcome::CommitUnknown,
-            }
-        }
+        Presented::Link {
+            challenge_id,
+            token,
+            shown_principal,
+        } => sql::reserve_link(
+            app,
+            purpose,
+            challenge_id,
+            token,
+            shown_principal,
+            now_unix_seconds(),
+        ),
     }
-}
-
-/// The claim matched no row. Tells a missing browser binding apart from a
-/// lost race, for the reply only; the transaction is rolled back either way.
-async fn classify_lost_claim(
-    tx: &mut Transaction<'_, Sqlite>,
-    record: &ChallengeRecord,
-    current_token_digest: &[u8; 32],
-    now: i64,
-) -> RedeemOutcome {
-    let binding = sqlx::query(
-        r#"SELECT 1 FROM browser_sessions
-           WHERE app = ?1 AND principal = ?2 AND token_digest = ?3 AND authorized = 1
-             AND retired_at IS NULL AND expires_at > ?4"#,
-    )
-    .bind(record.app())
-    .bind(record.principal())
-    .bind(current_token_digest.to_vec())
-    .bind(now)
-    .fetch_optional(&mut **tx)
-    .await;
-    match binding {
-        Ok(Some(_)) => RedeemOutcome::Contended,
-        Ok(None) => RedeemOutcome::AuthorizationDenied,
-        Err(_) => RedeemOutcome::Unavailable,
-    }
-}
-
-async fn load_challenge(
-    tx: &mut Transaction<'_, Sqlite>,
-    app: &str,
-    purpose: &str,
-    identifier: &str,
-) -> Result<Option<ChallengeRecord>, StorageError> {
-    let row = bound(&sql::select_challenge(app, purpose, identifier))
-        .fetch_optional(&mut **tx)
+    .ok()?;
+    // Unit 1: the reservation, committed on its own. No row: nothing to compare.
+    let row = bound(reserve.statement())
+        .fetch_optional(pool)
         .await
-        .map_err(|_| StorageError::Unavailable)?;
-    let Some(row) = row else {
-        return Ok(None);
+        .ok()??;
+    let reservation = reserve.reserved(reserved_row(&row)?).ok()?;
+    // Compare, with a clock read after the reservation returned.
+    let Verdict::Proven(proposal) = evaluate(keys, reservation, now_unix_seconds()) else {
+        return None;
     };
-    let code: Vec<u8> = row
-        .try_get("code_digest")
-        .map_err(|_| StorageError::InvalidRecord)?;
-    let link: Vec<u8> = row
-        .try_get("link_digest")
-        .map_err(|_| StorageError::InvalidRecord)?;
-    let revision: i64 = row
-        .try_get("revision")
-        .map_err(|_| StorageError::InvalidRecord)?;
-    let attempts: i64 = row
-        .try_get("attempts")
-        .map_err(|_| StorageError::InvalidRecord)?;
-    let attempt_limit: i64 = row
-        .try_get("attempt_limit")
-        .map_err(|_| StorageError::InvalidRecord)?;
-    ChallengeRecord::restore(
-        row.try_get("app")
-            .map_err(|_| StorageError::InvalidRecord)?,
-        row.try_get("principal")
-            .map_err(|_| StorageError::InvalidRecord)?,
-        row.try_get("purpose")
-            .map_err(|_| StorageError::InvalidRecord)?,
-        row.try_get("identifier")
-            .map_err(|_| StorageError::InvalidRecord)?,
-        u64::try_from(revision).map_err(|_| StorageError::InvalidRecord)?,
-        code.try_into().map_err(|_| StorageError::InvalidRecord)?,
-        link.try_into().map_err(|_| StorageError::InvalidRecord)?,
-        row.try_get("expires_at")
-            .map_err(|_| StorageError::InvalidRecord)?,
-        u32::try_from(attempts).map_err(|_| StorageError::InvalidRecord)?,
-        u32::try_from(attempt_limit).map_err(|_| StorageError::InvalidRecord)?,
-        row.try_get("consumed_at")
-            .map_err(|_| StorageError::InvalidRecord)?,
-    )
-    .map(Some)
-    .map_err(|_| StorageError::InvalidRecord)
+    let bearer = new_bearer().ok()?;
+    let new_csrf_state = decode_hex(&bearer.csrf)?;
+    let new_token_digest = session_digest(&bearer.token);
+    let rotation = SessionRotation {
+        new_token_digest: &new_token_digest,
+        new_csrf_state: &new_csrf_state,
+        requested_expires_at: request.requested_session_expires_at,
+    };
+    let [consume, insert, cause] = sql::redeem(&proposal, &rotation);
+    // Unit 2: the redeem batch, as one transaction.
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.ok()?;
+    let claimed = bound(&consume).fetch_optional(&mut *tx).await.ok()??;
+    let challenge_expiry: i64 = claimed.try_get("expires_at").ok()?;
+    #[cfg(test)]
+    if matches!(&hook, TestHook::FailAfterConsumption) {
+        return None;
+    }
+    let inserted = bound(&insert).fetch_optional(&mut *tx).await.ok()??;
+    let session_expiry: i64 = inserted.try_get("expires_at").ok()?;
+    let caused = bound(&cause).execute(&mut *tx).await.ok()?;
+    if caused.rows_affected() != 1 {
+        return None;
+    }
+    #[cfg(test)]
+    if matches!(&hook, TestHook::FailAfterSessionInsert) {
+        return None;
+    }
+    // A fresh clock after every write and possible lock wait.
+    let final_now = now_unix_seconds();
+    if challenge_expiry <= final_now || session_expiry <= final_now {
+        return None;
+    }
+    #[cfg(test)]
+    if let TestHook::PauseBeforeCommit { reached, release } = hook {
+        let _ = reached.send(());
+        release.notified().await;
+    }
+    tx.commit().await.ok()?;
+    Some(RedeemOutcome::Authenticated(bearer))
+}
+
+/// Reads the columns that the reservation statements return.
+pub(crate) fn reserved_row(row: &SqliteRow) -> Option<ReservedRow> {
+    Some(ReservedRow {
+        identifier: row.try_get("identifier").ok()?,
+        principal: row.try_get("principal").ok()?,
+        digest: row.try_get("digest").ok()?,
+        expires_at: row.try_get("expires_at").ok()?,
+        attempts: row.try_get("attempts").ok()?,
+        attempt_limit: row.try_get("attempt_limit").ok()?,
+        reservation: row.try_get("reservation").ok()?,
+    })
 }

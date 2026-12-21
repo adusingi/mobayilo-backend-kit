@@ -3,14 +3,18 @@
 /// The tables and indexes, for a D1 migration or a SQLite start-up.
 ///
 /// - `passwordless_challenges`: one row per challenge, with keyed digests
-///   only. `claim_digest` is the token digest of the session that a
-///   redemption created; it links the statements of one redemption batch.
-/// - `browser_sessions`: sessions by SHA-256 digest of the token (never the
-///   token). A row with `authenticated_at IS NULL` is the pending session of
-///   a browser that asked for a code; it is the browser binding.
+///   only. `session_digest` is the SHA-256 of the asking browser's pending
+///   token: the browser binding, and the pending session itself (there is
+///   no pending row in `browser_sessions`). `reservation` is the marker of
+///   the last reserved attempt. `claim_digest` is the token digest of the
+///   session that a redemption created; it links the statements of one
+///   redemption batch.
+/// - `browser_sessions`: signed-in sessions by SHA-256 digest of the token
+///   (never the token).
 /// - `authentication_causes`: at most one session per challenge.
 /// - `passwordless_sends`: the send log for [`crate::SendLimits`], by keyed
-///   digest of the address and of the client (never the raw values).
+///   digest of the address and of the client (never the raw values), with
+///   the challenge that each send issued.
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS passwordless_challenges (
     app TEXT NOT NULL,
@@ -20,15 +24,15 @@ CREATE TABLE IF NOT EXISTS passwordless_challenges (
     revision INTEGER NOT NULL,
     code_digest BLOB NOT NULL CHECK(length(code_digest) = 32),
     link_digest BLOB NOT NULL CHECK(length(link_digest) = 32),
+    session_digest BLOB NOT NULL UNIQUE CHECK(length(session_digest) = 32),
     expires_at INTEGER NOT NULL,
-    attempts INTEGER NOT NULL,
-    attempt_limit INTEGER NOT NULL,
+    attempts INTEGER NOT NULL CHECK(attempts >= 0 AND attempts <= attempt_limit),
+    attempt_limit INTEGER NOT NULL CHECK(attempt_limit >= 1),
     consumed_at INTEGER,
     claim_digest BLOB UNIQUE CHECK(claim_digest IS NULL OR length(claim_digest) = 32),
+    reservation INTEGER,
     PRIMARY KEY(app, purpose, identifier)
 );
-CREATE INDEX IF NOT EXISTS passwordless_challenges_pending
-    ON passwordless_challenges(app, purpose, principal) WHERE consumed_at IS NULL;
 CREATE TABLE IF NOT EXISTS browser_sessions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     app TEXT NOT NULL,
@@ -38,7 +42,7 @@ CREATE TABLE IF NOT EXISTS browser_sessions (
     authorized INTEGER NOT NULL CHECK(authorized IN (0, 1)),
     expires_at INTEGER NOT NULL,
     retired_at INTEGER,
-    authenticated_at INTEGER
+    authenticated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS authentication_causes (
     app TEXT NOT NULL,
@@ -50,10 +54,13 @@ CREATE TABLE IF NOT EXISTS passwordless_sends (
     app TEXT NOT NULL,
     address_digest BLOB NOT NULL CHECK(length(address_digest) = 32),
     client_digest BLOB NOT NULL CHECK(length(client_digest) = 32),
-    sent_at INTEGER NOT NULL
+    sent_at INTEGER NOT NULL,
+    challenge_id TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS passwordless_sends_address
     ON passwordless_sends(app, address_digest, sent_at);
 CREATE INDEX IF NOT EXISTS passwordless_sends_client
     ON passwordless_sends(app, client_digest, sent_at);
+CREATE INDEX IF NOT EXISTS passwordless_sends_challenge
+    ON passwordless_sends(app, challenge_id);
 "#;

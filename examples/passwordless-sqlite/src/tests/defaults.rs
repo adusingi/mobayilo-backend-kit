@@ -1,97 +1,64 @@
 //! The D3 defaults on real SQLite, issue supersession and token digests.
 
 use super::*;
-use crate::bearer::session_digest;
 use crate::{RedeemOutcome, redeem_and_rotate};
-use passwordless_auth::Refusal;
+use passwordless_auth::session_digest;
 
 #[tokio::test]
 async fn five_wrong_attempts_then_the_right_code_creates_no_session() {
     let fixture = Fixture::new("five-attempts").await;
-    let now = now_unix_seconds();
-    let (record, secrets) = issue(
-        &keys(),
-        ChallengePolicy::default(),
-        "app-a",
-        "principal-a",
-        "sign-in",
-        now,
-    )
-    .unwrap();
-    insert_challenge(&fixture.first, &record).await.unwrap();
-    let session = create_browser_session(&fixture.first, "app-a", "principal-a", true, now + 600)
-        .await
-        .unwrap();
-    let wrong = if secrets.code() == "000000" {
-        "000001"
-    } else {
-        "000000"
-    };
+    let issued = ask(&fixture.first, "principal-a", ChallengePolicy::default()).await;
+    let wrong = wrong_code(issued.secrets.code(), 0);
     for expected in 1..=5 {
-        let outcome = redeem_and_rotate(
-            &fixture.first,
-            &keys(),
-            request(&record, Proof::Code(wrong), &session),
-        )
-        .await;
-        assert!(
-            matches!(outcome, RedeemOutcome::InvalidProof { attempts } if attempts == expected)
-        );
+        let outcome = redeem_and_rotate(&fixture.first, &keys(), code(&issued, &wrong)).await;
+        assert!(matches!(outcome, RedeemOutcome::Refused));
+        assert_eq!(attempts(&fixture.first, &issued).await, expected);
     }
-    for proof in [
-        Proof::Code(secrets.code()),
-        Proof::Link(secrets.link_token()),
+    for request in [
+        code(&issued, issued.secrets.code()),
+        link(&issued, "principal-a"),
     ] {
-        let outcome =
-            redeem_and_rotate(&fixture.second, &keys(), request(&record, proof, &session)).await;
-        assert!(matches!(
-            outcome,
-            RedeemOutcome::Refused(Refusal::AttemptsExhausted)
-        ));
+        let outcome = redeem_and_rotate(&fixture.second, &keys(), request).await;
+        assert!(matches!(outcome, RedeemOutcome::Refused));
     }
-    assert_eq!(counts(&fixture.first, &record).await, (0, 1, 0));
+    assert_eq!(attempts(&fixture.first, &issued).await, 5);
+    assert_eq!(counts(&fixture.first, &issued).await, (0, 0, 0));
 }
 
 #[tokio::test]
-async fn a_new_challenge_supersedes_the_pending_one() {
+async fn asking_again_from_the_same_browser_supersedes_its_challenge() {
     let fixture = Fixture::new("supersede").await;
-    let (old, old_secrets, session) = prepared(&fixture, Duration::from_secs(60)).await;
-    let (new, new_secrets) = issue(
+    let old = prepared(&fixture, Duration::from_secs(60)).await;
+    let new = issue_challenge(
+        &fixture.first,
         &keys(),
-        ChallengePolicy::default(),
-        "app-a",
-        "principal-a",
-        "sign-in",
-        now_unix_seconds(),
+        &IssueRequest {
+            app: "app-a",
+            principal: "principal-a",
+            purpose: "sign-in",
+            policy: ChallengePolicy::default(),
+            limits: SendLimits::default(),
+            address: "principal-a",
+            client: "client-1",
+            previous_pending_token: Some(old.pending.token()),
+            now: now_unix_seconds(),
+        },
     )
+    .await
+    .ok()
     .unwrap();
-    insert_challenge(&fixture.first, &new).await.unwrap();
-    let stale = redeem_and_rotate(
-        &fixture.first,
-        &keys(),
-        request(&old, Proof::Code(old_secrets.code()), &session),
-    )
-    .await;
-    assert!(matches!(stale, RedeemOutcome::Refused(Refusal::Consumed)));
-    let fresh = redeem_and_rotate(
-        &fixture.first,
-        &keys(),
-        request(&new, Proof::Code(new_secrets.code()), &session),
-    )
-    .await;
+    let stale = redeem_and_rotate(&fixture.first, &keys(), link(&old, "principal-a")).await;
+    assert!(matches!(stale, RedeemOutcome::Refused));
+    let fresh = redeem_and_rotate(&fixture.first, &keys(), code(&new, new.secrets.code())).await;
     assert!(matches!(fresh, RedeemOutcome::Authenticated(_)));
 }
 
 #[tokio::test]
-async fn sessions_are_stored_only_as_token_digests() {
+async fn sessions_and_pending_cookies_are_stored_only_as_token_digests() {
     let fixture = Fixture::new("digests").await;
-    let (record, secrets, session) = prepared(&fixture, Duration::from_secs(60)).await;
-    let RedeemOutcome::Authenticated(bearer) = redeem_and_rotate(
-        &fixture.first,
-        &keys(),
-        request(&record, Proof::Link(secrets.link_token()), &session),
-    )
-    .await
+    let issued = prepared(&fixture, Duration::from_secs(60)).await;
+    let RedeemOutcome::Authenticated(bearer) =
+        redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await
     else {
         panic!("the link signs in");
     };
@@ -100,42 +67,34 @@ async fn sessions_are_stored_only_as_token_digests() {
             .fetch_all(&fixture.first)
             .await
             .unwrap();
-    assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0].0, session_digest(session.token().as_bytes()));
-    assert_eq!(rows[0].1, None, "the pending session is not signed in");
-    assert_eq!(rows[1].0, session_digest(bearer.token().as_bytes()));
-    assert!(rows[1].1.is_some(), "the new session is signed in");
-    for (digest, _) in &rows {
-        assert_ne!(digest.as_slice(), bearer.token().as_bytes());
-        assert_ne!(digest.as_slice(), session.token().as_bytes());
-    }
+    assert_eq!(
+        rows.len(),
+        1,
+        "no pending row: the challenge is the pending session"
+    );
+    assert_eq!(rows[0].0, session_digest(bearer.token()));
+    assert!(rows[0].1.is_some(), "the new session is signed in");
+    assert_ne!(rows[0].0.as_slice(), bearer.token().as_bytes());
+    let pending: Vec<u8> = sqlx::query_scalar("SELECT session_digest FROM passwordless_challenges")
+        .fetch_one(&fixture.first)
+        .await
+        .unwrap();
+    assert_eq!(pending, session_digest(issued.pending.token()));
+    assert_ne!(pending.as_slice(), issued.pending.token().as_bytes());
 }
 
 #[tokio::test]
-async fn a_code_from_another_browser_is_refused() {
+async fn a_code_from_another_browser_is_refused_without_a_comparison() {
     let fixture = Fixture::new("binding").await;
-    let (record, secrets, _asking_browser) = prepared(&fixture, Duration::from_secs(60)).await;
-    let other_browser = create_browser_session(
-        &fixture.first,
-        "app-a",
-        "principal-b",
-        true,
-        now_unix_seconds() + 600,
-    )
-    .await
-    .unwrap();
+    let issued = prepared(&fixture, Duration::from_secs(60)).await;
+    let other_browser = ask(&fixture.first, "principal-b", ChallengePolicy::default()).await;
     let outcome = redeem_and_rotate(
         &fixture.first,
         &keys(),
-        request(&record, Proof::Code(secrets.code()), &other_browser),
+        with_browser(other_browser.pending.token(), issued.secrets.code()),
     )
     .await;
-    assert!(matches!(outcome, RedeemOutcome::AuthorizationDenied));
-    let consumed: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM passwordless_challenges WHERE consumed_at IS NOT NULL",
-    )
-    .fetch_one(&fixture.first)
-    .await
-    .unwrap();
-    assert_eq!(consumed, 0);
+    assert!(matches!(outcome, RedeemOutcome::Refused));
+    assert_eq!(counts(&fixture.first, &issued).await, (0, 0, 0));
+    assert_eq!(attempts(&fixture.first, &issued).await, 0, "never compared");
 }

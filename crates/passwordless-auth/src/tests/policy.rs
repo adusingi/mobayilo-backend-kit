@@ -3,35 +3,6 @@
 use super::*;
 use crate::random::{code_from_sample, generate_code};
 
-fn issued(key: &ChallengeKeys) -> (ChallengeRecord, DeliverySecrets) {
-    issue(
-        key,
-        ChallengePolicy::default(),
-        "app-a",
-        "user-1",
-        "sign-in",
-        1_000,
-    )
-    .unwrap()
-}
-
-fn with_attempts(record: &ChallengeRecord, attempts: u32) -> ChallengeRecord {
-    ChallengeRecord::restore(
-        record.app.clone(),
-        record.principal.clone(),
-        record.purpose.clone(),
-        record.identifier.clone(),
-        u64::from(attempts),
-        record.code_digest,
-        record.link_digest,
-        record.expires_at,
-        attempts,
-        record.attempt_limit,
-        None,
-    )
-    .unwrap()
-}
-
 #[test]
 fn default_policy_is_ten_minutes_and_five_attempts() {
     let policy = ChallengePolicy::default();
@@ -42,66 +13,39 @@ fn default_policy_is_ten_minutes_and_five_attempts() {
 #[test]
 fn five_wrong_attempts_then_even_the_right_code_is_refused() {
     let key = keys(20);
-    let (record, secrets) = issued(&key);
+    let (record, secrets, _) = issued(&key);
     let wrong = if secrets.code() == "000000" {
         "000001"
     } else {
         "000000"
     };
-    let mut current = with_attempts(&record, 0);
-    for expected in 1..=5 {
-        match evaluate(
-            &key,
-            &current,
-            "app-a",
-            "sign-in",
-            record.identifier(),
-            Proof::Code(wrong),
-            1_001,
-        ) {
-            Transition::Invalid { next_attempts, .. } => assert_eq!(next_attempts, expected),
-            _ => panic!("a wrong code must count one attempt"),
-        }
-        current = with_attempts(&record, expected);
-    }
-    for proof in [
-        Proof::Code(secrets.code()),
-        Proof::Link(secrets.link_token()),
-    ] {
+    let reserve = |code| {
+        crate::sql::reserve_code("app-a", "sign-in", record.session_digest(), code, 1_001).unwrap()
+    };
+    for attempts in 1..=5 {
+        let slot = reserve(wrong);
+        let returned = row(&slot, &record, false, attempts);
         assert!(matches!(
-            evaluate(
-                &key,
-                &current,
-                "app-a",
-                "sign-in",
-                record.identifier(),
-                proof,
-                1_001
-            ),
-            Transition::Refused(Refusal::AttemptsExhausted)
+            evaluate(&key, slot.reserved(returned).unwrap(), 1_001),
+            Verdict::Refused
         ));
     }
+    // The guarded UPDATE returns no sixth row; a forged sixth row is refused
+    // before any comparison, even with the right code.
+    let slot = reserve(secrets.code());
+    let returned = row(&slot, &record, false, 6);
+    assert_eq!(slot.reserved(returned).err(), Some(Error::InvalidScope));
 }
 
 #[test]
 fn the_last_second_works_and_the_expiry_second_is_refused() {
     let key = keys(21);
-    let (record, secrets) = issued(&key);
+    let (record, secrets, _) = issued(&key);
     assert_eq!(record.expires_at(), 1_600);
-    let at = |now| {
-        evaluate(
-            &key,
-            &record,
-            "app-a",
-            "sign-in",
-            record.identifier(),
-            Proof::Code(secrets.code()),
-            now,
-        )
-    };
-    assert!(matches!(at(1_599), Transition::Proven(_)));
-    assert!(matches!(at(1_600), Transition::Refused(Refusal::Expired)));
-    assert!(matches!(at(1_601), Transition::Refused(Refusal::Expired)));
+    let at = |now| try_code(&key, &record, secrets.code(), now);
+    assert!(matches!(at(1_599), Verdict::Proven(_)));
+    assert!(matches!(at(1_600), Verdict::Refused));
+    assert!(matches!(at(1_601), Verdict::Refused));
 }
 
 #[test]
@@ -134,23 +78,18 @@ fn generated_codes_are_six_ascii_digits_and_spread_over_the_range() {
 }
 
 #[test]
-fn a_restored_row_cannot_claim_more_attempts_than_its_limit() {
+fn a_reserved_row_cannot_claim_more_attempts_than_its_limit() {
     let key = keys(22);
-    let (record, _) = issued(&key);
-    assert!(
-        ChallengeRecord::restore(
-            record.app.clone(),
-            record.principal.clone(),
-            record.purpose.clone(),
-            record.identifier.clone(),
-            0,
-            record.code_digest,
-            record.link_digest,
-            record.expires_at,
-            6,
-            5,
-            None,
-        )
-        .is_err()
-    );
+    let (record, secrets, _) = issued(&key);
+    let slot = crate::sql::reserve_code(
+        "app-a",
+        "sign-in",
+        record.session_digest(),
+        secrets.code(),
+        1_001,
+    )
+    .unwrap();
+    let mut returned = row(&slot, &record, false, 6);
+    returned.attempt_limit = 5;
+    assert!(slot.reserved(returned).is_err());
 }

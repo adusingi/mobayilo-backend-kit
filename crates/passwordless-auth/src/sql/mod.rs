@@ -5,34 +5,45 @@
 //! with its parameters in the right order. A host runs them with its own
 //! driver: `D1Database::prepare(..).bind(..)` and `batch` on a Worker, or a
 //! SQLite transaction. The `passwordless-sqlite` example runs each one on a
-//! real SQLite database.
+//! real SQLite database, and models D1 (no interactive transaction).
 //!
-//! The rules that make the contract safe:
+//! The rules that make the contract safe, also on D1, where each statement
+//! or batch is one atomic unit and other requests run between units:
 //!
-//! - Every change to a challenge is one guarded `UPDATE`. Its `WHERE` clause
-//!   repeats every check of [`crate::evaluate`] (revision, not consumed, not
-//!   expired, attempts left), so a stale read can never authorize a write.
-//! - Redemption is one atomic unit: [`redeem`] returns four statements that
-//!   the host runs as ONE D1 `batch` (or in one SQLite transaction). The
-//!   later statements select the claim that the first one wrote, so they do
-//!   nothing when the claim fails, and the batch needs no branch.
-//! - The send limits are one guarded `INSERT` ([`record_send`]).
+//! 1. **Issue** is one batch ([`issue`]): the send limit, the supersede and
+//!    the insert. A refused send issues nothing.
+//! 2. **Reserve, then compare.** A proof is compared only on a
+//!    [`crate::Reservation`], and only [`Reserve::reserved`] makes one, from
+//!    the row of a guarded `UPDATE … SET attempts = attempts + 1 … WHERE
+//!    attempts < attempt_limit … RETURNING` ([`reserve_code`],
+//!    [`reserve_link`]). Each slot is one increment that no statement takes
+//!    back, so at most `attempt_limit` proofs are ever compared. The browser
+//!    binding is in the `WHERE` clause, so a proof from another browser is
+//!    never compared.
+//! 3. **Redeem** is one atomic batch ([`redeem`]): the claim, then the
+//!    session insert and its cause, which select the claim that the first
+//!    statement wrote, so they do nothing when the claim fails.
+//! 4. **One refusal.** No reservation, a wrong proof and a lost claim all
+//!    give the same reply.
 //!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement uses every
 //! number from 1 to its parameter count.
 
 mod challenge;
+mod reserve;
 mod schema;
 mod sends;
 
 pub use challenge::{
-    CONSUME_CHALLENGE, INSERT_AUTHENTICATION_CAUSE, INSERT_BROWSER_SESSION, INSERT_CHALLENGE,
-    INSERT_SIGNED_IN_SESSION, RECORD_WRONG_ATTEMPT, RETIRE_BROWSER_SESSION, SELECT_CHALLENGE,
-    SELECT_SIGNED_IN_SESSION, SUPERSEDE_CHALLENGES, SessionRotation, insert_browser_session, issue,
-    record_wrong_attempt, redeem, select_challenge, select_signed_in_session,
+    CONSUME_CHALLENGE, INSERT_AUTHENTICATION_CAUSE, INSERT_CHALLENGE, INSERT_SIGNED_IN_SESSION,
+    SELECT_LINK_TARGET, SELECT_SIGNED_IN_SESSION, SUPERSEDE_CHALLENGES, SessionRotation, issue,
+    redeem, select_link_target, select_signed_in_session,
+};
+pub use reserve::{
+    RESERVE_CODE_ATTEMPT, RESERVE_LINK_ATTEMPT, Reserve, reserve_code, reserve_link,
 };
 pub use schema::SCHEMA;
-pub use sends::{PRUNE_CHALLENGES, PRUNE_SENDS, RECORD_SEND, prune, record_send};
+pub use sends::{PRUNE_CHALLENGES, PRUNE_SENDS, RECORD_SEND, SendSubject, prune};
 
 /// One SQL parameter value. It deliberately has no `Debug`: parameters hold
 /// keyed digests and session state.
@@ -40,7 +51,7 @@ pub use sends::{PRUNE_CHALLENGES, PRUNE_SENDS, RECORD_SEND, prune, record_send};
 pub enum Value<'a> {
     /// SQL `NULL`.
     Null,
-    /// A 64-bit integer (Unix seconds, counters, revisions).
+    /// A 64-bit integer (Unix seconds, counters, markers).
     Integer(i64),
     /// UTF-8 text (app, purpose, principal, challenge id).
     Text(&'a str),
@@ -68,10 +79,4 @@ impl<'a> Statement<'a> {
     pub fn params(&self) -> &[Value<'a>] {
         &self.params
     }
-}
-
-/// Converts a revision for SQL. A revision above `i64::MAX` cannot occur (it
-/// grows by one per transition); if it did, the guard would match no row.
-pub(crate) fn revision(value: u64) -> i64 {
-    i64::try_from(value).unwrap_or(-1)
 }
