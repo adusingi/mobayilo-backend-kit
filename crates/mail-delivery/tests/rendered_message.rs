@@ -1,3 +1,11 @@
+//! Consumer test: the sign-in email of `passwordless-email` fits one provider request.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails loudly on an unexpected error; that is the intent"
+)]
+
 use mail_delivery::{MailConfig, Message, PROVIDER_ENDPOINT};
 use passwordless_email::{Branding, SignIn, render};
 
