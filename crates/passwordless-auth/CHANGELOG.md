@@ -3,7 +3,7 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:46:56+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:32:56+09:00" }
 ---
 
 # Changelog
@@ -11,6 +11,13 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:46:56+09:00" 
 ## Unreleased
 
 The contract is frozen for the first release (README, "Contract status").
+
+### Changed (final review 12, ticket 14)
+
+- **The code policy is given once (L2).** `SendLimits::decide(self, issued, rows)`
+  is replaced by `IssuedChallenge::decide(self, rows)`, which takes no limits: the
+  `SendLimits` of the `SendSubject` that built the issue batch are the only source
+  of the code policy. A second, different value no longer compiles.
 
 ### Changed (security review 10, ticket 12)
 

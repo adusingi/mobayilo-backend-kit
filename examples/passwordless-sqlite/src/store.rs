@@ -120,7 +120,7 @@ pub async fn issue_challenge(
     };
     let previous = request.previous_pending_token.map(session_digest);
     let with_code = issue_batch(pool, &sql::issue(new.record(), &send, previous.as_ref())).await;
-    match request.limits.decide(new, with_code.as_deref()) {
+    match new.decide(with_code.as_deref()) {
         SendDecision::Send(delivery) => {
             let (record, secrets, pending) = delivery.into_parts();
             Ok(Issued {

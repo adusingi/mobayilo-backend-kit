@@ -3,7 +3,7 @@
 //! This crate generates a six-digit code, an independent 256-bit link token
 //! and a pending-session token for the asking browser, while retaining only
 //! keyed digests in [`ChallengeRecord`]. Only a send decision
-//! ([`SendLimits::decide`]) releases the secrets. A proof is compared only
+//! ([`IssuedChallenge::decide`]) releases the secrets. A proof is compared only
 //! on a reserved attempt ([`Reservation`]): the host first runs a guarded
 //! `UPDATE` that counts the attempt, then [`evaluate`] compares, then one
 //! atomic batch consumes the challenge and creates the session. So at most

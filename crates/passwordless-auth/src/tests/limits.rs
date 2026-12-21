@@ -12,7 +12,7 @@ fn decide(with_code: Result<&[i64], &str>) -> SendDecision {
         "sign-in",
         1_000,
     );
-    SendLimits::default().decide(new.unwrap(), with_code)
+    new.unwrap().decide(with_code)
 }
 
 fn refusal(decision: SendDecision) -> Option<SendRefusal> {
@@ -56,7 +56,10 @@ fn only_one_returned_row_allows_a_send_and_it_says_whether_a_code_goes() {
 }
 
 #[test]
-fn m1_the_link_only_policy_drops_the_code_even_on_a_row_with_code() {
+fn m1_the_link_only_policy_acts_in_the_batch_and_decide_follows_its_row() {
+    // L2 (review 12): the policy is given once, in the `SendSubject` of the
+    // issue batch. With `LinkOnly` the batch binds a code ration of 0, so
+    // step 1 returns `[0]`, and `[0]` is a link-only email.
     let new = issue(
         &keys(33),
         ChallengePolicy::default(),
@@ -64,9 +67,22 @@ fn m1_the_link_only_policy_drops_the_code_even_on_a_row_with_code() {
         "user-1",
         "sign-in",
         1_000,
-    );
-    let limits = SendLimits::default().with_code_policy(CodePolicy::LinkOnly);
-    let SendDecision::Send(delivery) = limits.decide::<()>(new.unwrap(), Ok(&[1])) else {
+    )
+    .unwrap();
+    let digest = [1_u8; 32];
+    let link_only = crate::sql::SendSubject {
+        limits: SendLimits::default().with_code_policy(CodePolicy::LinkOnly),
+        address_digest: &digest,
+        client_digest: &digest,
+    };
+    let batch = crate::sql::issue(new.record(), &link_only, None);
+    let code_limits: Vec<bool> = [10, 12]
+        .into_iter()
+        .map(|index| matches!(batch[0].params()[index], crate::sql::Value::Integer(0)))
+        .collect();
+    assert_eq!(code_limits, [true, true], "?11 and ?13 bind 0");
+    drop(batch);
+    let SendDecision::Send(delivery) = new.decide::<()>(Ok(&[0])) else {
         panic!("one row is a send");
     };
     assert!(delivery.secrets().code().is_none());

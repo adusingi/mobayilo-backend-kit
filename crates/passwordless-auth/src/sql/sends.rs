@@ -15,7 +15,7 @@ use crate::{ChallengeRecord, Error, SendLimits};
 /// and per principal per day, `?12` mails per address per day, `?13` code
 /// mails of the whole app per hour. With [`crate::CodePolicy::LinkOnly`]
 /// the builder binds 0 for `?11` and `?13`, so no send carries a code.
-/// Returns `with_code`: no row means "refuse"; see [`SendLimits::decide`].
+/// Returns `with_code`: no row means "refuse"; see [`crate::IssuedChallenge::decide`].
 pub const RECORD_SEND: &str = "INSERT INTO passwordless_sends \
 (app, address_digest, client_digest, principal_digest, sent_at, challenge_id, with_code) \
 SELECT ?1, ?2, ?3, ?6, ?4, ?5, \
