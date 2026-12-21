@@ -6,7 +6,7 @@ use ring::hmac;
 use subtle::ConstantTimeEq;
 
 const MASTER_BYTES: usize = 32;
-const KEY_SALT: &[u8] = b"mobayilo.passwordless-auth.v1";
+const KEY_SALT: &[u8] = b"passwordless-auth.v1";
 const CODE_KEY_INFO: &[u8] = b"email-code-proof";
 const LINK_KEY_INFO: &[u8] = b"email-link-proof";
 const DIGEST_DOMAIN: &[u8] = b"passwordless-auth/challenge/v1\0";

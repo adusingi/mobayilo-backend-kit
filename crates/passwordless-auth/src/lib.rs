@@ -25,7 +25,7 @@ pub use record::{ChallengePolicy, ChallengeRecord};
 /// The default challenge lifetime: ten minutes.
 pub const DEFAULT_LIFETIME: Duration = Duration::from_secs(10 * 60);
 /// The default number of failed proof attempts allowed.
-pub const DEFAULT_ATTEMPTS: u32 = 12;
+pub const DEFAULT_ATTEMPTS: u32 = 5;
 /// A keyed SHA-256 proof digest stored by the host.
 ///
 /// It is an HMAC-SHA256 over a domain tag, the length-prefixed app, purpose,
