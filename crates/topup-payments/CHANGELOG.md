@@ -3,12 +3,28 @@ type: Changelog
 title: topup-payments changelog
 description: Changes of the topup-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 13 (third-round review)
+
+The contract is frozen for the first release. No release exists yet: drop and
+recreate every table made by an earlier contract (`sql::SCHEMA` changed). From the
+first release on, every schema change comes with a numbered migration.
+
+- `sql::prune` deletes receipts only. Removed `PRUNE_FOREIGN_CHARGES`,
+  `PRUNE_FOREIGN_DISPUTES` and `PRUNE_FOREIGN_REFUND_FAILURES`: a refund stored
+  before its purchase is bound is never pruned (P-M1).
+- `topup_disputes.currency` and `amount_minor` may be NULL; an unreadable dispute
+  is stored as `open` (named `unknown_<event id>` without an id). `UPSERT_DISPUTE`
+  fills in a missing currency and amount (P-L3).
+- `RELEASE_CHARGE_HOLD` refuses while a dispute of the payment is open and returns
+  `payment_id` when it released. Added `sql::RESOLVE_DISPUTE`, `sql::DisputeReview`
+  and `sql::resolve_dispute`. `SELECT_HELD_PURCHASES` returns `open_disputes` (P-L3).
 
 ### Ticket 11 (second-round review)
 

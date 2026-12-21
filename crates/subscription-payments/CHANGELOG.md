@@ -3,12 +3,42 @@ type: Changelog
 title: subscription-payments changelog
 description: Changes of the subscription-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:27:11+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 13 (third-round review)
+
+The contract is frozen for the first release. No release exists yet: drop and
+recreate every table made by an earlier contract (`sql::SCHEMA` changed). From the
+first release on, every schema change comes with a numbered migration.
+
+- `past_due_since` is the database clock of the write that first stores
+  `past_due`; it stays through every state that does not pay and only a stored
+  `active` or `trialing` clears it (P-M2). `StoredSubscription::from(&fact)` sets
+  it to `None`.
+- The revision is opaque (P-L1): `sql::select_customer` returns
+  `Result<CustomerQuery, Error>`; `CustomerQuery::binding(column)` reads its row
+  into `CustomerBinding` (no lifetime, private fields, getters, with
+  `subscription_id`). `SELECT_CUSTOMER` returns `subscription_id`.
+  `subscription_lookup_request(binding) -> PendingLookup`;
+  `parse_subscription_from_own_stripe_call(raw, &pending, ownership)`;
+  `FetchedSubscription::binding`; `decide_lifecycle(&event, &fresh, known_prices,
+  now)` (no binding argument; `UnknownCustomer` is the host's answer when the
+  customer has no row).
+- Refreshes always end (P-L2): `decide_refresh(&pending, raw, ownership,
+  known_prices, now) -> RefreshOutcome::{Apply, Hold(HoldReason, batch)}`. Column
+  `held`; `sql::{HOLD_SUBSCRIPTION, SELECT_SETTLEMENT, SELECT_HELD_SUBSCRIPTIONS}`;
+  `StoredSubscription::held`; `SELECT_USER_SUBSCRIPTIONS` returns `held`; `access`
+  judges a held row by its stored state and never answers `RefreshFirst` for it.
+  Every `SubscriptionBatch` is: the write, `SELECT_SETTLEMENT` (`unsettled`,
+  `held`), `SELECT_LIVE_SUBSCRIPTIONS`. Every upsert clears `held`.
+- A terminal subscription without items is applied: its period is `ended_at`,
+  `canceled_at` or `created`, its price is empty, and the upsert keeps the stored
+  price.
 
 ### Ticket 11 (second-round review)
 
