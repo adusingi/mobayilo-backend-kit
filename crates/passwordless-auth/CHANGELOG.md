@@ -3,12 +3,52 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:06:49+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Changed (security review 08, ticket 10)
+
+- **Confirm page bound to its browser (A1).** `sql::open_confirm(app, purpose, id,
+  token, now)` replaces `SELECT_LINK_TARGET` / `select_link_target`: one `UPDATE`
+  (`OPEN_CONFIRM`) that needs the id and the SHA-256 of the link token, stores the
+  digest of a fresh one-time nonce and returns the principal. `reserve_link(app,
+  purpose, &LinkConfirmation, now)`: `LinkConfirmation::new` compares the cookie and
+  form nonces with `subtle`; `RESERVE_LINK_ATTEMPT` requires `confirm_digest` and
+  clears it. A forged cross-site `POST` reserves nothing.
+- **No cheap lockout (A2, N3).** `RECORD_SEND` returns `with_code`: past
+  `code_mails_per_day` (per address and per principal, default 10) the email carries
+  only the link and the challenge has a code limit of 0; past
+  `mails_per_address_per_day` (default 50) it is refused. `SendLimits::new` takes six
+  limits; `clients_per_address_per_day` is removed. The principal digest is made by
+  `issue`.
+- **Secrets only from a send decision.** `issue` returns `IssuedChallenge`;
+  `SendLimits::decide(issued, Ok(&with_code))` returns `SendDecision::Send(Box<Delivery>)`
+  (code, link, pending cookie) or `Refuse`. `DeliverySecrets::code` is an `Option`.
+  `sql::issue(record, &SendSubject, previous_pending)` uses the record's issue time.
+- **Late redeem (A3).** `CONSUME_CHALLENGE` and the session insert use the clock of
+  the database. `sql::redeem(proposal, &rotation)` takes the proposal by value and
+  returns `Redeem`; run `Redeem::statements()`. `ConsumeProposal::consumed_at` is gone.
+- **Sign-out (A4).** `RETIRE_SESSION`, `RETIRE_PRINCIPAL_SESSIONS` and their builders
+  (new `sql::session` module, also home of `select_signed_in_session`).
+- **Separate link attempts (N2).** Columns `link_attempts`, `link_attempt_limit`;
+  link guesses never use up the code.
+- **Time.** Every `now` must be Unix seconds below `LATEST_UNIX_SECONDS` (10^11);
+  `sql::prune` returns a `Result`.
+- **Schema.** New columns `link_lookup`, `link_attempts`, `link_attempt_limit`,
+  `confirm_digest` (challenges) and `principal_digest`, `with_code` (sends), and an
+  index; `attempt_limit` may be 0. Drop tables of an earlier version first.
+
+### Added (ticket 10)
+
+- `PENDING_COOKIE`, `CONFIRM_COOKIE` (`__Host-` names), `set_cookie`, `clear_cookie`,
+  `request_is_same_origin` (`Sec-Fetch-Site` and `Origin` check of a form),
+  `Delivery::pending_cookie`, `ChallengeRecord::issued_at`.
+- Tests: one red test per finding (A1–A4, N2, N3), the A5 guard tests, a D1 model of
+  the link path, a `compile_fail` doctest for one redemption per proposal.
 
 ### Changed (security review 04, ticket 08)
 
