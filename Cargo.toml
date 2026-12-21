@@ -1,0 +1,29 @@
+# Cargo workspace for the shared backend crates (docs/rust-crates/map.md).
+# It sits beside the pnpm workspace; Cargo reads only this file and the
+# member manifests.
+[workspace]
+resolver = "3"
+members = [
+    "crates/mail-delivery",
+    "crates/passwordless-auth",
+    "crates/passwordless-email",
+    "crates/stripe-protocol",
+    "crates/subscription-payments",
+    "crates/topup-payments",
+    "examples/passwordless-sqlite",
+]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+
+# Worker builds: CPU time is what the Workers Free plan limits (10 ms per
+# request), so optimise for speed; size is measured per crate later.
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
