@@ -63,3 +63,20 @@ fn p_l3_an_unreadable_dispute_is_a_dispute_fact_with_its_id() {
         ChargeChange::UnsupportedDispute { dispute_id: None }
     );
 }
+
+#[test]
+fn p_n1_statement_debug_prints_no_bound_value() {
+    use stripe_protocol::sql::{Statement, Value};
+    let body = "metadata%5Bnote%5D=person%40example.com";
+    let statement = Statement::new(
+        "SELECT ?1, ?2, ?3",
+        vec![body.into(), 7_654_321.into(), Value::Null],
+    );
+    let printed = format!("{statement:?}");
+    assert!(printed.contains("SELECT ?1, ?2, ?3"), "{printed}");
+    assert!(
+        !printed.contains("person") && !printed.contains("7654321"),
+        "{printed}"
+    );
+    assert!(!format!("{:?}", Value::from(body)).contains("person"));
+}
