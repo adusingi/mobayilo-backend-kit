@@ -46,8 +46,9 @@ pub use lifecycle::{
     CustomerBinding, LifecycleIgnore, LifecycleOutcome, Mismatch, decide_lifecycle, decide_refresh,
 };
 pub use lookup::{
-    FetchedSubscription, SubscriptionPage, parse_subscription_page, parse_subscription_response,
-    subscription_list_request, subscription_lookup_request,
+    FetchedSubscription, SubscriptionPage, parse_subscription_from_own_stripe_call,
+    parse_subscription_page_from_own_stripe_call, subscription_list_request,
+    subscription_lookup_request,
 };
 pub use requests::{
     CheckoutRequest, CustomerRequest, PortalRequest, checkout_request, customer_request,

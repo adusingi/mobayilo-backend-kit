@@ -30,7 +30,7 @@ pub use checkout_check::{
 pub use envelope::{VerifiedEnvelope, check_secrets, verify_envelope};
 pub use topup::{
     Ignored, SessionFact, SessionLookup, SessionState, TopupFact, VerifiedTopupEvent,
-    authenticated_account_id, parse_session_response, verify_topup_event,
+    authenticated_account_id, parse_session_from_own_stripe_call, verify_topup_event,
 };
 
 /// Largest accepted webhook or authenticated lookup body.

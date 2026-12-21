@@ -19,7 +19,11 @@ fn dahlia_parser_requires_item_level_period_and_exact_owned_configuration() {
     let mut request = subscription_lookup_request("sub_current").unwrap();
     request.version = SupportedVersion::Checkout2024_06_20;
     assert!(matches!(
-        parse_subscription_response(&serde_json::to_vec(&value).unwrap(), &request, OWNER),
+        parse_subscription_from_own_stripe_call(
+            &serde_json::to_vec(&value).unwrap(),
+            &request,
+            OWNER
+        ),
         Err(Error::InvalidVersion)
     ));
 

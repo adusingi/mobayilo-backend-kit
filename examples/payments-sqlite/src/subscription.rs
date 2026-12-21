@@ -9,7 +9,8 @@ use stripe_protocol::{Answer, Ownership, Request};
 use subscription_payments::sql::select_customer;
 use subscription_payments::{
     CustomerBinding, LifecycleOutcome, SubscriptionEvent, decide_lifecycle, decide_refresh,
-    parse_subscription_response, subscription_lookup_request, verify_subscription_event,
+    parse_subscription_from_own_stripe_call, subscription_lookup_request,
+    verify_subscription_event,
 };
 
 /// The answer to Stripe and what the delivery stored.
@@ -132,7 +133,7 @@ pub async fn handle_subscription_event(
     let Some(body) = fetch(&request).await else {
         return answer(Answer::Retry);
     };
-    let fresh = match parse_subscription_response(&body, &request, ownership) {
+    let fresh = match parse_subscription_from_own_stripe_call(&body, &request, ownership) {
         Ok(fresh) => fresh,
         Err(error) => return answer(error.answer()),
     };
@@ -172,7 +173,7 @@ pub async fn refresh_subscription(
     let Some(body) = fetch(&request).await else {
         return answer(Answer::Retry);
     };
-    let fresh = match parse_subscription_response(&body, &request, app.ownership) {
+    let fresh = match parse_subscription_from_own_stripe_call(&body, &request, app.ownership) {
         Ok(fresh) => fresh,
         Err(error) => return answer(error.answer()),
     };

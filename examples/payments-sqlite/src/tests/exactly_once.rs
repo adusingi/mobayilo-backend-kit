@@ -65,7 +65,8 @@ async fn h1_an_api_lookup_racing_the_webhook_and_its_retries_credits_once() {
     let lookup = |index: usize| async move {
         let request = stripe_protocol::session_lookup_request("cs_1").unwrap();
         let body = session("paid").to_string().into_bytes();
-        let parsed = stripe_protocol::parse_session_response(&body, &request, OWNER).unwrap();
+        let parsed =
+            stripe_protocol::parse_session_from_own_stripe_call(&body, &request, OWNER).unwrap();
         crate::apply_session_lookup(&pools[index], &parsed, NOW)
             .await
             .unwrap()

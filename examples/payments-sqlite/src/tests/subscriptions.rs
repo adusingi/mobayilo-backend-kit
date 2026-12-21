@@ -8,8 +8,9 @@ use stripe_protocol::Answer;
 use subscription_payments::sql::{insert_customer, select_user_subscriptions};
 use subscription_payments::{
     Access, CustomerBinding, LifecycleIgnore, LifecycleOutcome, PastDuePolicy, Status,
-    StoredSubscription, SubscriptionEvent, access, decide_lifecycle, parse_subscription_response,
-    subscription_lookup_request, verify_subscription_event,
+    StoredSubscription, SubscriptionEvent, access, decide_lifecycle,
+    parse_subscription_from_own_stripe_call, subscription_lookup_request,
+    verify_subscription_event,
 };
 
 const DAHLIA: &str = "2026-08-26.dahlia";
@@ -66,7 +67,7 @@ fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64) -> Vec<Sta
     };
     let request = subscription_lookup_request(event.subscription_id()).unwrap();
     let body = fresh.to_string().into_bytes();
-    let fresh = parse_subscription_response(&body, &request, OWNER).unwrap();
+    let fresh = parse_subscription_from_own_stripe_call(&body, &request, OWNER).unwrap();
     let binding = CustomerBinding {
         customer_id: "cus_user",
         user_id: "user_42",

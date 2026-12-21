@@ -22,7 +22,7 @@ webhook lifecycle. It is pure (no HTTP, no database dependency) and builds for
   `LifecycleOutcome::Ignore`, never an error. A terminal state on an unknown price
   is still applied.
 - **Fresh state only.** `decide_lifecycle` takes a `FetchedSubscription`, which only
-  `parse_subscription_response` makes, from Stripe's answer to the host's own
+  `parse_subscription_from_own_stripe_call` makes, from Stripe's answer to the host's own
   `GET /v1/subscriptions/{id}`. The event's snapshot is never stored.
 - **Cancellation is final.** One row per subscription, written by one guarded
   upsert: a terminal status (`canceled`, `incomplete_expired`) always applies and
@@ -64,7 +64,7 @@ README.
    ownership })`. For `Create(req)`, send it with the secret key, read `id` from the
    answer, and run `sql::insert_customer(id, user_id, livemode, now)`.
 3. **Checkout.** Fetch every page of `subscription_list_request(customer, after)`,
-   parse each with `parse_subscription_page`, join them with
+   parse each with `parse_subscription_page_from_own_stripe_call`, join them with
    `CompleteHistory::from_pages`. Run `sql::select_user_subscriptions(user)` for
    `local`. `plan_checkout(CheckoutPlan { .., trial_used_by_user, .. })` with a new
    `attempt_id`. For `PersistAndSend(req)`, store the attempt, then send it.
@@ -74,7 +74,7 @@ README.
    - `Lifecycle(event)`: run `sql::select_customer(event.customer_id())` (one
      statement); build `CustomerBinding` from the row, or `None`.
    - Send `subscription_lookup_request(event.subscription_id())`; on a transport
-     failure answer 500. `parse_subscription_response(&body, &req, ownership)`.
+     failure answer 500. `parse_subscription_from_own_stripe_call(&body, &req, ownership)`.
    - `decide_lifecycle(&event, binding, &fresh, known_prices, now)`: `Ignore` →
      200; `Review` → 200 and alert; `Apply(batch)` → one `db.batch(..)` → 200, or
      500 if it fails. More than one row in the last result: a duplicate, alert.

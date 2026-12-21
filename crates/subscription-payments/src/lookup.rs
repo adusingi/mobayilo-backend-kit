@@ -8,9 +8,11 @@ use serde_json::Value;
 use stripe_protocol::{Ownership, Request};
 
 /// The subscription as Stripe returns it now, for the decision after an
-/// event. It has no public constructor: only [`parse_subscription_response`]
-/// makes one, so an event's own (possibly stale) snapshot cannot stand in
-/// for it.
+/// event. It has no public constructor: only
+/// [`parse_subscription_from_own_stripe_call`] makes one, so code cannot
+/// stand an event's own (possibly stale) snapshot in for it by mistake.
+/// The type cannot prove where the parsed bytes came from (see that
+/// function).
 ///
 /// ```compile_fail
 /// let fresh = subscription_payments::FetchedSubscription { fact: todo!() };
@@ -28,7 +30,7 @@ impl FetchedSubscription {
 }
 
 /// `GET /v1/subscriptions/{id}`: the request whose answer
-/// [`parse_subscription_response`] reads. Send it with the secret key after
+/// [`parse_subscription_from_own_stripe_call`] reads. Send it with the secret key after
 /// every subscription event, before [`crate::decide_lifecycle`].
 pub fn subscription_lookup_request(subscription_id: &str) -> Result<Request, Error> {
     if !prefixed_id(subscription_id, "sub_") {
@@ -40,7 +42,16 @@ pub fn subscription_lookup_request(subscription_id: &str) -> Result<Request, Err
 /// Reads Stripe's answer to `request` (from [`subscription_lookup_request`]).
 /// The subscription must be the one the request names and carry this
 /// application's marker.
-pub fn parse_subscription_response(
+///
+/// **What this proves, and what it cannot.** It proves that `raw` is a
+/// well-formed subscription of this application with the id the request
+/// names. It cannot prove that the bytes are Stripe's answer, nor that
+/// they are fresh: the event's own `data.object` passes every check, and
+/// storing it brings back the stale-snapshot problem (finding M3). Pass
+/// only the body that the host's own HTTPS client received from
+/// `api.stripe.com` for `request`, sent with the secret key after the
+/// binding was read.
+pub fn parse_subscription_from_own_stripe_call(
     raw: &[u8],
     request: &Request,
     ownership: Ownership<'_>,
@@ -83,7 +94,7 @@ pub fn subscription_list_request(
     Ok(get(path))
 }
 
-/// One page of a customer's subscriptions, from [`parse_subscription_page`].
+/// One page of a customer's subscriptions, from [`parse_subscription_page_from_own_stripe_call`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubscriptionPage {
     pub(crate) items: Vec<SubscriptionFact>,
@@ -103,8 +114,13 @@ impl SubscriptionPage {
 }
 
 /// Reads Stripe's answer to a [`subscription_list_request`]. Every item
-/// must belong to the customer of the request.
-pub fn parse_subscription_page(raw: &[u8], request: &Request) -> Result<SubscriptionPage, Error> {
+/// must belong to the customer of the request. As for
+/// [`parse_subscription_from_own_stripe_call`], pass only the body that the
+/// host's own HTTPS call to Stripe received; the parser cannot check that.
+pub fn parse_subscription_page_from_own_stripe_call(
+    raw: &[u8],
+    request: &Request,
+) -> Result<SubscriptionPage, Error> {
     let customer = request
         .path
         .strip_prefix("/v1/subscriptions?customer=")

@@ -57,7 +57,7 @@ fn m3_only_a_lookup_of_the_same_subscription_is_a_fresh_state() {
     let request = subscription_lookup_request("sub_other").unwrap();
     let raw = serde_json::to_vec(&value).unwrap();
     assert!(matches!(
-        parse_subscription_response(&raw, &request, OWNER),
+        parse_subscription_from_own_stripe_call(&raw, &request, OWNER),
         Err(Error::InvalidProviderFact)
     ));
     // A fresh state of another subscription cannot decide this event.

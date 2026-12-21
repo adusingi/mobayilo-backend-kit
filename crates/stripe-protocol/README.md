@@ -31,7 +31,7 @@ database, no runtime. It builds for `wasm32-unknown-unknown` with default featur
 - **Refunds and disputes never fail for another application's charge.** They are
   matched by `payment_intent`; no PaymentIntent, or another application's marker, is
   `Ignored`; a shape this crate does not support is `ChargeChange::Unsupported`.
-- **A lookup is not a webhook.** `parse_session_response` makes a `SessionLookup`,
+- **A lookup is not a webhook.** `parse_session_from_own_stripe_call` makes a `SessionLookup`,
   a different type from `VerifiedTopupEvent`, and only as the answer to the request
   the host sent (same session id, or same purchase id for a creation).
 - **Requests.** Values are form-encoded by `serde_urlencoded` (no parameter

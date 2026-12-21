@@ -134,7 +134,8 @@ fn planned(raw: &[u8]) -> Vec<Statement> {
 fn planned_lookup(object: &Value) -> Vec<Statement> {
     let request = stripe_protocol::session_lookup_request("cs_1").unwrap();
     let raw = object.to_string().into_bytes();
-    let lookup = stripe_protocol::parse_session_response(&raw, &request, OWNER).unwrap();
+    let lookup =
+        stripe_protocol::parse_session_from_own_stripe_call(&raw, &request, OWNER).unwrap();
     topup_payments::sql::plan_lookup(&lookup, NOW)
         .unwrap()
         .into_statements()

@@ -85,7 +85,7 @@ fn sign(raw: &[u8]) -> String {
 fn fetch(value: &Value) -> Result<FetchedSubscription, Error> {
     let id = value["id"].as_str().unwrap();
     let request = subscription_lookup_request(id).unwrap();
-    parse_subscription_response(&serde_json::to_vec(value).unwrap(), &request, OWNER)
+    parse_subscription_from_own_stripe_call(&serde_json::to_vec(value).unwrap(), &request, OWNER)
 }
 
 fn parse(value: &Value) -> SubscriptionFact {

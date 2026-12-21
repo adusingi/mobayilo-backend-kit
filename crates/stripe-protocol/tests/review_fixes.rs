@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use stripe_protocol::{
     Answer, ChargeChange, Checkout, DisputeStatus, Error, ExpectedCheckoutRequest, Ignored,
     Ownership, ReturnOrigin, SupportedVersion, TopupFact, check_secrets, checkout_request,
-    checkout_request_matches, idempotency_key, parse_session_response, session_lookup_request,
-    verify_envelope, verify_topup_event,
+    checkout_request_matches, idempotency_key, parse_session_from_own_stripe_call,
+    session_lookup_request, verify_envelope, verify_topup_event,
 };
 
 const NOW: i64 = 1_800_000_000;
@@ -179,17 +179,21 @@ fn request(purchase: &str) -> stripe_protocol::Request {
 #[test]
 fn l1_a_lookup_must_answer_the_request_the_host_sent() {
     let lookup = session_lookup_request("cs_1").unwrap();
-    let parsed = parse_session_response(&session("cs_1", "purchase_1"), &lookup, OWNER).unwrap();
+    let parsed =
+        parse_session_from_own_stripe_call(&session("cs_1", "purchase_1"), &lookup, OWNER).unwrap();
     assert!(parsed.id().starts_with("lookup_"));
     assert_eq!(parsed.fact().session_id, "cs_1");
     assert!(matches!(
-        parse_session_response(&session("cs_other", "purchase_1"), &lookup, OWNER),
+        parse_session_from_own_stripe_call(&session("cs_other", "purchase_1"), &lookup, OWNER),
         Err(Error::Identity)
     ));
     let creation = request("purchase_1");
-    assert!(parse_session_response(&session("cs_9", "purchase_1"), &creation, OWNER).is_ok());
+    assert!(
+        parse_session_from_own_stripe_call(&session("cs_9", "purchase_1"), &creation, OWNER)
+            .is_ok()
+    );
     assert!(matches!(
-        parse_session_response(&session("cs_9", "purchase_2"), &creation, OWNER),
+        parse_session_from_own_stripe_call(&session("cs_9", "purchase_2"), &creation, OWNER),
         Err(Error::Identity)
     ));
 }

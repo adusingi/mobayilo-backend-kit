@@ -199,9 +199,11 @@ fn session_event_fact(kind: &str, object: &Value) -> Result<SessionFact, Error> 
 
 /// A Checkout Session read from the host's own authenticated API call. It
 /// is a different type from [`VerifiedTopupEvent`], so it cannot be passed
-/// where a verified webhook is required; only [`parse_session_response`]
-/// makes one. Never build one from the success redirect or from a body the
-/// browser sent: the success page shows "processing" or does this lookup.
+/// where a verified webhook is required; only [`parse_session_from_own_stripe_call`]
+/// makes one, and it is only as trustworthy as the bytes given to that
+/// function (see there). Never build one from the success redirect or from
+/// a body the browser sent: the success page shows "processing" or does
+/// this lookup itself.
 ///
 /// ```compile_fail
 /// fn needs_webhook(_: &stripe_protocol::VerifiedTopupEvent) {}
@@ -244,7 +246,18 @@ impl SessionLookup {
 /// lookup of [`crate::session_lookup_request`]. The session must carry this
 /// application's marker and be the one the request names (same session id
 /// for a lookup, same purchase id for a creation).
-pub fn parse_session_response(
+///
+/// **What this proves, and what it cannot.** It proves that `raw` is a
+/// well-formed session of this application that answers `request`. It
+/// cannot prove where `raw` came from: a pure function sees bytes, not a
+/// TLS connection. A body that a browser sent, a webhook's `data.object`,
+/// or a copy from a log pass every check, and the marker is no secret (the
+/// code is public, the value is easy to guess). Such bytes can credit units
+/// that nobody paid for. So pass only the body that the host's own HTTPS
+/// client received from `api.stripe.com`, in answer to `request` sent with
+/// the secret key, in the same handler; never a body or a session id that
+/// a client supplied as the answer.
+pub fn parse_session_from_own_stripe_call(
     raw: &[u8],
     request: &Request,
     ownership: Ownership<'_>,

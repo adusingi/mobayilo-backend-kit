@@ -13,8 +13,8 @@ use sha2::Sha256;
 use std::collections::BTreeMap;
 use stripe_protocol::{
     Checkout, Error, Ownership, ReturnOrigin, SupportedVersion, TopupFact,
-    authenticated_account_id, checkout_request, parse_session_response, session_lookup_request,
-    verify_envelope, verify_topup_event,
+    authenticated_account_id, checkout_request, parse_session_from_own_stripe_call,
+    session_lookup_request, verify_envelope, verify_topup_event,
 };
 
 const NOW: i64 = 1_800_000_000;
@@ -224,10 +224,10 @@ fn subscription_variant_cannot_widen_topup_parsing() {
     // The lookup parser takes the request it answers; a request that names
     // the subscription version cannot widen it either.
     let mut request = session_lookup_request("cs_contract").unwrap();
-    assert!(parse_session_response(&lookup, &request, OWNER).is_ok());
+    assert!(parse_session_from_own_stripe_call(&lookup, &request, OWNER).is_ok());
     request.version = SupportedVersion::Subscription2026_08_26Dahlia;
     assert!(matches!(
-        parse_session_response(&lookup, &request, OWNER),
+        parse_session_from_own_stripe_call(&lookup, &request, OWNER),
         Err(Error::Envelope)
     ));
 }

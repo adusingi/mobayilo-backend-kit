@@ -81,7 +81,7 @@ fn prepare(db: &D1Database, statement: &sql::Statement) -> worker::Result<D1Prep
    key>`, `Stripe-Version: req.version.as_str()`, `Idempotency-Key:
    req.idempotency_key`, and the form body. On a lost response, call
    `checkout_action` again: it resends the same request inside the safe window.
-5. **Bind the session.** `parse_session_response(&body, &req, ownership)`, then
+5. **Bind the session.** `parse_session_from_own_stripe_call(&body, &req, ownership)`, then
    `db.batch(sql::plan_lookup(&lookup, now)?.statements())`. Redirect the browser
    to `lookup.url()`.
 6. **Webhook.** Read the raw body bytes and `Stripe-Signature`.
