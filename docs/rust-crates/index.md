@@ -18,5 +18,18 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 * [05 — Example Worker and measurements](tickets/05-example-worker.md) - One example Worker that uses all crates together, with CPU time and Wasm size recorded.
 * [06 — Backend pages on the design-system site](tickets/06-site-backend-pages.md) - Public documentation pages for the backend crates on the design-system website.
 * [07 — Workspace baseline: dependencies, lints, licence, public-repo hygiene](tickets/07-workspace-baseline.md) - Make the imported workspace pass every mechanical gate before feature work starts.
+* [08 — Fix the security review findings in sign-in and mail](tickets/08-auth-review-fixes.md) - Close findings H1, M1, L1–L4 and the notes of the auth and mail security review.
 * [09 — Fix the security review findings in the Stripe crates](tickets/09-payments-review-fixes.md) - Close findings H1, H2, M1–M4, L1–L6 and the notes of the payments security review, and add a reference D1/SQLite adapter.
+* [10 — Fix the second-round review findings in sign-in](tickets/10-auth-recheck-fixes.md) - Close findings A1–A5 and the notes of the second-round sign-in review.
 * [11 — Fix the second-round review findings in the Stripe crates](tickets/11-payments-recheck-fixes.md) - Close findings R-M1, R-M2, R-M3, R-L1–R-L3 and the notes of the second-round payments review.
+* [12 — Sign-in hardening after the third review](tickets/12-auth-hardening.md) - Close findings M1, L1–L4 and the notes of the third-round sign-in review, then freeze the contract for the first release.
+* [13 — Stripe crates hardening after the third review](tickets/13-payments-hardening.md) - Close findings P-M1, P-M2, P-L1–P-L3 and the notes of the third-round payments review, then freeze the contract for the first release.
+
+## Reviews
+
+* [Security review 04: passwordless-auth, mail-delivery, passwordless-email, passwordless-sqlite](reviews/04-auth-mail.md) - Independent adversarial review of the sign-in and mail crates against map decisions D2, D3, D7 and the security gate, with reproductions.
+* [04 — Security review: stripe-protocol, topup-payments, subscription-payments](reviews/04-payments.md) - Independent adversarial review of the three Stripe payment crates on feat/rust-crates-integration, with verdicts, reproduced findings and the checks that passed.
+* [Security review 08: second-round attack on the ticket 08 fixes (passwordless-auth, passwordless-sqlite, mail-delivery selection)](reviews/08-auth-recheck.md) - Independent re-check of findings H1, M1, L1, L3 and L4 of review 04 after ticket 08, and a hunt for new problems in the reservation redesign, with reproductions.
+* [09 — Second-round security review of the payment crates](reviews/09-payments-recheck.md) - Adversarial recheck of the ticket-09 fixes in stripe-protocol, topup-payments, subscription-payments and payments-sqlite, with reproduced new findings and verdicts.
+* [Security review 10: third-round attack on the ticket 10 redesign (passwordless-auth, passwordless-sqlite)](reviews/10-auth-recheck-2.md) - Independent re-check of findings A1–A5 of review 08 after ticket 10, focused on the link confirm flow, link-only challenges, the send typestate, the redeem clock and sign-out, with reproductions.
+* [11 — Third-round security review of the payment crates](reviews/11-payments-recheck-2.md) - Adversarial recheck of the ticket-11 changes (revision ordering, PastDuePolicy, Ignored::NotTopup, operator and prune statements) in stripe-protocol, topup-payments, subscription-payments and payments-sqlite, with reproduced findings and verdicts.
