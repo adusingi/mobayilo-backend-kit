@@ -11,13 +11,21 @@ use stripe_protocol::{Ownership, Request, ReturnOrigin, idempotency_key};
 #[derive(Clone, Copy)]
 /// Inputs of [`customer_request`]. `Debug` prints the email's length only.
 pub struct CustomerRequest<'a> {
-    /// The host's user id, stored as `metadata[user_id]`; also the attempt
-    /// part of the idempotency key, so one user gets one customer.
+    /// The host's user id, stored as `metadata[user_id]`; also part of the
+    /// idempotency key, so one user gets one customer.
     pub user_id: &'a str,
     /// The customer email: 1 to 320 bytes, no control characters.
     pub email: &'a str,
     /// The ownership marker, written to the customer's metadata.
     pub ownership: Ownership<'a>,
+    /// The attempt number, 1 for the first request of the user. The key
+    /// is `{application}_customer_{user_id}_{attempt}`. Keep the number on
+    /// every retry and in every tab (Stripe then makes one customer); take
+    /// the next number only after Stripe refused the request (a 4xx answer,
+    /// for example a bad email), because Stripe answers a reused key with
+    /// the first answer, or refuses changed parameters, for 24 hours
+    /// (finding R-N6).
+    pub attempt: u32,
 }
 
 impl std::fmt::Debug for CustomerRequest<'_> {
@@ -27,14 +35,19 @@ impl std::fmt::Debug for CustomerRequest<'_> {
             .field("user_id", &self.user_id)
             .field("email_bytes", &self.email.len())
             .field("ownership", &self.ownership)
+            .field("attempt", &self.attempt)
             .finish()
     }
 }
 
 /// Builds `POST /v1/customers` with the email, the user id and the marker.
 pub fn customer_request(input: CustomerRequest<'_>) -> Result<Request, Error> {
-    let key = idempotency_key(input.ownership, "customer", input.user_id)
-        .map_err(|_| Error::InvalidInput)?;
+    if input.attempt == 0 {
+        return Err(Error::InvalidInput);
+    }
+    let attempt = format!("{}_{}", input.user_id, input.attempt);
+    let key =
+        idempotency_key(input.ownership, "customer", &attempt).map_err(|_| Error::InvalidInput)?;
     if !provider_id(input.user_id)
         || input.email.is_empty()
         || input.email.len() > 320
@@ -104,6 +117,9 @@ pub struct CheckoutRequest<'a> {
     pub ownership: Ownership<'a>,
     /// The host's id of this Checkout attempt; a new one for every new
     /// attempt. The idempotency key is `{application}_checkout_{attempt_id}`.
+    /// It must never repeat for the user, not only differ from the last
+    /// attempt ([`crate::plan_checkout`] can compare only the last one):
+    /// use the primary key of the stored attempt row, or a random id.
     pub attempt_id: &'a str,
 }
 

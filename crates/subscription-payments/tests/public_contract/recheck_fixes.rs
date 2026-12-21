@@ -92,7 +92,33 @@ fn r_n3_customer_request_debug_prints_no_email() {
         user_id: "user_42",
         email: "person@example.com",
         ownership: OWNER,
+        attempt: 1,
     };
     let printed = format!("{input:?}");
     assert!(!printed.contains("person") && printed.contains("email_bytes: 18"));
+}
+
+#[test]
+fn r_n6_a_refused_customer_request_can_be_corrected_under_a_new_key() {
+    let request = |email: &'static str, attempt: u32| {
+        customer_request(CustomerRequest {
+            user_id: "user_42",
+            email,
+            ownership: OWNER,
+            attempt,
+        })
+    };
+    let first = request("first@example.com", 1).unwrap();
+    let retry = request("first@example.com", 1).unwrap();
+    assert_eq!(first.idempotency_key, retry.idempotency_key, "one customer");
+    assert_eq!(
+        first.idempotency_key.as_deref(),
+        Some("example_app_customer_user_42_1")
+    );
+    let corrected = request("fixed@example.com", 2).unwrap();
+    assert_ne!(first.idempotency_key, corrected.idempotency_key);
+    assert!(matches!(
+        request("first@example.com", 0),
+        Err(Error::InvalidInput)
+    ));
 }

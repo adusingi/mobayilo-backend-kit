@@ -8,6 +8,7 @@ fn dahlia_requests_are_explicit_and_configuration_stays_in_inputs() {
         user_id: "user_42",
         email: "creator@example.com",
         ownership: OWNER,
+        attempt: 1,
     })
     .unwrap();
     assert_eq!(customer.version, VERSION);
@@ -46,6 +47,7 @@ fn beta_bypass_never_constructs_a_provider_request() {
             user_id: "not valid because bypass is first",
             email: "",
             ownership: OWNER,
+            attempt: 1,
         },
     )
     .unwrap();
