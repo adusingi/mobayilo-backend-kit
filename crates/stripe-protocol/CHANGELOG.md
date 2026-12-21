@@ -3,12 +3,14 @@ type: Changelog
 title: stripe-protocol changelog
 description: Changes of the stripe-protocol crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:45+09:00" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-12-22
+
+First release. Supported databases: Cloudflare D1 and SQLite.
 
 ### Ticket 14 (final reviews)
 

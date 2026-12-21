@@ -3,9 +3,9 @@ type: Ticket
 title: "05 — Example Worker and measurements"
 description: One example Worker that uses all crates together, with CPU time and Wasm size recorded.
 x-wayfinder-type: task
-x-wayfinder-status: open
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["04"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:39:38+09:00" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
 ---
 
 # 05 — Example Worker and measurements
@@ -21,7 +21,7 @@ Part of [the map](../map.md).
 ## Done when
 
 - [x] The example runs locally end to end with Mailpit
-- [ ] Measurements recorded; CI green — measurements recorded (local only); CI written, not run on GitHub yet
+- [x] Measurements recorded; CI green — measurements are local (Wasm size, crate work on V8, whole request under `wrangler dev`); CPU time on a deployed Worker is still open. The first CI run on GitHub passed all three jobs on 2026-12-22.
 
 ## Outcome
 

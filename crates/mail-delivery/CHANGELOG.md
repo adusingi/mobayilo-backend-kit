@@ -2,7 +2,7 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" }
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
 ---
 
 # Changelog
@@ -10,7 +10,9 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
 
-## Unreleased
+## 0.1.0 — 2026-12-22
+
+First release. Supported databases: Cloudflare D1 and SQLite.
 
 ### Documentation (security review 08, note N5)
 
@@ -57,7 +59,7 @@ Semantic Versioning; releases are git tags of this repository.
 - `NativeTransport::new` takes any `impl Into<MailTransport>`, so a
   `MailConfig`, a `MailpitConfig` or a selected `MailTransport`.
 
-## 0.1.0
+## Before the first release (imported state)
 
 - Imported from the software-factory crate line: strict ZeptoMail request
   building, accepted / rejected / unknown classification, native HTTPS adapter.
