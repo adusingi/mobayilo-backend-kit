@@ -150,7 +150,9 @@ impl SubscriptionFact {
 /// Reads one subscription object. A wrong type or a malformed field is
 /// [`Error::InvalidProviderFact`]; a shape this crate does not support
 /// (another status, several items, a quantity other than one) is
-/// [`Error::Unsupported`].
+/// [`Error::Unsupported`], except for a terminal status (`canceled`,
+/// `incomplete_expired`): it is read from its first item, so an end of
+/// access is never dropped.
 pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
     if string(value, "object")? != "subscription" {
         return Err(Error::InvalidProviderFact);
@@ -161,12 +163,13 @@ pub(crate) fn parse_fact(value: &Value) -> Result<SubscriptionFact, Error> {
         .and_then(|items| items.get("data"))
         .and_then(Value::as_array)
         .ok_or(Error::InvalidProviderFact)?;
-    let [item] = items.as_slice() else {
-        return Err(Error::Unsupported);
+    // A terminal status needs no item data to be honoured (R-L3): the first
+    // item is read only to fill the row, whatever the quantity or count.
+    let item = match items.as_slice() {
+        [item, ..] if status.terminal() => item,
+        [item] if number(item, "quantity")? == 1 => item,
+        _ => return Err(Error::Unsupported),
     };
-    if number(item, "quantity")? != 1 {
-        return Err(Error::Unsupported);
-    }
     let fact = SubscriptionFact {
         subscription_id: id(value, "id", "sub_")?,
         customer_id: id(value, "customer", "cus_")?,

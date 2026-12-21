@@ -258,3 +258,34 @@ async fn h2_l6_the_endpoint_answers_and_a_second_subscription_keeps_access() {
         "storage down"
     );
 }
+
+#[tokio::test]
+async fn r_l3_a_cancellation_with_two_items_ends_access() {
+    let db = file_db(1).await;
+    let pool = &db.pools[0];
+    run(pool, &insert_customer("cus_user", "user_42", false, NOW))
+        .await
+        .unwrap();
+    let active = subscription("sub_1", "active", NOW - 100);
+    let mut canceled = active.clone();
+    canceled["status"] = json!("canceled");
+    canceled["items"]["data"][0]["quantity"] = json!(2);
+    for (id, kind, fresh) in [
+        ("evt_1", "customer.subscription.updated", active),
+        ("evt_2", "customer.subscription.deleted", canceled),
+    ] {
+        let raw = event(id, kind, DAHLIA, fresh.clone());
+        let header = sign(&raw);
+        let body = fresh.to_string().into_bytes();
+        let fetch = async |_: &_| Some(body);
+        let result = handle_subscription_event(pool, APP, &raw, &header, NOW, fetch).await;
+        assert_eq!(result.answer, Answer::Accept);
+    }
+    let rows = stored(pool).await;
+    assert_eq!(rows[0].status, Status::Canceled);
+    let later = NOW + 1_000_000;
+    assert_eq!(
+        access(&rows, later, 0, PastDuePolicy::default()),
+        Access::Denied
+    );
+}

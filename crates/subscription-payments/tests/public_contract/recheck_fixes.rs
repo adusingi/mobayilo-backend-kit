@@ -58,3 +58,30 @@ fn r_m2_an_unsettled_row_asks_for_a_refresh_and_never_decides() {
         Access::Denied
     );
 }
+
+#[test]
+fn r_l3_a_cancellation_applies_whatever_the_item_shape() {
+    let mut two = subscription("sub_1", "canceled", NOW - 10);
+    two["items"]["data"][0]["quantity"] = json!(2);
+    let mut second = two["items"]["data"][0].clone();
+    second["price"]["id"] = json!("price_unknown");
+    let mut many = two.clone();
+    many["items"]["data"].as_array_mut().unwrap().push(second);
+    let event = verified("evt_end", "customer.subscription.deleted", NOW, two.clone());
+    for (status, object) in [("canceled", &two), ("canceled", &many)] {
+        assert_eq!(
+            applied_status(&decide(&event, object)).as_deref(),
+            Some(status)
+        );
+    }
+    let mut expired = two.clone();
+    expired["status"] = json!("incomplete_expired");
+    assert_eq!(
+        applied_status(&decide(&event, &expired)).as_deref(),
+        Some("incomplete_expired")
+    );
+    // A live subscription of that shape stays unsupported (2xx, alert).
+    let mut live = two;
+    live["status"] = json!("active");
+    assert!(matches!(fetch(&live), Err(Error::Unsupported)));
+}

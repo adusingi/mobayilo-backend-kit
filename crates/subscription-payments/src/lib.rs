@@ -80,7 +80,8 @@ pub enum Error {
     /// the one the request named.
     InvalidProviderFact,
     /// A subscription of this application has a shape this crate does not
-    /// support: another status, several items, or a quantity other than one.
+    /// support: another status, or (when it is not terminal) several items
+    /// or a quantity other than one.
     Unsupported,
     /// The customer's subscription history is missing or not complete.
     IncompleteHistory,
