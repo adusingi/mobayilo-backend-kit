@@ -1,8 +1,10 @@
 //! The findings of security review 04 that are not about parallel guesses:
-//! M1 (browser binding per challenge) and L1 (session lifetime).
+//! M1 (browser binding per challenge) and L1 (session lifetime); and L2 of
+//! review 10 (a session lifetime in milliseconds).
 
 use super::*;
 use crate::{RedeemOutcome, confirm_page, redeem_and_rotate};
+use passwordless_auth::MAX_SESSION_LIFETIME;
 
 /// M1: the attacker asked for the victim's address from his own browser and
 /// kept the pending cookie. The victim then asked from hers. The victim's
@@ -134,17 +136,54 @@ async fn n2_link_guesses_by_identifier_do_not_use_up_the_code() {
 async fn l1_the_signed_in_session_is_not_capped_by_the_pending_session() {
     let fixture = Fixture::new("l1").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
-    let wanted = now_unix_seconds() + 30 * 86_400;
+    let wanted = 30 * 86_400;
     let mut request = code(&issued, issued.secrets.code().unwrap());
-    request.requested_session_expires_at = wanted;
+    request.session_lifetime = SessionLifetime::new(Duration::from_secs(wanted)).unwrap();
+    let before = now_unix_seconds();
     let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
     assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));
     let expires: i64 = sqlx::query_scalar("SELECT expires_at FROM browser_sessions")
         .fetch_one(&fixture.first)
         .await
         .unwrap();
-    assert_eq!(expires, wanted);
+    let wanted = i64::try_from(wanted).unwrap();
+    assert!((before + wanted..=now_unix_seconds() + wanted).contains(&expires));
     assert!(issued.record.expires_at() < now_unix_seconds() + 61);
+}
+
+/// L2 (review 10): a session lifetime that a host computed in milliseconds
+/// is refused, and the longest one still ends: the database adds the
+/// lifetime to its own clock, and housekeeping deletes the row later.
+#[tokio::test]
+async fn l2_a_session_lifetime_in_milliseconds_is_refused_and_every_session_ends() {
+    let thirty_days_in_ms = 30 * 86_400 * 1_000;
+    let millis = SessionLifetime::new(Duration::from_secs(thirty_days_in_ms));
+    assert!(millis.is_err(), "30 days in ms is above the maximum");
+    assert!(SessionLifetime::new(Duration::ZERO).is_err());
+    let fixture = Fixture::new("l2").await;
+    let issued = prepared(&fixture, Duration::from_secs(60)).await;
+    let mut request = code(&issued, issued.secrets.code().unwrap());
+    request.session_lifetime = SessionLifetime::new(MAX_SESSION_LIFETIME).unwrap();
+    let outcome = redeem_and_rotate(&fixture.first, &keys(), request).await;
+    assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));
+    let max = i64::try_from(MAX_SESSION_LIFETIME.as_secs()).unwrap();
+    let expires: i64 = sqlx::query_scalar("SELECT expires_at FROM browser_sessions")
+        .fetch_one(&fixture.first)
+        .await
+        .unwrap();
+    assert!(expires <= now_unix_seconds() + max);
+    let later = now_unix_seconds() + max + 2 * 86_400;
+    crate::run_batch(
+        &fixture.first,
+        &passwordless_auth::sql::prune(later).unwrap(),
+    )
+    .await
+    .unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM browser_sessions")
+        .fetch_one(&fixture.first)
+        .await
+        .unwrap();
+    assert_eq!(left, 0, "pruned once it expired");
 }
 
 /// Inserts a signed-in session row with the given expiry and retirement.

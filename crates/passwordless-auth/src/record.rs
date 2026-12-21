@@ -1,6 +1,6 @@
 //! The challenge policy and the new challenge row.
 
-use crate::{DEFAULT_ATTEMPTS, DEFAULT_LIFETIME, Error, ProofDigest};
+use crate::{DEFAULT_ATTEMPTS, DEFAULT_LIFETIME, Error, MAX_CHALLENGE_LIFETIME, ProofDigest};
 use std::time::Duration;
 
 /// Expiry and attempt policy copied into each durable record.
@@ -11,10 +11,12 @@ pub struct ChallengePolicy {
 }
 
 impl ChallengePolicy {
-    /// Builds a policy. The lifetime must be at least one second (and fit in
-    /// `i64` seconds) and the attempt limit at least one.
+    /// Builds a policy. The lifetime must be from one second to
+    /// [`MAX_CHALLENGE_LIFETIME`] (whole seconds count), and the attempt
+    /// limit at least one.
     pub fn new(lifetime: Duration, attempts: u32) -> Result<Self, Error> {
-        if lifetime.as_secs() == 0 || lifetime.as_secs() > i64::MAX as u64 || attempts == 0 {
+        let seconds = lifetime.as_secs();
+        if seconds == 0 || seconds > MAX_CHALLENGE_LIFETIME.as_secs() || attempts == 0 {
             return Err(Error::InvalidPolicy);
         }
         Ok(Self { lifetime, attempts })

@@ -11,6 +11,25 @@ fn default_policy_is_ten_minutes_and_five_attempts() {
 }
 
 #[test]
+fn l2_challenge_and_session_lifetimes_have_hard_maxima() {
+    let hour = MAX_CHALLENGE_LIFETIME;
+    assert_eq!(hour, Duration::from_secs(3_600));
+    assert!(ChallengePolicy::new(hour, 5).is_ok());
+    let above = hour + Duration::from_secs(1);
+    assert_eq!(ChallengePolicy::new(above, 5), Err(Error::InvalidPolicy));
+    let n3 = Duration::from_secs(1_000_000_000_000);
+    assert!(ChallengePolicy::new(n3, 5).is_err(), "review 10, N3");
+    assert!(ChallengePolicy::new(Duration::from_millis(999), 5).is_err());
+    let max = MAX_SESSION_LIFETIME;
+    assert_eq!(max, Duration::from_secs(34_560_000));
+    assert_eq!(SessionLifetime::new(max).unwrap().seconds(), 34_560_000);
+    assert!(SessionLifetime::new(max + Duration::from_secs(1)).is_err());
+    assert!(SessionLifetime::new(Duration::from_millis(500)).is_err());
+    // 30 days computed in milliseconds and passed as seconds.
+    assert!(SessionLifetime::new(Duration::from_secs(2_592_000_000)).is_err());
+}
+
+#[test]
 fn five_wrong_attempts_then_even_the_right_code_is_refused() {
     let key = keys(20);
     let (record, secrets, _) = issued(&key);

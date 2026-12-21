@@ -82,7 +82,7 @@ async fn a5_a_redeem_batch_on_an_expired_challenge_changes_nothing() {
     let rotation = SessionRotation {
         new_token_digest: &digest,
         new_csrf_state: &[1; 32],
-        requested_expires_at: now + 600,
+        lifetime: ten_minutes(),
     };
     let changes = run_batch(
         &fixture.first,

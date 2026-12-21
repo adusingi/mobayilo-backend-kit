@@ -110,9 +110,9 @@ pub struct RedeemRequest<'a> {
     pub purpose: &'a str,
     /// The code or the link.
     pub presented: Presented<'a>,
-    /// Host-selected expiry for the new session; the challenge does not
-    /// limit it.
-    pub requested_session_expires_at: i64,
+    /// Host-selected lifetime of the new session; the challenge does not
+    /// limit it, and the database clock starts it.
+    pub session_lifetime: passwordless_auth::SessionLifetime,
 }
 
 #[cfg(test)]

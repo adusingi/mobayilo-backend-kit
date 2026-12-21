@@ -96,7 +96,7 @@ pub(crate) async fn redeem_inner(
     let rotation = SessionRotation {
         new_token_digest: &new_token_digest,
         new_csrf_state: &new_csrf_state,
-        requested_expires_at: request.requested_session_expires_at,
+        lifetime: request.session_lifetime,
     };
     let batch = sql::redeem(proposal, &rotation);
     let [consume, insert, cause] = batch.statements();

@@ -23,7 +23,7 @@ use crate::{
     ConfirmPage, IssueRequest, Issued, Presented, RedeemRequest, confirm_page, initialize,
     issue_challenge,
 };
-use passwordless_auth::{ChallengeKeys, ChallengePolicy, SendLimits};
+use passwordless_auth::{ChallengeKeys, ChallengePolicy, SendLimits, SessionLifetime};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::path::{Path, PathBuf};
@@ -83,6 +83,11 @@ async fn connect(path: &Path) -> SqlitePool {
         .unwrap()
 }
 
+/// A session lifetime of ten minutes.
+fn ten_minutes() -> SessionLifetime {
+    SessionLifetime::new(Duration::from_secs(600)).unwrap()
+}
+
 fn keys() -> ChallengeKeys {
     ChallengeKeys::new(&[42; 32]).unwrap()
 }
@@ -134,7 +139,7 @@ fn with_browser<'a>(pending_token: &'a str, code: &'a str) -> RedeemRequest<'a> 
             pending_token,
             code,
         },
-        requested_session_expires_at: now_unix_seconds() + 600,
+        session_lifetime: ten_minutes(),
     }
 }
 
@@ -170,7 +175,7 @@ fn posted<'a>(
             cookie_nonce,
             form_nonce,
         },
-        requested_session_expires_at: now_unix_seconds() + 600,
+        session_lifetime: ten_minutes(),
     }
 }
 

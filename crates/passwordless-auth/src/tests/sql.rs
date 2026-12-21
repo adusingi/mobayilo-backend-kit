@@ -47,7 +47,7 @@ fn every_builder_binds_every_numbered_parameter() {
     let rotation = SessionRotation {
         new_token_digest: &digest,
         new_csrf_state: &digest,
-        requested_expires_at: 2_000,
+        lifetime: SessionLifetime::new(Duration::from_secs(600)).unwrap(),
     };
     let send = SendSubject {
         limits: SendLimits::default(),

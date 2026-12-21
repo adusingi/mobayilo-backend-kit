@@ -111,7 +111,7 @@ async fn step<'a>(
             let rotation = SessionRotation {
                 new_token_digest: &digest,
                 new_csrf_state: &[1; 32],
-                requested_expires_at: now + 600,
+                lifetime: ten_minutes(),
             };
             let batch = sql::redeem(proposal, &rotation);
             let changes = run_batch(pool, &batch.statements()).await;

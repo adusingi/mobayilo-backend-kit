@@ -2,7 +2,7 @@
 
 use super::sends::{SendSubject, record_send};
 use super::{Statement, Value};
-use crate::{ChallengeRecord, ConsumeProposal};
+use crate::{ChallengeRecord, ConsumeProposal, SessionLifetime};
 
 /// Issue, step 2: retires the challenge of the browser's previous pending
 /// session (the browser asks again), only if step 1 recorded the send.
@@ -48,14 +48,17 @@ AND expires_at > ",
 );
 
 /// Redeem, step 2: inserts the signed-in session, only for the claim of
-/// step 1. Its expiry is the host's requested expiry: the pending session
-/// does not limit it. `?1` app, `?2` purpose, `?3` identifier, `?4` new
-/// session token digest, `?5` new CSRF state, `?6` requested expiry.
+/// step 1. It expires the session lifetime after the time of the database:
+/// the pending session does not limit it. `?1` app, `?2` purpose,
+/// `?3` identifier, `?4` new session token digest, `?5` new CSRF state,
+/// `?6` session lifetime in seconds ([`SessionLifetime`]).
 /// Returns `id` and `expires_at`.
 pub const INSERT_SIGNED_IN_SESSION: &str = concat!(
     "INSERT INTO browser_sessions \
 (app, principal, token_digest, csrf_state, authorized, expires_at, authenticated_at) \
-SELECT c.app, c.principal, c.claim_digest, ?5, 1, ?6, ",
+SELECT c.app, c.principal, c.claim_digest, ?5, 1, ",
+    db_now!(),
+    " + ?6, ",
     db_now!(),
     " FROM passwordless_challenges AS c \
 WHERE c.app = ?1 AND c.purpose = ?2 AND c.identifier = ?3 AND c.claim_digest = ?4 \
@@ -81,8 +84,9 @@ pub struct SessionRotation<'a> {
     pub new_token_digest: &'a [u8; 32],
     /// The new session's CSRF state.
     pub new_csrf_state: &'a [u8; 32],
-    /// The host's wanted expiry of the new session, in Unix seconds.
-    pub requested_expires_at: i64,
+    /// The lifetime of the new session; the batch computes the expiry from
+    /// the clock of the database.
+    pub lifetime: SessionLifetime,
 }
 
 /// The three statements of one issue, for ONE D1 `batch` or one
@@ -161,7 +165,7 @@ impl Redeem<'_> {
                     identifier,
                     claim,
                     Value::Blob(self.session.new_csrf_state),
-                    Value::Integer(self.session.requested_expires_at),
+                    Value::Integer(self.session.lifetime.seconds()),
                 ],
             ),
             Statement::new(
