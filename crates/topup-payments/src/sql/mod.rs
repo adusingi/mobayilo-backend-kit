@@ -24,9 +24,8 @@
 //! - An operator releases a held credit (an unsupported refund or dispute
 //!   shape) with [`release_charge_hold`], after checking the charge in
 //!   Stripe; [`SELECT_HELD_PURCHASES`] lists the held purchases.
-//! - [`prune`] deletes old receipts and the refund and dispute rows of
-//!   other applications' payments; it never deletes a purchase or a ledger
-//!   entry.
+//! - [`prune`] deletes old receipts; it never deletes a purchase, a
+//!   ledger entry or a refund, dispute or failed-refund row (P-M1).
 //!
 //! The contract is for Cloudflare D1 and SQLite. PostgreSQL is not
 //! supported in this release.
@@ -41,10 +40,7 @@ mod schema;
 mod statements;
 
 pub use plan::{Batch, Plan, insert_purchase, plan_event, plan_lookup, select_balance};
-pub use prune::{
-    PRUNE_FOREIGN_CHARGES, PRUNE_FOREIGN_DISPUTES, PRUNE_FOREIGN_REFUND_FAILURES,
-    PRUNE_MIN_AGE_SECONDS, PRUNE_RECEIPTS, prune,
-};
+pub use prune::{PRUNE_MIN_AGE_SECONDS, PRUNE_RECEIPTS, prune};
 pub use review::{ChargeReview, RELEASE_CHARGE_HOLD, SELECT_HELD_PURCHASES, release_charge_hold};
 pub use schema::SCHEMA;
 pub use statements::{
