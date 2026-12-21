@@ -53,6 +53,7 @@ pub(crate) async fn redeem_inner(
     let TestHook::None = hook;
     let (app, purpose) = (request.app, request.purpose);
     let pending_digest;
+    let confirmation;
     let reserve = match request.presented {
         Presented::Code {
             pending_token,
@@ -65,14 +66,18 @@ pub(crate) async fn redeem_inner(
             challenge_id,
             token,
             shown_principal,
-        } => sql::reserve_link(
-            app,
-            purpose,
-            challenge_id,
-            token,
-            shown_principal,
-            now_unix_seconds(),
-        ),
+            cookie_nonce,
+            form_nonce,
+        } => {
+            confirmation = sql::LinkConfirmation::new(
+                challenge_id,
+                token,
+                shown_principal,
+                cookie_nonce,
+                form_nonce,
+            );
+            sql::reserve_link(app, purpose, &confirmation, now_unix_seconds())
+        }
     }
     .ok()?;
     // Unit 1: the reservation, committed on its own. No row: nothing to compare.
@@ -93,7 +98,8 @@ pub(crate) async fn redeem_inner(
         new_csrf_state: &new_csrf_state,
         requested_expires_at: request.requested_session_expires_at,
     };
-    let [consume, insert, cause] = sql::redeem(&proposal, &rotation);
+    let batch = sql::redeem(proposal, &rotation);
+    let [consume, insert, cause] = batch.statements();
     // Unit 2: the redeem batch, as one transaction.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.ok()?;
     let claimed = bound(&consume).fetch_optional(&mut *tx).await.ok()??;

@@ -2,7 +2,7 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:05:08+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" }
 ---
 
 # mail-delivery
@@ -32,6 +32,20 @@ dependency. The `native` feature adds `NativeTransport` (reqwest with rustls).
 `deployment` is `Deployment::Production` or `Deployment::Development`. Your
 code declares it (for example per build or per Worker), not a variable, so a
 missing variable cannot turn production into development.
+
+Never derive it from `cfg!(debug_assertions)`: a debug build that is deployed
+would become development. When you need a setting (for example for
+`wrangler dev`), let only the exact value `development` select development,
+and make everything else, a missing value too, production:
+
+```rust
+fn deployment(setting: Option<&str>) -> Deployment {
+    match setting {
+        Some("development") => Deployment::Development,
+        _ => Deployment::Production, // unknown or missing: fail closed
+    }
+}
+```
 
 1. In production, `MAILPIT_ENABLED=true` is an error
    (`InvalidInput::MailpitInProduction`), whatever else is set.
@@ -105,7 +119,8 @@ mail-delivery = { git = "https://github.com/adusingi/design-system", tag = "<tag
 use mail_delivery::{Deployment, MailTransport, Message, NativeTransport};
 use std::time::Duration;
 
-let deployment = if cfg!(debug_assertions) { Deployment::Development } else { Deployment::Production };
+// `deployment` as in "Selection rule": only `APP_DEPLOYMENT=development` is development.
+let deployment = deployment(std::env::var("APP_DEPLOYMENT").ok().as_deref());
 let transport = MailTransport::from_vars(|name| std::env::var(name).ok(), "my-app", deployment)?;
 if !transport.is_configured() {
     eprintln!("mail is not configured: sign-in email cannot be sent");

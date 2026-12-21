@@ -4,25 +4,26 @@ use super::*;
 use crate::{RedeemOutcome, redeem_and_rotate};
 use passwordless_auth::session_digest;
 
+/// Five wrong codes use up the code; the right code is then refused. The
+/// link has its own five attempts (review 08, N2), so it still works.
 #[tokio::test]
 async fn five_wrong_attempts_then_the_right_code_creates_no_session() {
     let fixture = Fixture::new("five-attempts").await;
     let issued = ask(&fixture.first, "principal-a", ChallengePolicy::default()).await;
-    let wrong = wrong_code(issued.secrets.code(), 0);
+    let wrong = wrong_code(issued.secrets.code().unwrap(), 0);
     for expected in 1..=5 {
         let outcome = redeem_and_rotate(&fixture.first, &keys(), code(&issued, &wrong)).await;
         assert!(matches!(outcome, RedeemOutcome::Refused));
         assert_eq!(attempts(&fixture.first, &issued).await, expected);
     }
-    for request in [
-        code(&issued, issued.secrets.code()),
-        link(&issued, "principal-a"),
-    ] {
-        let outcome = redeem_and_rotate(&fixture.second, &keys(), request).await;
-        assert!(matches!(outcome, RedeemOutcome::Refused));
-    }
+    let right = code(&issued, issued.secrets.code().unwrap());
+    let outcome = redeem_and_rotate(&fixture.second, &keys(), right).await;
+    assert!(matches!(outcome, RedeemOutcome::Refused));
     assert_eq!(attempts(&fixture.first, &issued).await, 5);
     assert_eq!(counts(&fixture.first, &issued).await, (0, 0, 0));
+    let page = confirm(&fixture.second, &issued).await;
+    let link = redeem_and_rotate(&fixture.second, &keys(), link(&issued, &page)).await;
+    assert!(matches!(link, RedeemOutcome::Authenticated(_)));
 }
 
 #[tokio::test]
@@ -47,9 +48,27 @@ async fn asking_again_from_the_same_browser_supersedes_its_challenge() {
     .await
     .ok()
     .unwrap();
-    let stale = redeem_and_rotate(&fixture.first, &keys(), link(&old, "principal-a")).await;
+    let (id, token) = (old.record.identifier(), old.secrets.link_token());
+    let now = now_unix_seconds();
+    let stale_page = confirm_page(&fixture.first, "app-a", "sign-in", id, token, now).await;
+    assert!(
+        stale_page.is_none(),
+        "a superseded link opens no confirm page"
+    );
+    let nonce = random_hex().unwrap();
+    let stale = redeem_and_rotate(
+        &fixture.first,
+        &keys(),
+        posted(&old, "principal-a", &nonce, &nonce),
+    )
+    .await;
     assert!(matches!(stale, RedeemOutcome::Refused));
-    let fresh = redeem_and_rotate(&fixture.first, &keys(), code(&new, new.secrets.code())).await;
+    let fresh = redeem_and_rotate(
+        &fixture.first,
+        &keys(),
+        code(&new, new.secrets.code().unwrap()),
+    )
+    .await;
     assert!(matches!(fresh, RedeemOutcome::Authenticated(_)));
 }
 
@@ -57,8 +76,12 @@ async fn asking_again_from_the_same_browser_supersedes_its_challenge() {
 async fn sessions_and_pending_cookies_are_stored_only_as_token_digests() {
     let fixture = Fixture::new("digests").await;
     let issued = prepared(&fixture, Duration::from_secs(60)).await;
-    let RedeemOutcome::Authenticated(bearer) =
-        redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await
+    let RedeemOutcome::Authenticated(bearer) = redeem_and_rotate(
+        &fixture.first,
+        &keys(),
+        link(&issued, &confirm(&fixture.first, &issued).await),
+    )
+    .await
     else {
         panic!("the link signs in");
     };
@@ -91,7 +114,10 @@ async fn a_code_from_another_browser_is_refused_without_a_comparison() {
     let outcome = redeem_and_rotate(
         &fixture.first,
         &keys(),
-        with_browser(other_browser.pending.token(), issued.secrets.code()),
+        with_browser(
+            other_browser.pending.token(),
+            issued.secrets.code().unwrap(),
+        ),
     )
     .await;
     assert!(matches!(outcome, RedeemOutcome::Refused));

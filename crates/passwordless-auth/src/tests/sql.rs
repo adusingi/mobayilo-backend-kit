@@ -40,7 +40,7 @@ fn assert_binds(statement: &Statement<'_>) {
 fn every_builder_binds_every_numbered_parameter() {
     let key = keys(40);
     let (record, secrets, pending) = issued(&key);
-    let Verdict::Proven(proposal) = try_code(&key, &record, secrets.code(), 1_001) else {
+    let Verdict::Proven(proposal) = try_code(&key, &record, secrets.code().unwrap(), 1_001) else {
         panic!("the right code is proven");
     };
     let digest = [1_u8; 32];
@@ -56,26 +56,24 @@ fn every_builder_binds_every_numbered_parameter() {
     };
     let pending_digest = session_digest(pending.token());
     let code = sql::reserve_code("app-a", "sign-in", &pending_digest, "123456", 1_001).unwrap();
-    let link = sql::reserve_link(
-        "app-a",
-        "sign-in",
-        record.identifier(),
-        "ab",
-        "user-1",
-        1_001,
-    )
-    .unwrap();
+    let confirmation = confirmed(record.identifier(), "ab", "user-1");
+    let link = sql::reserve_link("app-a", "sign-in", &confirmation, 1_001).unwrap();
     let mut statements: Vec<&Statement<'_>> = Vec::new();
-    let issue_first = sql::issue(&record, &send, Some(&digest), 1_000);
-    let issue_again = sql::issue(&record, &send, None, 1_000);
-    let link_target = sql::select_link_target("app-a", "sign-in", record.identifier(), 1_001);
-    let redeem = sql::redeem(&proposal, &rotation);
+    let issue_first = sql::issue(&record, &send, Some(&digest));
+    let issue_again = sql::issue(&record, &send, None);
+    let confirm = sql::open_confirm("app-a", "sign-in", record.identifier(), "ab", 1_001).unwrap();
+    let link_target = confirm.statement();
+    let redeem = sql::redeem(proposal, &rotation);
+    let redeem = redeem.statements();
     let signed_in = sql::select_signed_in_session("app-a", &digest, 1_001);
-    let prune = sql::prune(1_000);
+    let sign_out = sql::retire_session("app-a", &digest);
+    let everywhere = sql::retire_principal_sessions("app-a", "user-1");
+    let prune = sql::prune(1_000).unwrap();
     statements.extend(issue_first.iter().chain(&issue_again));
     statements.extend([code.statement(), link.statement(), &link_target, &signed_in]);
+    statements.extend([&sign_out, &everywhere]);
     statements.extend(redeem.iter().chain(&prune));
-    assert_eq!(statements.len(), 6 + 4 + 3 + prune.len());
+    assert_eq!(statements.len(), 6 + 4 + 2 + 3 + prune.len());
     for statement in statements {
         assert_binds(statement);
     }
@@ -88,11 +86,13 @@ const STATEMENTS: &[&str] = &[
     sql::INSERT_CHALLENGE,
     sql::RESERVE_CODE_ATTEMPT,
     sql::RESERVE_LINK_ATTEMPT,
-    sql::SELECT_LINK_TARGET,
+    sql::OPEN_CONFIRM,
     sql::CONSUME_CHALLENGE,
     sql::INSERT_SIGNED_IN_SESSION,
     sql::INSERT_AUTHENTICATION_CAUSE,
     sql::SELECT_SIGNED_IN_SESSION,
+    sql::RETIRE_SESSION,
+    sql::RETIRE_PRINCIPAL_SESSIONS,
     sql::PRUNE_CHALLENGES,
     sql::PRUNE_SENDS,
     sql::PRUNE_AUTHENTICATION_CAUSES,
@@ -101,17 +101,28 @@ const STATEMENTS: &[&str] = &[
 
 #[test]
 fn only_a_reservation_counts_an_attempt_and_none_takes_one_back() {
+    let code = "SET attempts = attempts + 1";
+    let link = "SET link_attempts = link_attempts + 1";
     for statement in STATEMENTS {
-        let counts = statement.matches("attempts = ").count();
-        let increments = statement.matches("attempts = attempts + 1").count();
-        assert_eq!(counts, increments, "only increments: {statement}");
-        let is_reservation =
-            *statement == sql::RESERVE_CODE_ATTEMPT || *statement == sql::RESERVE_LINK_ATTEMPT;
-        assert_eq!(increments == 1, is_reservation, "{statement}");
-        if is_reservation {
-            assert!(statement.contains("AND attempts < attempt_limit"));
-            assert!(statement.contains("reservation = ?"));
-        }
+        // Every write of either counter is one of the two increments.
+        let writes = statement.matches("attempts = ").count();
+        let increments = statement.matches(code).count() + statement.matches(link).count();
+        assert_eq!(writes, increments, "only increments: {statement}");
+        let expected = match *statement {
+            sql::RESERVE_CODE_ATTEMPT => (1, 0),
+            sql::RESERVE_LINK_ATTEMPT => (0, 1),
+            _ => (0, 0),
+        };
+        let found = (
+            statement.matches(code).count(),
+            statement.matches(link).count(),
+        );
+        assert_eq!(found, expected, "{statement}");
+    }
+    assert!(sql::RESERVE_CODE_ATTEMPT.contains("AND attempts < attempt_limit"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("AND link_attempts < link_attempt_limit"));
+    for reservation in [sql::RESERVE_CODE_ATTEMPT, sql::RESERVE_LINK_ATTEMPT] {
+        assert!(reservation.contains("reservation = ?"));
     }
 }
 
@@ -130,4 +141,6 @@ fn only_a_reservation_returns_a_proof_digest() {
     }
     assert!(sql::RESERVE_CODE_ATTEMPT.contains("session_digest = ?3"));
     assert!(sql::RESERVE_LINK_ATTEMPT.contains("principal = ?4"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("AND confirm_digest = ?7"));
+    assert!(sql::RESERVE_LINK_ATTEMPT.contains("confirm_digest = NULL"));
 }

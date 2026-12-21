@@ -2,12 +2,15 @@
 //!
 //! This crate generates a six-digit code, an independent 256-bit link token
 //! and a pending-session token for the asking browser, while retaining only
-//! keyed digests in [`ChallengeRecord`]. A proof is compared only on a
-//! reserved attempt ([`Reservation`]): the host first runs a guarded
+//! keyed digests in [`ChallengeRecord`]. Only a send decision
+//! ([`SendLimits::decide`]) releases the secrets. A proof is compared only
+//! on a reserved attempt ([`Reservation`]): the host first runs a guarded
 //! `UPDATE` that counts the attempt, then [`evaluate`] compares, then one
 //! atomic batch consumes the challenge and creates the session. So at most
 //! the attempt limit of proofs is ever compared for one challenge, also on
-//! Cloudflare D1, which has no interactive transaction.
+//! Cloudflare D1, which has no interactive transaction. A link signs in only
+//! through a confirm page whose one-time nonce binds the `POST` to the
+//! browser that opened it.
 //!
 //! The crate is pure: no I/O and no database dependency. The storage
 //! contract for D1 and SQLite is in [`sql`]: the schema, and each statement
@@ -17,7 +20,8 @@
 //! Modules: `keys` derives keys and computes digests, `random` generates the
 //! secrets, `record` holds the policy and the new row, `issue` creates a
 //! challenge, `reservation` holds a reserved attempt, `evaluate` compares a
-//! proof, `session` hashes tokens and checks CSRF state, `limits` decides
+//! proof, `session` hashes tokens and checks CSRF state, `web` makes the
+//! cookie headers and checks the origin of a form, `limits` decides
 //! whether an email may be sent, [`sql`] is the storage contract.
 
 use std::time::Duration;
@@ -31,19 +35,26 @@ mod record;
 mod reservation;
 mod session;
 pub mod sql;
+mod web;
 
 pub use evaluate::{ConsumeProposal, Verdict, evaluate};
-pub use issue::{DeliverySecrets, PendingSession, issue};
+pub use issue::{Delivery, DeliverySecrets, IssuedChallenge, PendingSession, issue};
 pub use keys::ChallengeKeys;
 pub use limits::{SendDecision, SendLimits, SendRefusal};
 pub use record::{ChallengePolicy, ChallengeRecord};
 pub use reservation::{Reservation, ReservedRow};
 pub use session::{csrf_matches, session_digest};
+pub use web::{CONFIRM_COOKIE, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie};
 
 /// The default challenge lifetime: ten minutes (map decision D3).
 pub const DEFAULT_LIFETIME: Duration = Duration::from_secs(10 * 60);
 /// The default number of proofs compared per challenge (map decision D3).
 pub const DEFAULT_ATTEMPTS: u32 = 5;
+/// Every `now` that the host passes is Unix **seconds** below this value
+/// (10^11, the year 5138). A value in milliseconds is above it and is
+/// refused. On a Worker: `Math.floor(Date.now() / 1000)`, or in Rust
+/// `(js_sys::Date::now() / 1000.0).floor() as i64`.
+pub const LATEST_UNIX_SECONDS: i64 = 100_000_000_000;
 /// A keyed SHA-256 proof digest stored by the host.
 ///
 /// It is an HMAC-SHA256 over a domain tag, the length-prefixed app, purpose,
@@ -59,7 +70,8 @@ pub enum Error {
     /// The master key is not exactly 32 bytes, or key derivation failed.
     InvalidKey,
     /// The lifetime is zero or too large, the attempt limit is zero, a send
-    /// limit is zero or inconsistent, or the clock value is negative or
+    /// limit is zero or inconsistent, or the clock value is negative, not
+    /// below [`LATEST_UNIX_SECONDS`] (for example milliseconds), or
     /// overflows the expiry.
     InvalidPolicy,
     /// An app, principal or purpose is not 1 to 255 visible ASCII bytes, or a

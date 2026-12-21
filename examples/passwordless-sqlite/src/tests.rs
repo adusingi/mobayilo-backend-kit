@@ -6,15 +6,22 @@
 )]
 
 mod batch;
+mod d1_link;
 mod d1_model;
 mod defaults;
+mod guards;
 mod limits;
+mod lockout;
 mod races;
 mod review;
 mod rollback;
+mod signout;
 
 use crate::bearer::{now_unix_seconds, random_hex};
-use crate::{IssueRequest, Issued, Presented, RedeemRequest, initialize, issue_challenge};
+use crate::{
+    ConfirmPage, IssueRequest, Issued, Presented, RedeemRequest, confirm_page, initialize,
+    issue_challenge,
+};
 use passwordless_auth::{ChallengeKeys, ChallengePolicy, SendLimits};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -90,7 +97,7 @@ async fn ask(pool: &SqlitePool, principal: &str, policy: ChallengePolicy) -> Iss
             principal,
             purpose: "sign-in",
             policy,
-            limits: SendLimits::new(100, 100, 100, 100, 100).unwrap(),
+            limits: SendLimits::new(100, 100, 100, 100, 100, 100).unwrap(),
             address: principal,
             client: "client-1",
             previous_pending_token: None,
@@ -130,8 +137,28 @@ fn with_browser<'a>(pending_token: &'a str, code: &'a str) -> RedeemRequest<'a> 
     }
 }
 
-/// The link of `issued`, after the confirm page showed `shown_principal`.
-fn link<'a>(issued: &'a Issued, shown_principal: &'a str) -> RedeemRequest<'a> {
+/// Opens the confirm page of the link of `issued` (the `GET`).
+async fn confirm(pool: &SqlitePool, issued: &Issued) -> ConfirmPage {
+    let (id, token) = (issued.record.identifier(), issued.secrets.link_token());
+    confirm_page(pool, "app-a", "sign-in", id, token, now_unix_seconds())
+        .await
+        .unwrap()
+}
+
+/// The link of `issued`, posted from the confirm page `page` in the browser
+/// that opened it (the nonce in the cookie and in the form).
+fn link<'a>(issued: &'a Issued, page: &'a ConfirmPage) -> RedeemRequest<'a> {
+    posted(issued, &page.principal, &page.nonce, &page.nonce)
+}
+
+/// The confirm `POST` of the link of `issued`, with these form and cookie
+/// values.
+fn posted<'a>(
+    issued: &'a Issued,
+    shown_principal: &'a str,
+    cookie_nonce: &'a str,
+    form_nonce: &'a str,
+) -> RedeemRequest<'a> {
     RedeemRequest {
         app: "app-a",
         purpose: "sign-in",
@@ -139,6 +166,8 @@ fn link<'a>(issued: &'a Issued, shown_principal: &'a str) -> RedeemRequest<'a> {
             challenge_id: issued.record.identifier(),
             token: issued.secrets.link_token(),
             shown_principal,
+            cookie_nonce,
+            form_nonce,
         },
         requested_session_expires_at: now_unix_seconds() + 600,
     }
@@ -172,9 +201,28 @@ async fn counts(pool: &SqlitePool, issued: &Issued) -> (i64, i64, i64) {
     (consumed, active, causes)
 }
 
-/// The attempt count of the challenge of `issued`.
+/// The code attempt count of the challenge of `issued`.
 async fn attempts(pool: &SqlitePool, issued: &Issued) -> i64 {
-    sqlx::query_scalar("SELECT attempts FROM passwordless_challenges WHERE identifier = ?")
+    column(
+        pool,
+        issued,
+        "SELECT attempts FROM passwordless_challenges WHERE identifier = ?",
+    )
+    .await
+}
+
+/// The link attempt count of the challenge of `issued`.
+async fn link_attempts(pool: &SqlitePool, issued: &Issued) -> i64 {
+    column(
+        pool,
+        issued,
+        "SELECT link_attempts FROM passwordless_challenges WHERE identifier = ?",
+    )
+    .await
+}
+
+async fn column(pool: &SqlitePool, issued: &Issued, query: &'static str) -> i64 {
+    sqlx::query_scalar(query)
         .bind(issued.record.identifier())
         .fetch_one(pool)
         .await

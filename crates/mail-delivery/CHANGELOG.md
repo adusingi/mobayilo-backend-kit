@@ -2,7 +2,7 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T21:05:08+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:18:38+09:00" }
 ---
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
 
 ## Unreleased
+
+### Documentation (security review 08, note N5)
+
+- The README no longer derives the `Deployment` from `cfg!(debug_assertions)`.
+  It shows a setting that fails closed: only `development` selects
+  development, and a missing or unknown value is production.
 
 ### Changed (security review 04, finding L4)
 

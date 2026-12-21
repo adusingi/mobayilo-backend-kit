@@ -5,8 +5,8 @@
 use crate::StorageError;
 use passwordless_auth::sql::{self, SendSubject, Statement, Value};
 use passwordless_auth::{
-    ChallengeKeys, ChallengePolicy, ChallengeRecord, DeliverySecrets, PendingSession, SendLimits,
-    SendRefusal, issue, session_digest,
+    ChallengeKeys, ChallengePolicy, ChallengeRecord, DeliverySecrets, PendingSession, SendDecision,
+    SendLimits, SendRefusal, issue, session_digest,
 };
 use sqlx::sqlite::SqliteArguments;
 use sqlx::{Sqlite, SqlitePool};
@@ -93,14 +93,16 @@ pub struct Issued {
 
 /// Issues one challenge with the issue batch ([`sql::issue`]): the send
 /// limit, the supersede of the browser's previous challenge, and the insert,
-/// as one atomic unit. Any failure refuses: the limiter fails closed.
+/// as one atomic unit. Any failure refuses: the limiter fails closed. Only
+/// a send gives the secrets; `secrets.code()` is `None` when the email
+/// carries the link only.
 pub async fn issue_challenge(
     pool: &SqlitePool,
     keys: &ChallengeKeys,
     request: &IssueRequest<'_>,
 ) -> Result<Issued, SendRefusal> {
     let unavailable = SendRefusal::LimiterUnavailable;
-    let (record, secrets, pending) = issue(
+    let new = issue(
         keys,
         request.policy,
         request.app,
@@ -117,42 +119,83 @@ pub async fn issue_challenge(
         client_digest: &client,
     };
     let previous = request.previous_pending_token.map(session_digest);
-    let batch = sql::issue(&record, &send, previous.as_ref(), request.now);
-    let changes = run_batch(pool, &batch).await;
-    let sent = changes
-        .as_ref()
-        .ok()
-        .and_then(|changes| changes.first().copied());
-    if changes
-        .as_ref()
-        .is_ok_and(|changes| changes.get(2) != sent.as_ref())
-    {
-        return Err(unavailable);
-    }
-    match request.limits.decide(sent.ok_or(())) {
-        passwordless_auth::SendDecision::Send => Ok(Issued {
-            record,
-            secrets,
-            pending,
-        }),
-        passwordless_auth::SendDecision::Refuse(refusal) => Err(refusal),
+    let with_code = issue_batch(pool, &sql::issue(new.record(), &send, previous.as_ref())).await;
+    match request.limits.decide(new, with_code.as_deref()) {
+        SendDecision::Send(delivery) => {
+            let (record, secrets, pending) = delivery.into_parts();
+            Ok(Issued {
+                record,
+                secrets,
+                pending,
+            })
+        }
+        SendDecision::Refuse(refusal) => Err(refusal),
     }
 }
 
-/// The principal that the link's confirm page must show, while the
-/// challenge can still be used; `None`: show the same neutral "this link
-/// no longer works" page for every cause.
-pub async fn link_target(
+/// Runs the issue batch as a D1 `batch` does (one transaction, no branch)
+/// and returns the `with_code` values of step 1. A challenge count that
+/// does not follow step 1 is an error.
+async fn issue_batch(
+    pool: &SqlitePool,
+    batch: &[Statement<'_>; 3],
+) -> Result<Vec<i64>, StorageError> {
+    let unavailable = |_| StorageError::Unavailable;
+    let mut tx = pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(unavailable)?;
+    let rows = bound(&batch[0])
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    let with_code = rows
+        .iter()
+        .map(|row| sqlx::Row::try_get::<i64, _>(row, "with_code"))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(unavailable)?;
+    bound(&batch[1])
+        .execute(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    let inserted = bound(&batch[2])
+        .execute(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    tx.commit().await.map_err(unavailable)?;
+    let expected = u64::try_from(with_code.len()).map_err(|_| StorageError::Unavailable)?;
+    if inserted.rows_affected() != expected {
+        return Err(StorageError::Unavailable);
+    }
+    Ok(with_code)
+}
+
+/// What the link's confirm page shows and carries: the principal to show
+/// (HTML-escaped by the page), and the one-time nonce for the
+/// `__Host-sign-in-confirm` cookie and the hidden form field. Deliberately
+/// without `Debug`.
+pub struct ConfirmPage {
+    /// The principal that the page asks about.
+    pub principal: String,
+    /// The nonce, in the cookie and in the form.
+    pub nonce: String,
+}
+
+/// Opens the confirm page of a link ([`sql::open_confirm`], one statement),
+/// while the challenge can still be used; it needs the id and the token. `None`: show the same neutral
+/// "this link no longer works" page for every cause.
+pub async fn confirm_page(
     pool: &SqlitePool,
     app: &str,
     purpose: &str,
     challenge_id: &str,
+    token: &str,
     now: i64,
-) -> Option<String> {
-    bound(&sql::select_link_target(app, purpose, challenge_id, now))
-        .fetch_optional(pool)
-        .await
-        .ok()
-        .flatten()
-        .and_then(|row| sqlx::Row::try_get(&row, "principal").ok())
+) -> Option<ConfirmPage> {
+    let page = sql::open_confirm(app, purpose, challenge_id, token, now).ok()?;
+    let row = bound(&page.statement()).fetch_optional(pool).await.ok()??;
+    Some(ConfirmPage {
+        principal: sqlx::Row::try_get(&row, "principal").ok()?,
+        nonce: page.nonce().to_owned(),
+    })
 }

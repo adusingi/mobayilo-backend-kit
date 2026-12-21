@@ -55,7 +55,10 @@ pub struct ChallengeRecord {
     pub(crate) identifier: String,
     pub(crate) code_digest: ProofDigest,
     pub(crate) link_digest: ProofDigest,
+    pub(crate) link_lookup: [u8; 32],
     pub(crate) session_digest: [u8; 32],
+    pub(crate) principal_digest: [u8; 32],
+    pub(crate) issued_at: i64,
     pub(crate) expires_at: i64,
     pub(crate) attempt_limit: u32,
 }
@@ -98,12 +101,19 @@ impl ChallengeRecord {
         &self.session_digest
     }
 
+    /// Issue time in Unix seconds: the `now` given to [`crate::issue`].
+    pub fn issued_at(&self) -> i64 {
+        self.issued_at
+    }
+
     /// Expiry in Unix seconds; a proof at or after it is refused.
     pub fn expires_at(&self) -> i64 {
         self.expires_at
     }
 
-    /// Proofs that may be compared, copied from the policy at issue.
+    /// Proofs that may be compared, copied from the policy at issue: for the
+    /// link, and for the code unless the email carries only the link (then
+    /// the stored code limit is 0).
     pub fn attempt_limit(&self) -> u32 {
         self.attempt_limit
     }

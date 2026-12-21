@@ -17,7 +17,7 @@ async fn failures_after_consumption_or_session_insert_roll_back_everything() {
         let result = redeem_inner(
             &fixture.first,
             &keys(),
-            code(&issued, issued.secrets.code()),
+            code(&issued, issued.secrets.code().unwrap()),
             hook,
         )
         .await;
@@ -54,7 +54,8 @@ async fn a_unique_cause_failure_rolls_back_the_claim_and_the_session() {
     .execute(&fixture.first)
     .await
     .unwrap();
-    let refused = redeem_and_rotate(&fixture.first, &keys(), link(&issued, "principal-a")).await;
+    let page = confirm(&fixture.first, &issued).await;
+    let refused = redeem_and_rotate(&fixture.first, &keys(), link(&issued, &page)).await;
     assert!(matches!(refused, RedeemOutcome::Refused));
     assert_eq!(counts(&fixture.first, &issued).await, (0, 1, 1));
 }
@@ -67,7 +68,7 @@ async fn cancellation_before_commit_returns_no_bearer_and_this_run_rolls_back() 
     let release = Arc::new(tokio::sync::Notify::new());
     let task = tokio::spawn({
         let pool = fixture.first.clone();
-        let code = issued.secrets.code().to_owned();
+        let code = issued.secrets.code().unwrap().to_owned();
         let token = issued.pending.token().to_owned();
         let release = Arc::clone(&release);
         async move {

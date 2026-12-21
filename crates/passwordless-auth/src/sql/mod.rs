@@ -11,7 +11,8 @@
 //! or batch is one atomic unit and other requests run between units:
 //!
 //! 1. **Issue** is one batch ([`issue`]): the send limit, the supersede and
-//!    the insert. A refused send issues nothing.
+//!    the insert. A refused send issues nothing; past the code cap the
+//!    challenge accepts the link only.
 //! 2. **Reserve, then compare.** A proof is compared only on a
 //!    [`crate::Reservation`], and only [`Reserve::reserved`] makes one, from
 //!    the row of a guarded `UPDATE … SET attempts = attempts + 1 … WHERE
@@ -19,26 +20,47 @@
 //!    [`reserve_link`]). Each slot is one increment that no statement takes
 //!    back, so at most `attempt_limit` proofs are ever compared. The browser
 //!    binding is in the `WHERE` clause, so a proof from another browser is
-//!    never compared.
+//!    never compared. A link reserves only with the one-time nonce of the
+//!    newest confirm page of the same browser ([`open_confirm`],
+//!    [`LinkConfirmation`]), so a forged cross-site `POST` reserves nothing.
 //! 3. **Redeem** is one atomic batch ([`redeem`]): the claim, then the
 //!    session insert and its cause, which select the claim that the first
 //!    statement wrote, so they do nothing when the claim fails.
 //! 4. **One refusal.** No reservation, a wrong proof and a lost claim all
 //!    give the same reply.
 //!
+//! 5. **Sign-out retires** a session ([`retire_session`],
+//!    [`retire_principal_sessions`]); it never deletes one.
+//!
+//! Time: the host binds `now` in Unix **seconds**, below
+//! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
+//! `Math.floor(Date.now() / 1000)`); a builder refuses milliseconds. The
+//! redeem claim and the sign-out read the time of the database instead, so
+//! a delayed batch cannot use a stale clock.
+//!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement uses every
 //! number from 1 to its parameter count.
 
+/// The time of the database in Unix seconds, read by the statement itself
+/// (SQLite and D1 core function; one value per statement).
+macro_rules! db_now {
+    () => {
+        "CAST(strftime('%s', 'now') AS INTEGER)"
+    };
+}
+
 mod challenge;
+mod confirm;
 mod reserve;
 mod schema;
 mod sends;
+mod session;
 
 pub use challenge::{
     CONSUME_CHALLENGE, INSERT_AUTHENTICATION_CAUSE, INSERT_CHALLENGE, INSERT_SIGNED_IN_SESSION,
-    SELECT_LINK_TARGET, SELECT_SIGNED_IN_SESSION, SUPERSEDE_CHALLENGES, SessionRotation, issue,
-    redeem, select_link_target, select_signed_in_session,
+    Redeem, SUPERSEDE_CHALLENGES, SessionRotation, issue, redeem,
 };
+pub use confirm::{LinkConfirmation, OPEN_CONFIRM, OpenConfirm, open_confirm};
 pub use reserve::{
     RESERVE_CODE_ATTEMPT, RESERVE_LINK_ATTEMPT, Reserve, reserve_code, reserve_link,
 };
@@ -46,6 +68,10 @@ pub use schema::SCHEMA;
 pub use sends::{
     PRUNE_AUTHENTICATION_CAUSES, PRUNE_BROWSER_SESSIONS, PRUNE_CHALLENGES, PRUNE_SENDS,
     RECORD_SEND, SendSubject, prune,
+};
+pub use session::{
+    RETIRE_PRINCIPAL_SESSIONS, RETIRE_SESSION, SELECT_SIGNED_IN_SESSION, retire_principal_sessions,
+    retire_session, select_signed_in_session,
 };
 
 /// One SQL parameter value. It deliberately has no `Debug`: parameters hold

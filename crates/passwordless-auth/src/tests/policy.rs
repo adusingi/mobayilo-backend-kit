@@ -14,7 +14,7 @@ fn default_policy_is_ten_minutes_and_five_attempts() {
 fn five_wrong_attempts_then_even_the_right_code_is_refused() {
     let key = keys(20);
     let (record, secrets, _) = issued(&key);
-    let wrong = if secrets.code() == "000000" {
+    let wrong = if secrets.code().unwrap() == "000000" {
         "000001"
     } else {
         "000000"
@@ -32,7 +32,7 @@ fn five_wrong_attempts_then_even_the_right_code_is_refused() {
     }
     // The guarded UPDATE returns no sixth row; a forged sixth row is refused
     // before any comparison, even with the right code.
-    let slot = reserve(secrets.code());
+    let slot = reserve(secrets.code().unwrap());
     let returned = row(&slot, &record, false, 6);
     assert_eq!(slot.reserved(returned).err(), Some(Error::InvalidScope));
 }
@@ -42,7 +42,7 @@ fn the_last_second_works_and_the_expiry_second_is_refused() {
     let key = keys(21);
     let (record, secrets, _) = issued(&key);
     assert_eq!(record.expires_at(), 1_600);
-    let at = |now| try_code(&key, &record, secrets.code(), now);
+    let at = |now| try_code(&key, &record, secrets.code().unwrap(), now);
     assert!(matches!(at(1_599), Verdict::Proven(_)));
     assert!(matches!(at(1_600), Verdict::Refused));
     assert!(matches!(at(1_601), Verdict::Refused));
@@ -85,7 +85,7 @@ fn a_reserved_row_cannot_claim_more_attempts_than_its_limit() {
         "app-a",
         "sign-in",
         record.session_digest(),
-        secrets.code(),
+        secrets.code().unwrap(),
         1_001,
     )
     .unwrap();
