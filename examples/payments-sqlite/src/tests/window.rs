@@ -45,7 +45,7 @@ async fn deliver(pool: &SqlitePool, fresh: Value) {
     );
     let header = sign(&raw);
     let body = fresh.to_string().into_bytes();
-    let fetch = async |_: &stripe_protocol::Request| Some(body);
+    let fetch = async |_: &stripe_protocol::Request| Some((200, body));
     let result = handle_subscription_event(pool, APP, &raw, &header, NOW, fetch).await;
     assert_eq!(result.answer, Answer::Accept);
 }
@@ -94,7 +94,12 @@ async fn p_m2_a_failure_on_day_25_keeps_access_for_the_whole_window() {
         access(&rows, failed + 7 * DAY - 1, 0, WEEK),
         Access::Granted
     );
-    assert_eq!(access(&rows, failed + 7 * DAY, 0, WEEK), Access::Denied);
+    // The window ends. The last write is older than a day, so the denial
+    // first asks for one refresh (F2: a recovery may have been lost).
+    assert_eq!(
+        access(&rows, failed + 7 * DAY, 0, WEEK),
+        Access::RefreshFirst
+    );
     let most = PastDuePolicy::Grace { days: 31 };
     assert_eq!(access(&rows, failed + 30 * DAY, 0, most), Access::Granted);
 }

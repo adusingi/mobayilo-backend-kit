@@ -10,10 +10,11 @@ const ID: &str = "12345678-1234-4234-8234-123456789abc";
 const OTHER_ID: &str = "87654321-4321-4321-9321-cba987654321";
 
 #[test]
-fn l3_a_cookie_header_filled_from_the_form_binds_nothing() {
+fn l3_a_urlencoded_form_or_a_bare_nonce_as_the_cookie_header_binds_nothing() {
     // The review's misuse: the attacker posts his own id, token, principal
-    // and nonce cross-site; a host that hands the form where the cookie
-    // header goes, or the bare nonce, still binds no nonce.
+    // and nonce cross-site; a host that hands a urlencoded form where the
+    // cookie header goes, or the bare nonce, still binds no nonce. A
+    // crafted `text/plain` body is refused (`tests/request_limits.rs`).
     let nonce = "c".repeat(64);
     let body = format!("id={ID}&token=t&principal=user-1&nonce={nonce}");
     for header in [body.as_str(), nonce.as_str(), &format!("nonce={nonce}")] {
@@ -84,6 +85,20 @@ fn l3_form_values_are_percent_decoded_and_cookies_parsed_exactly() {
         "an ambiguous header binds nothing"
     );
     assert_eq!(cookie("", "b"), None);
+    // Review 12, N4: only the exact name matches, never a prefix of it or
+    // a name that it is a prefix of.
+    let name = format!("{CONFIRM_COOKIE_PREFIX}{ID}");
+    for header in [
+        format!("{name}x=1"),
+        format!("x{name}=1"),
+        format!("{name}=1"),
+    ] {
+        let shorter = &name[..name.len() - 1];
+        assert_eq!(cookie(&header, shorter), None, "{header}");
+    }
+    assert_eq!(cookie("bx=1", "b"), None);
+    assert_eq!(cookie("b=1", "bx"), None);
+    assert_eq!(cookie(&format!("{name}=1"), &name), Some("1"));
 }
 
 #[test]
@@ -91,7 +106,7 @@ fn n5_two_open_links_in_one_browser_keep_their_own_confirm_cookie() {
     let query = |id: &str| format!("id={id}&token=t");
     let mine = open_confirm("app-a", "sign-in", "GET", &query(ID), 1_000).unwrap();
     let forced = open_confirm("app-a", "sign-in", "GET", &query(OTHER_ID), 1_000).unwrap();
-    let (mine_set, forced_set) = (mine.set_cookie(), forced.set_cookie());
+    let (mine_set, forced_set) = (mine.set_cookie(1_600), forced.set_cookie(1_600));
     let pair = |set: &str| set.split(';').next().unwrap().to_owned();
     let header = format!("{}; {}", pair(&mine_set), pair(&forced_set));
     let posted = post(ID, "t", Some(&header), mine.nonce());

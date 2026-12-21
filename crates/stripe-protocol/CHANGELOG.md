@@ -3,12 +3,17 @@ type: Changelog
 title: stripe-protocol changelog
 description: Changes of the stripe-protocol crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:45+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 14 (final reviews)
+
+- The `compile_fail` doctest of `SessionLookup` names its error code (`E0308`,
+  F9). No API change.
 
 ### Ticket 13 (third-round review)
 

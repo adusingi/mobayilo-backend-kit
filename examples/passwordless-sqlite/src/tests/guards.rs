@@ -147,3 +147,28 @@ async fn n1_a_row_from_a_plain_select_is_not_a_reservation() {
         "only the wrong try"
     );
 }
+
+/// Kills the removal of `expires_at > ?4` from `RESERVE_CODE_ATTEMPT`
+/// (review 12, N4): the reservation itself refuses an expired challenge,
+/// before `evaluate` or the claim see it, and counts no attempt.
+#[tokio::test]
+async fn n4_a_code_reservation_on_an_expired_challenge_returns_no_row() {
+    let fixture = Fixture::new("n4-reserve-expiry").await;
+    let issued = ask(
+        &fixture.first,
+        "victim@example.com",
+        ChallengePolicy::default(),
+    )
+    .await;
+    expire(&fixture.first, &issued).await;
+    let pending = session_digest(issued.pending.token());
+    let right = issued.secrets.code().unwrap();
+    let reserve = sql::reserve_code("app-a", "sign-in", &pending, right, now_unix_seconds());
+    let reserve = reserve.unwrap();
+    let row = bound(reserve.statement())
+        .fetch_optional(&fixture.first)
+        .await
+        .unwrap();
+    assert!(row.is_none(), "an expired challenge reserves nothing");
+    assert_eq!(attempts(&fixture.first, &issued).await, 0);
+}

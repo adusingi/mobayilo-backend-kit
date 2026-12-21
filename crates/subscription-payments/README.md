@@ -3,7 +3,7 @@ type: Guide
 title: subscription-payments
 description: Monthly Stripe subscriptions for Rust and Cloudflare Workers — verify first, decide on a fresh lookup, store one guarded row per subscription in D1 or SQLite, and one access rule.
 tags: [rust, payments, stripe, subscriptions, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:08+09:00" }
 ---
 
 # subscription-payments
@@ -32,20 +32,27 @@ SQLite are supported. PostgreSQL is not supported in this release.**
   for a subscription of an unsupported shape, and is never overwritten. A stale or
   repeated event cannot restore access.
 - **Ordered by facts, never by a clock.** Each row has a `revision`. The host reads
-  it with the customer row BEFORE the fetch, and the types allow no other order:
-  `sql::select_customer(..)` gives a `CustomerQuery`, only its row makes the opaque
+  it with the customer row BEFORE the fetch. With the crate's own lookup request,
+  the types allow no other order: `sql::select_customer(..)` gives a
+  `CustomerQuery`, only its row makes the opaque
   `CustomerBinding`, only a binding makes the lookup request
   (`subscription_lookup_request(binding)` → `PendingLookup`), and the fetched state
-  carries the revision to the upsert. An unchanged revision at the batch proves
+  carries the revision to the upsert (a `Request` that the host builds itself can
+  still be sent before the read; do not). An unchanged revision at the batch proves
   that the fetch is the newest. Otherwise Stripe's facts decide: nothing
   returns to `incomplete`, and `current_period_start` only moves forward. If
   nothing decides, the row is `unsettled` and `access` answers `RefreshFirst`
   (never `Denied`); `decide_refresh` settles it.
-- **A refresh always ends.** `decide_refresh` reads Stripe's answer and gives a
-  batch in every case: `Apply`, or `Hold` when the answer cannot be stored (a price
-  you do not sell, a contradiction, a shape the crate does not read). `Hold` marks
+- **A refresh always ends.** `decide_refresh` reads Stripe's 2xx subscription and
+  gives a batch in every case: `Apply`, or `Hold` when it cannot be stored (a price
+  you do not sell, a contradiction, a shape the crate does not read). An error
+  answer (a status other than 2xx, or Stripe's error JSON: a 429, a 5xx, a 401) is
+  `Err(Error::ProviderAnswer)`: nothing is written and the row still asks for a
+  refresh. `Hold` marks
   the row `held`: `access` then judges the stored state alone and never asks for a
-  refresh of it, so a row costs at most one Stripe call per write. The next write
+  refresh of it. A refresh that reads a subscription writes the row, so it costs at
+  most one Stripe call per write; a failed refresh (`Err`) writes nothing, so it
+  costs one call per attempt: throttle those yourself. The next write
   clears `held`. Every batch reads back the row's `unsettled` and `held` flags in
   its second statement, so the host learns the truth. A stale `incomplete` never
   replaces `active`, and an older `active` never hides a newer `unpaid`.
@@ -59,7 +66,12 @@ SQLite are supported. PostgreSQL is not supported in this release.**
   than the real failure by the delivery delay, never earlier. It stays fixed through
   every state that does not pay (new periods, `unpaid`, a plan change) and only a
   stored `active` or `trialing` clears it. When the stored period is over, or the row
-  is unsettled, the answer is `RefreshFirst`: fetch again before you deny.
+  is unsettled, the answer is `RefreshFirst`: fetch again before you deny. A
+  `past_due` row outside its window also answers `RefreshFirst` when its last write
+  (`written_at`, the database clock) is more than `PAST_DUE_RECHECK_SECONDS` (one
+  day) old, so a lost recovery is found with at most one Stripe call a day. `now` is
+  the wall clock in Unix seconds, compared with those database times; a difference
+  between the two clocks moves the window by that much (seconds on Workers with D1).
 - **Requests.** Return URLs are paths on the configured origin. Idempotency keys
   are `{application}_{kind}_{attempt}`; a new Checkout attempt with the old id is
   refused. The customer key is `{application}_customer_{user_id}_{attempt}`: keep
@@ -108,19 +120,23 @@ README.
      `query.binding(|column| /* the row's value of that column */)?`.
    - `let pending = subscription_lookup_request(binding)`; send
      `pending.request()`; on a transport failure answer 500.
-     `parse_subscription_from_own_stripe_call(&body, &pending, ownership)`.
+     `parse_subscription_from_own_stripe_call(status, &body, &pending, ownership)`
+     with the HTTP status of the answer: a non-2xx answer is a failure
+     (`Err`, answer 500).
    - `decide_lifecycle(&event, &fresh, known_prices, now)`: `Ignore` → 200;
      `Review` → 200 and alert; `Apply(batch)` → one `db.batch(..)` → 200, or 500 if
      it fails. More than one row in the last result: a duplicate, alert.
      `unsettled = 1` and `held = 0` in the second result: refresh now (for example
      in `ctx.wait_until`), as in step 5.
 5. **Access.** On each request, `sql::select_user_subscriptions(user)` → rows →
-   `access(&rows, now, grace, PastDuePolicy::default())`. On `RefreshFirst`, for
-   each row that is unsettled or over its period: `sql::select_customer(customer,
+   `access(&rows, now, grace, PastDuePolicy::default())` with `now` from the wall
+   clock. On `RefreshFirst`, for each row that is unsettled, over its period, or
+   `past_due` outside its window: `sql::select_customer(customer,
    subscription)` and its binding, `subscription_lookup_request(binding)`, the
-   fetch, then `decide_refresh(&pending, &body, ownership, known_prices, now)` and
-   its batch (`Apply` or `Hold`; on `Hold`, alert an operator); then check again,
-   once. If the refresh fails (`Err`, or the transport), show a temporary error
+   fetch, then `decide_refresh(&pending, status, &body, ownership, known_prices,
+   now)` and its batch (`Apply` or `Hold`; on `Hold`, alert an operator); then check
+   again, once. A non-2xx answer is a failure. If the refresh fails (`Err`, which
+   includes every error answer of Stripe, or the transport), show a temporary error
    rather than a denial, and do not refresh in a loop. `sql::SELECT_HELD_SUBSCRIPTIONS`
    lists the held rows for the operator.
 6. **Portal.** `portal_request(PortalRequest { customer_id, origin, return_path })`.
@@ -151,12 +167,25 @@ README.
   event is late, or lost until a refresh, the customer keeps access for that much
   longer. If a recovery is never stored and the next renewal fails too, the window
   still counts from the first failure.
-- **A held row is judged as stored.** When a refresh cannot store Stripe's state (for
-  example a price you added in Stripe but not to `known_prices`), the stored state
-  decides until the next write, and an ended period is denied, not refreshed. Alert
-  on held rows and fix the cause.
+- **A held row is judged as stored.** When a refresh cannot store Stripe's 2xx
+  subscription (for example a price you added in Stripe but not to `known_prices`),
+  the stored state decides until the next write: an ended period is denied, not
+  refreshed, and a row that was unsettled can **grant** on its stale state until its
+  stored period ends. Alert on held rows and fix the cause. An error answer of
+  Stripe never holds a row.
+- **A lost recovery costs up to a day.** If the event of a payment after `past_due`
+  is lost, the payer is denied once the window ends, until the next check at least a
+  day after the row's last write refreshes it. A lost recovery from `unpaid` is not
+  rechecked: it waits for the next write. Refresh on a support request ("I paid").
+- **A failed refresh is retried by you.** An `Err` writes nothing, and `access`
+  asks again at the next check: without a throttle of your own (for example one
+  attempt per row a minute), an outage of Stripe costs one call per access check.
+- **Two clocks.** `access` compares your `now` with times of the database clock. A
+  fixed, replayed or skewed `now` moves the grace window and the recheck.
 - **The bytes of "your own" call.** The lookup parser cannot prove that its bytes
-  came from Stripe. Pass only the body that your own HTTPS call received.
+  came from Stripe, nor that they answer the crate's own request. Pass only the
+  status and body that your own HTTPS call for `pending.request()` received, and
+  send it only after the binding was read.
 - **PostgreSQL is not supported.**
 
 ## Contract

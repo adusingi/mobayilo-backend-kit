@@ -112,15 +112,16 @@ pub struct SubscriptionApp<'a> {
 }
 
 /// Handles one webhook delivery. `fetch` is the host's authenticated
-/// transport to Stripe: it sends the request and returns the body, or
-/// `None` on a transport failure.
+/// transport to Stripe: it sends the request and returns the HTTP status
+/// and the body of every answer (also of an error answer), or `None` on a
+/// transport failure.
 pub async fn handle_subscription_event(
     pool: &SqlitePool,
     app: SubscriptionApp<'_>,
     raw: &[u8],
     signature_header: &str,
     now: i64,
-    fetch: impl AsyncFnOnce(&Request) -> Option<Vec<u8>>,
+    fetch: impl AsyncFnOnce(&Request) -> Option<(u16, Vec<u8>)>,
 ) -> SubscriptionWebhook {
     let ownership = app.ownership;
     let verified = verify_subscription_event(raw, signature_header, app.secrets, now, ownership);
@@ -143,10 +144,10 @@ pub async fn handle_subscription_event(
     // The fresh state: Stripe's answer to the host's own request, made
     // from the binding.
     let pending = subscription_lookup_request(binding);
-    let Some(body) = fetch(pending.request()).await else {
+    let Some((status, body)) = fetch(pending.request()).await else {
         return answer(Answer::Retry);
     };
-    let fresh = match parse_subscription_from_own_stripe_call(&body, &pending, ownership) {
+    let fresh = match parse_subscription_from_own_stripe_call(status, &body, &pending, ownership) {
         Ok(fresh) => fresh,
         Err(error) => return answer(error.answer()),
     };
@@ -168,24 +169,26 @@ pub async fn handle_subscription_event(
 /// answered `RefreshFirst`, or a batch left the row unsettled. Same three
 /// steps as a delivery; `now` is for audit only. Every refresh that reads
 /// Stripe's answer ends in a batch, so `unsettled` and `held` are the
-/// row's truth after it. `Retry`: the refresh failed; show a temporary
-/// error and try again on a later request, not in a loop.
+/// row's truth after it. `Retry`: the refresh failed (the transport, or an
+/// error answer of Stripe such as a 429, 5xx or 401) and wrote nothing;
+/// show a temporary error and try again on a later request, not in a loop.
 pub async fn refresh_subscription(
     pool: &SqlitePool,
     app: SubscriptionApp<'_>,
     customer_id: &str,
     subscription_id: &str,
     now: i64,
-    fetch: impl AsyncFnOnce(&Request) -> Option<Vec<u8>>,
+    fetch: impl AsyncFnOnce(&Request) -> Option<(u16, Vec<u8>)>,
 ) -> SubscriptionWebhook {
     let Ok(Some(binding)) = read_binding(pool, customer_id, subscription_id).await else {
         return answer(Answer::Retry);
     };
     let pending = subscription_lookup_request(binding);
-    let Some(body) = fetch(pending.request()).await else {
+    let Some((status, body)) = fetch(pending.request()).await else {
         return answer(Answer::Retry);
     };
-    let outcome = match decide_refresh(&pending, &body, app.ownership, app.known_prices, now) {
+    let known_prices = app.known_prices;
+    let outcome = match decide_refresh(&pending, status, &body, app.ownership, known_prices, now) {
         Ok(outcome) => outcome,
         Err(_) => return answer(Answer::Retry),
     };

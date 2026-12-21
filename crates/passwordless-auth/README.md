@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-auth
 description: Passwordless sign-in for Rust and Cloudflare Workers — a six-digit code and a link token kept only as keyed digests, an attempt reserved before every comparison, a confirm page bound to its browser, the D1 and SQLite storage contract and fail-closed send limits.
 tags: [rust, auth, passwordless, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:46:56+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:46:38+09:00" }
 ---
 
 # passwordless-auth
@@ -50,8 +50,10 @@ tags never change (a change makes every stored digest unusable); the test
   (no login CSRF).
 - **Link and code attempts are separate**, so link guesses never use up the code.
 - **The secrets come only from a send decision.** `issue` returns an
-  `IssuedChallenge`; only `SendLimits::decide(..) == Send(delivery)` gives the code,
-  the link and the pending cookie.
+  `IssuedChallenge`; only `new.decide(rows) == Send(delivery)` gives the code, the
+  link and the pending cookie. The limits (and the code policy) are given once, in
+  the `SendSubject` of the issue batch: an email carries a code exactly when the
+  stored challenge compares code guesses.
 - **One refusal.** No slot, wrong browser, wrong or malformed proof, expiry and a
   lost claim all give the same `Verdict::Refused` or "no row".
 - **The redeem claim checks the expiry at the time of the batch**, with the clock of
@@ -109,7 +111,7 @@ Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53
    `keys.limit_subject(app, "address", addr)`, `keys.limit_subject(app, "client",
    client)`, and `previous_pending` = `session_digest` of the browser's
    `PENDING_COOKIE`, if any. Pass the `with_code` column of the rows of result 0 to
-   `limits.decide(new, Ok(&with_code))` (or `Err(e)` if the batch failed).
+   `new.decide(Ok(&with_code))` (or `Err(e)` if the batch failed).
 5. **Send.** On `SendDecision::Send(delivery)`: set `delivery.pending_cookie()` as
    `Set-Cookie`, and email the link `/sign-in/link?id=<identifier>&token=<link>` and,
    when `delivery.secrets().code()` is `Some`, the code. A link-only email says "use
@@ -128,12 +130,17 @@ Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53
    Run `page.statement()` as ONE statement. One row: render the page with its
    `principal`, and the hidden fields `id` = `page.identifier()`, `token` =
    `page.link_token()`, `principal`, `nonce` = `page.nonce()`; send
-   `page.set_cookie()`. Never sign in on a `GET`.
-8. **Confirm `POST`.** Same-origin check. Read the body as text (`req.text()`, not a
-   parsed form) and pass it with the raw `Cookie` header: `let confirmation =
+   `page.set_cookie(expires_at)` with the row's `expires_at` (the cookie lives as
+   long as the challenge). Never sign in on a `GET`.
+8. **Confirm `POST`.** Same-origin check. Refuse a `Content-Length` above
+   `MAX_CONFIRM_FORM_BYTES` (4 KiB) before you read the body. Read the body as text
+   (`req.text()`, not a parsed form) and pass it with the raw `Cookie` header: `let confirmation =
    sql::LinkConfirmation::from_post(req.method(), cookie_header, &body)?;` then
    `sql::reserve_link(app, purpose, &confirmation, now)?` and the same steps as in 6.
-   Send `confirmation.clear_cookie()`. `open_confirm` refuses a `POST`.
+   Send `confirmation.clear_cookie()`. `open_confirm` refuses a `POST`. `from_post`
+   refuses a body that a urlencoded form serializer did not make (a raw `;`, space,
+   CR or LF: a `text/plain` form), a larger body, and a `Cookie` header above
+   `MAX_COOKIE_HEADER_BYTES` (32 KiB); a header with a control byte binds nothing.
 9. **Redeem**, at once. Make a session token and CSRF state (32 random bytes each).
    `let batch = sql::redeem(proposal, &SessionRotation { new_token_digest,
    new_csrf_state, lifetime: SessionLifetime::new(Duration::from_secs(30 * 86_400))? });`
@@ -202,36 +209,10 @@ page of a link works.
 `SendLimits::default()`: per address **and** client 3 an hour and 10 a day; per client
 10 an hour and 50 a day; **R = 3 emails with a code per address and per principal a
 day**; **C = 1 000 emails with a code per hour for the whole app**; **50 emails per
-address a day**. All windows slide (the last 3 600 or 86 400 seconds); one guarded
-`INSERT` applies them all, as step 1 of the issue batch. Past a code ration (or on an
-unexpected limiter value) the email carries only the link; only past a mail limit is
-the request refused. A storage error refuses (nothing was stored).
-
-The bounds below hold for **any** 24-hour window, whatever the number of clients that
-attack. A = 5 attempts per code, L ≤ 1 hour the challenge lifetime, N accounts, and one
-guess wins with chance 10⁻⁶. The attempts in a window [w, w + 86 400) come from codes
-issued in (w − L, w + 86 400): per address at most 2 · R of them, for the app at most
-25 · C (25 hourly groups fit in that span).
-
-| Bound (defaults) | In any 24-hour window | On average per day |
-| --- | --- | --- |
-| Compared code guesses per address, and per principal | ≤ 2 · R · A = 30 | ≤ R · A = 15 (≤ 5 490 a year: chance ≤ 0.55 %) |
-| Compared code guesses for the whole app | ≤ 25 · C · A = 125 000 | ≤ 24 · C · A = 120 000 |
-| Emails per address | ≤ 50, of which ≤ 3 with a code | ≤ 50, ≤ 3 with a code |
-| Emails per client | ≤ 50 | ≤ 50 |
-
-**Worst-case takeovers for an app of N accounts**, under a constant attack:
-
-- in any 24-hour window: T ≤ A · min(25 · C, 2 · R · N) · 10⁻⁶;
-- on average per day: T ≤ A · min(24 · C, R · N) · 10⁻⁶.
-
-Example 1, N = 1 000: on average 5 · min(24 000, 3 000) = 15 000 guesses a day, so
-≤ 0.015 takeovers a day (about 5.5 accounts a year, 0.55 % of them); in one window
-≤ 0.03. Example 2, N = 1 000 000: 5 · min(24 000, 3 000 000) = 120 000 guesses a
-day, so ≤ 0.12 takeovers a day (about 44 accounts a year, 0.004 % of them); in one
-window ≤ 0.125. Above N = 8 000 the app ration binds (on average), so the bound stops
-growing with N. The test `m1_the_bounds_of_a_sliding_day_hold_as_the_readme_states` checks 2 · R,
-25 · C and these numbers. With `CodePolicy::LinkOnly`, T = 0.
+address a day**. With the defaults an attacker of any size takes over at most about
+0.12 accounts a day on average; with `CodePolicy::LinkOnly`, none. The windows, the
+bounds in any 24-hour window and the worked examples are in
+[docs/bounds.md](docs/bounds.md).
 
 ## Threat notes
 
@@ -260,35 +241,51 @@ growing with N. The test `m1_the_bounds_of_a_sliding_day_hold_as_the_readme_stat
   `request_is_same_origin` on every form, and check the CSRF state of the signed-in
   session with `csrf_matches`.
 - Render the confirm page as described above, and log nothing secret.
+- Rate-limit the sign-in route per client in front of the Worker; no limit of the
+  crate counts all emails of the app (risk 4).
 
 ## Risks you accept
 
-These risks remain after the third review (review 10) and its fixes.
+These risks remain after the final review (review 12) and its fixes.
 
 1. **A code can be guessed.** With the defaults an attacker of any size takes over at
    most about 0.12 accounts a day on average (see the bounds). Use
    `CodePolicy::LinkOnly` if that is too much.
-2. **An attack turns codes off for everyone.** About 1 000 requests in an hour use the
-   app ration; then every user gets a link-only email until the hour passes. The link
-   still signs them in.
+2. **An attack turns codes off for everyone, for as long as it runs.** About 1 000
+   code mails in an hour use the app ration (about 100 clients and 334 addresses);
+   about 480 clients and 8 000 addresses a day keep it used up. One IPv6 /48 gives
+   65 536 clients, and a sign-up form gives the addresses for free. Meanwhile every
+   user gets a link-only email. The link still signs them in, but users whose mail
+   scanner submits the confirm form cannot sign in until the attack stops.
 3. **Mail bombing and lockout.** About 50 requests from 5 or more clients block new
    emails to one address for a day, and K clients block K addresses a day. Each of
    those emails holds a working link for its owner.
-4. **A link is a bearer credential** until it expires, after one click on the confirm
+4. **No limit counts all emails of the app.** Each client may cause 50 emails a day,
+   so K clients cause up to 50 · K emails a day (3.3 million for one /48), which the
+   application pays for in its mail bill and its sender reputation. Put a rate limit
+   per client in front of the sign-in route (for example a Cloudflare rate limiting
+   rule per IP and per IPv6 /48).
+5. **A link is a bearer credential** until it expires, after one click on the confirm
    page, in any browser. Logs, mail scanners and forwarding expose it. A user who
    presses "Sign in" on a page for an address that is not theirs, by a trick or by
    mistake, is signed in to that account.
-5. **The host must do its part.** The crate cannot check that the host renders the
+6. **The host must do its part.** The crate cannot check that the host renders the
    confirm page as described, sends its headers, passes the real method and raw
    request parts, checks the origin of forms and logs no secret.
-6. **The send decision trusts its input.** `SendLimits::decide` believes the rows that
+7. **The send decision trusts its input.** `IssuedChallenge::decide` believes the rows that
    the host passes. A host that skips the issue batch mails without limit (the
    secrets then cannot sign in).
-7. **The reservation marker stops mistakes, not forgery.** A host that copies the
+8. **The reservation marker stops mistakes, not forgery.** A host that copies the
    bound marker into a forged row gets around it. A SQLite host that rolls back a
    reservation gets the attempt back (D1 cannot).
-8. **Clocks differ** by a few seconds between the Worker and the database at the
+9. **Clocks differ** by a few seconds between the Worker and the database at the
    edges of an expiry.
+10. **Confirm cookies fill the cookie jar.** Each opened link sets its own confirm
+    cookie for the life of its challenge. An attacker who sends a victim's browser
+    to many of his links (about 18 clients for 180 links an hour) can fill the jar
+    of the site: the browser drops old cookies, or the `Cookie` header grows past
+    `MAX_COOKIE_HEADER_BYTES` and the confirm `POST` is refused. Either can sign the
+    victim out or stop the sign-in until those challenges end.
 
 ## Build, test, size
 

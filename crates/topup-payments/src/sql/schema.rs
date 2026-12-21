@@ -70,7 +70,8 @@ CREATE TABLE IF NOT EXISTS topup_disputes (
     currency TEXT,
     amount_minor INTEGER,
     status TEXT NOT NULL CHECK(status IN ('open', 'won', 'lost', 'inquiry_closed')),
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    operator_closed INTEGER NOT NULL DEFAULT 0 CHECK(operator_closed IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS topup_disputes_payment ON topup_disputes(payment_id);
 CREATE TABLE IF NOT EXISTS topup_refund_failures (

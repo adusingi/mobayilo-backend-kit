@@ -52,7 +52,7 @@ pub(super) fn decided(kind: &str, fresh: &Value, fetched_at: i64, revision: i64)
     };
     let pending = subscription_lookup_request(binding_at(event.subscription_id(), revision));
     let body = fresh.to_string().into_bytes();
-    let fresh = parse_subscription_from_own_stripe_call(&body, &pending, OWNER).unwrap();
+    let fresh = parse_subscription_from_own_stripe_call(200, &body, &pending, OWNER).unwrap();
     match decide_lifecycle(&event, &fresh, PRICES, fetched_at).unwrap() {
         LifecycleOutcome::Apply(batch) => batch.statements().to_vec(),
         other => panic!("{other:?}"),
@@ -169,7 +169,7 @@ async fn h2_l6_the_endpoint_answers_and_a_second_subscription_keeps_access() {
     let deliver = |raw: Vec<u8>, fresh: Option<Value>| async move {
         let header = sign(&raw);
         handle_subscription_event(pool, APP, &raw, &header, NOW, async |_request: &_| {
-            fresh.map(|value| value.to_string().into_bytes())
+            fresh.map(|value| (200, value.to_string().into_bytes()))
         })
         .await
     };
@@ -256,7 +256,7 @@ async fn r_l3_a_cancellation_with_two_items_ends_access() {
         let raw = event(id, kind, DAHLIA, fresh.clone());
         let header = sign(&raw);
         let body = fresh.to_string().into_bytes();
-        let fetch = async |_: &_| Some(body);
+        let fetch = async |_: &_| Some((200, body));
         let result = handle_subscription_event(pool, APP, &raw, &header, NOW, fetch).await;
         assert_eq!(result.answer, Answer::Accept);
     }

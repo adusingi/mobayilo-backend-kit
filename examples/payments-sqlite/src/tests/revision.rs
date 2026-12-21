@@ -41,7 +41,7 @@ async fn deliver(pool: &SqlitePool, fresh: Value) {
         fresh.clone(),
     );
     let body = fresh.to_string().into_bytes();
-    let fetch = async |_: &stripe_protocol::Request| Some(body);
+    let fetch = async |_: &stripe_protocol::Request| Some((200, body));
     let result = handle_subscription_event(pool, APP, &raw, &sign(&raw), NOW, fetch).await;
     assert_eq!(result.answer, Answer::Accept);
 }
@@ -92,7 +92,7 @@ async fn p_l1_a_read_after_the_fetch_cannot_settle_a_stale_state() {
     // but nothing takes that later revision: the state carries its own.
     let late = read(&pool, "sub_1").await.unwrap();
     assert_eq!(late.subscription_id(), "sub_1");
-    let fresh = parse_subscription_from_own_stripe_call(&stale, &pending, OWNER).unwrap();
+    let fresh = parse_subscription_from_own_stripe_call(200, &stale, &pending, OWNER).unwrap();
     let event = verified("evt_slow", subscription("sub_1", "past_due", 1));
     let LifecycleOutcome::Apply(batch) =
         decide_lifecycle(&event, &fresh, &["price_pro"], NOW).unwrap()
@@ -144,7 +144,7 @@ async fn p_l1_a_binding_comes_only_from_the_row_of_its_own_query() {
     // A state fetched for sub_2 cannot decide an event of sub_1.
     let pending = subscription_lookup_request(read(&pool, "sub_2").await.unwrap());
     let body = subscription("sub_2", "active", 0).to_string().into_bytes();
-    let fresh = parse_subscription_from_own_stripe_call(&body, &pending, OWNER).unwrap();
+    let fresh = parse_subscription_from_own_stripe_call(200, &body, &pending, OWNER).unwrap();
     let event = verified("evt_1", subscription("sub_1", "active", 0));
     assert_eq!(
         decide_lifecycle(&event, &fresh, &["price_pro"], NOW),

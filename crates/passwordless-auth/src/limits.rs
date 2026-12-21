@@ -53,8 +53,9 @@ pub enum CodePolicy {
 /// The SQL statement [`crate::sql::RECORD_SEND`] applies every limit and
 /// records the send in one guarded `INSERT`, as step 1 of the issue batch,
 /// so parallel requests cannot pass a limit together, and the app-wide
-/// count is part of the same statement. [`SendLimits::decide`] turns its
-/// result into a decision.
+/// count is part of the same statement. [`IssuedChallenge::decide`] turns
+/// its result into a decision. Give the limits once, in the
+/// [`crate::sql::SendSubject`] of the issue batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SendLimits {
     address_client_per_hour: u32,
@@ -183,30 +184,42 @@ impl SendLimits {
     pub fn code_policy(self) -> CodePolicy {
         self.codes
     }
+}
 
+impl IssuedChallenge {
     /// Decides from the result of [`crate::sql::RECORD_SEND`], step 1 of
     /// [`crate::sql::issue`]: the `with_code` column of the rows that it
-    /// returned, or the storage error. Only a `Send` releases the secrets of
-    /// `issued`; a refusal drops them.
+    /// returned, or the storage error. Only a `Send` releases the secrets;
+    /// a refusal drops them.
     ///
-    /// `[1]`: send the code and the link, unless the policy is
-    /// [`CodePolicy::LinkOnly`]. Any other single value (`[0]`, or an
-    /// unexpected one): send the link only; the code is dropped here, and
-    /// the stored challenge accepts no code. `[]`: a mail limit is reached.
-    /// An error, or more than one row, refuses.
+    /// `[1]`: send the code and the link. Any other single value (`[0]`, or
+    /// an unexpected one): send the link only; the code is dropped here,
+    /// and the stored challenge accepts no code. `[]`: a mail limit is
+    /// reached. An error, or more than one row, refuses.
+    ///
+    /// The decision takes no [`SendLimits`] (review 12, L2): the limits of
+    /// the [`crate::sql::SendSubject`] that built the issue batch are the
+    /// only source of the code policy, so the email carries a code exactly
+    /// when the stored challenge compares code guesses. A second value that
+    /// disagrees cannot be passed:
+    ///
+    /// ```compile_fail,E0599
+    /// # use passwordless_auth::{CodePolicy, IssuedChallenge, SendLimits};
+    /// # fn host(new: IssuedChallenge, rows: &[i64]) {
+    /// let link_only = SendLimits::default().with_code_policy(CodePolicy::LinkOnly);
+    /// let _ = link_only.decide::<()>(new, Ok(rows));
+    /// # }
+    /// ```
     ///
     /// This function trusts the slice (review 10, N1). A host that calls
     /// it without running the issue batch, or with a forged slice, gets
     /// secrets that cannot sign in (no challenge row exists, or it accepts
     /// no code), but it bypasses the mail limits. Always pass the rows of
     /// step 1 of [`crate::sql::issue`].
-    pub fn decide<E>(self, issued: IssuedChallenge, with_code: Result<&[i64], E>) -> SendDecision {
+    pub fn decide<E>(self, with_code: Result<&[i64], E>) -> SendDecision {
         match with_code {
             Ok([]) => SendDecision::Refuse(SendRefusal::LimitReached),
-            Ok([flag]) => {
-                let code = *flag == 1 && self.codes == CodePolicy::Rationed;
-                SendDecision::Send(Box::new(Delivery::new(issued, code)))
-            }
+            Ok([flag]) => SendDecision::Send(Box::new(Delivery::new(self, *flag == 1))),
             Ok(_) | Err(_) => SendDecision::Refuse(SendRefusal::LimiterUnavailable),
         }
     }

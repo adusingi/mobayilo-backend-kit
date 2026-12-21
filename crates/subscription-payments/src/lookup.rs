@@ -15,7 +15,7 @@ use stripe_protocol::{Ownership, Request};
 /// The type cannot prove where the parsed bytes came from (see that
 /// function).
 ///
-/// ```compile_fail
+/// ```compile_fail,E0451
 /// let fresh = subscription_payments::FetchedSubscription { fact: todo!(), binding: todo!() };
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,8 +37,11 @@ impl FetchedSubscription {
 }
 
 /// Reads Stripe's answer to `pending` (from
-/// [`crate::subscription_lookup_request`]). The subscription must be the
-/// one the request names and carry this application's marker.
+/// [`crate::subscription_lookup_request`]): its HTTP `status` and its body
+/// `raw`. The subscription must be the one the request names and carry
+/// this application's marker. A status other than 2xx, or a body that is
+/// not a subscription object (Stripe's error JSON), is
+/// [`Error::ProviderAnswer`]: retry later.
 ///
 /// **What this proves, and what it cannot.** It proves that `raw` is a
 /// well-formed subscription of this application with the id the request
@@ -48,11 +51,12 @@ impl FetchedSubscription {
 /// only the body that the host's own HTTPS client received from
 /// `api.stripe.com` for `pending.request()`.
 pub fn parse_subscription_from_own_stripe_call(
+    status: u16,
     raw: &[u8],
     pending: &PendingLookup,
     ownership: Ownership<'_>,
 ) -> Result<FetchedSubscription, Error> {
-    let fact = read_answer(raw, pending, ownership)??;
+    let fact = read_answer(status, raw, pending, ownership)??;
     Ok(FetchedSubscription {
         fact,
         binding: pending.binding().clone(),
@@ -60,16 +64,24 @@ pub fn parse_subscription_from_own_stripe_call(
 }
 
 /// The answer to `pending`: the outer error when the answer is not a
-/// readable JSON answer of the pinned version (the transport or the host
-/// is wrong; retry later), the inner one when Stripe's subscription cannot
-/// be used (its shape, its marker or its id).
+/// subscription object of the pinned version (an error status or body of
+/// Stripe, the transport or the host is wrong; retry later), the inner one
+/// when Stripe's subscription cannot be used (its shape, its marker or its
+/// id). Only a 2xx subscription object can be inner (finding F1).
 pub(crate) fn read_answer(
+    status: u16,
     raw: &[u8],
     pending: &PendingLookup,
     ownership: Ownership<'_>,
 ) -> Result<Result<SubscriptionFact, Error>, Error> {
     ownership.validate().map_err(|_| Error::InvalidInput)?;
+    if !(200..300).contains(&status) {
+        return Err(Error::ProviderAnswer);
+    }
     let value = body(raw, pending.request())?;
+    if value.get("object").and_then(Value::as_str) != Some("subscription") {
+        return Err(Error::ProviderAnswer);
+    }
     if !crate::event::is_owned(&value, ownership) {
         return Ok(Err(Error::InvalidProviderFact));
     }

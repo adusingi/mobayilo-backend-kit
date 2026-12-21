@@ -85,7 +85,7 @@ async fn r_n4_prune_deletes_old_ended_subscriptions_but_keeps_trials() {
     ] {
         sqlx::query(
             "INSERT INTO subscriptions VALUES (?1, 'user_42', 'cus_user', 'price_pro', ?2, 0, \
-?3, ?3, ?3, 0, ?4, ?3, 1, 0, NULL, 0)",
+?3, ?3, ?3, 0, ?4, ?3, 1, 0, NULL, 0, ?3)",
         )
         .bind(id)
         .bind(status)

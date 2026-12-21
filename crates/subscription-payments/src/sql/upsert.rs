@@ -90,7 +90,8 @@ macro_rules! fetched {
 /// return to `incomplete` changes nothing. A different state that neither
 /// rule orders sets `unsettled = 1` and keeps the stored state. Every
 /// write clears `held` ([`super::HOLD_SUBSCRIPTION`]): something changed,
-/// so a refresh may settle the row again.
+/// so a refresh may settle the row again. Every write sets `written_at` to
+/// the database clock (F2: [`crate::PAST_DUE_RECHECK_SECONDS`]).
 ///
 /// `past_due_since` is the start of the grace window of
 /// [`crate::PastDuePolicy`] (finding P-M2): the DATABASE clock at the
@@ -115,9 +116,10 @@ pub const UPSERT_SUBSCRIPTION: &str = concat!(
     "INSERT INTO subscriptions \
 (subscription_id, user_id, customer_id, price_id, status, livemode, created, \
 current_period_start, current_period_end, cancel_at_period_end, trial_used, fetched_at, \
-revision, unsettled, past_due_since) \
+revision, unsettled, past_due_since, written_at) \
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1, 0, \
-CASE WHEN ?5 = 'past_due' THEN CAST(strftime('%s', 'now') AS INTEGER) END) \
+CASE WHEN ?5 = 'past_due' THEN CAST(strftime('%s', 'now') AS INTEGER) END, \
+CAST(strftime('%s', 'now') AS INTEGER)) \
 ON CONFLICT(subscription_id) DO UPDATE SET ",
     "price_id = CASE WHEN ",
     applies!(),
@@ -139,7 +141,8 @@ unsettled = CASE WHEN ",
     " THEN 0 WHEN ",
     applies!(),
     " THEN subscriptions.unsettled ELSE 1 END, \
-revision = subscriptions.revision + 1, held = 0 \
+revision = subscriptions.revision + 1, held = 0, \
+written_at = CAST(strftime('%s', 'now') AS INTEGER) \
 WHERE subscriptions.status NOT IN ('canceled', 'incomplete_expired') \
 AND subscriptions.user_id = excluded.user_id \
 AND subscriptions.customer_id = excluded.customer_id AND (",

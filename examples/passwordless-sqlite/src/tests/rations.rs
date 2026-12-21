@@ -161,3 +161,33 @@ async fn m1_the_bounds_of_a_sliding_day_hold_as_the_readme_states() {
     assert_eq!((average(1_000), worst(1_000)), (15_000, 30_000));
     assert_eq!((average(1_000_000), worst(1_000_000)), (120_000, 125_000));
 }
+
+/// Kills the removal of the address ration, and its window cut to one hour,
+/// in `RECORD_SEND` (review 12, N4): one address asked for with several
+/// principals, from several clients, over more than an hour, still gets at
+/// most R = 3 codes in a day.
+#[tokio::test]
+async fn n4_one_address_with_several_principals_gets_at_most_three_codes_a_day() {
+    let fixture = Fixture::new("n4-address-ration").await;
+    let now = now_unix_seconds();
+    let mut got = Vec::new();
+    for (index, hours_ago) in [4_i64, 3, 2, 0].into_iter().enumerate() {
+        let principal = format!("principal-{index}");
+        let client = format!("client-{index}");
+        let request = IssueRequest {
+            app: "app-a",
+            principal: &principal,
+            purpose: "sign-in",
+            policy: ChallengePolicy::default(),
+            limits: SendLimits::default(),
+            address: "shared@example.com",
+            client: &client,
+            previous_pending_token: None,
+            now: now - hours_ago * 3_600,
+        };
+        got.push(Sent::of(
+            &issue_challenge(&fixture.first, &keys(), &request).await,
+        ));
+    }
+    assert_eq!(got, [Sent::Code, Sent::Code, Sent::Code, Sent::LinkOnly]);
+}

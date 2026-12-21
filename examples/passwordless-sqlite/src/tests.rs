@@ -13,6 +13,7 @@ mod defaults;
 mod guards;
 mod limits;
 mod lockout;
+mod policy_source;
 mod races;
 mod rations;
 mod review;

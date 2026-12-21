@@ -8,6 +8,7 @@
 )]
 
 mod checkout;
+mod error_answers;
 mod lifecycle;
 mod recheck_fixes;
 mod requests;
@@ -103,7 +104,8 @@ fn pending(subscription_id: &str) -> PendingLookup {
 /// The host's own lookup of the subscription: the only way to a fresh state.
 fn fetch(value: &Value) -> Result<FetchedSubscription, Error> {
     let pending = pending(value["id"].as_str().unwrap());
-    parse_subscription_from_own_stripe_call(&serde_json::to_vec(value).unwrap(), &pending, OWNER)
+    let raw = serde_json::to_vec(value).unwrap();
+    parse_subscription_from_own_stripe_call(200, &raw, &pending, OWNER)
 }
 
 fn parse(value: &Value) -> SubscriptionFact {

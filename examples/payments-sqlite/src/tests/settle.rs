@@ -39,7 +39,7 @@ async fn deliver(pool: &SqlitePool, fresh: Value) {
         fresh.clone(),
     );
     let body = fresh.to_string().into_bytes();
-    let fetch = async |_: &stripe_protocol::Request| Some(body);
+    let fetch = async |_: &stripe_protocol::Request| Some((200, body));
     let result = handle_subscription_event(pool, APP, &raw, &sign(&raw), NOW, fetch).await;
     assert_eq!(result.answer, Answer::Accept);
 }
@@ -70,7 +70,7 @@ async fn check_access(pool: &SqlitePool, answer: &Value, at: i64, limit: usize) 
         let body = answer.to_string().into_bytes();
         let fetch = async |_: &stripe_protocol::Request| {
             calls.set(calls.get() + 1);
-            Some(body)
+            Some((200, body))
         };
         let refreshed = refresh_subscription(pool, APP, "cus_user", "sub_1", NOW, fetch).await;
         let row = &stored(pool).await[0];
@@ -111,7 +111,7 @@ async fn p_l2_a_refresh_that_cannot_settle_holds_the_row_after_one_call() {
         let rows = stored(&pool).await;
         assert!(rows[0].held && rows[0].unsettled, "held, still unsettled");
         let body = answer.to_string().into_bytes();
-        let fetch = async |_: &stripe_protocol::Request| Some(body);
+        let fetch = async |_: &stripe_protocol::Request| Some((200, body));
         let again = refresh_subscription(&pool, APP, "cus_user", "sub_1", NOW, fetch).await;
         assert!(matches!(again.refresh, Some(RefreshOutcome::Hold(r, _)) if r == reason));
         // The next stored write clears the hold and settles the row.
@@ -148,10 +148,38 @@ async fn p_l2_an_interleaved_refresh_reports_the_row_unsettled() {
             .execute(&pool)
             .await
             .unwrap();
-        Some(body)
+        Some((200, body))
     };
     let refreshed = refresh_subscription(&pool, APP, "cus_user", "sub_1", NOW, fetch).await;
     assert_eq!(refreshed.answer, Answer::Accept);
     assert!(stored(&pool).await[0].unsettled);
     assert!(refreshed.unsettled, "the row is still unsettled");
+}
+
+#[tokio::test]
+async fn f7_a_hold_after_an_interleaved_write_holds_nothing() {
+    let pool = unsettled_row().await;
+    let mut moved = subscription("active");
+    moved["items"]["data"][0]["price"]["id"] = json!("price_new");
+    let body = moved.to_string().into_bytes();
+    // A write commits between the refresh's read and its `Hold` batch (it
+    // keeps the state and the row unsettled); the hold of the old revision
+    // must not hide that write.
+    let fetch = async |_: &stripe_protocol::Request| {
+        sqlx::query("UPDATE subscriptions SET revision = revision + 1")
+            .execute(&pool)
+            .await
+            .unwrap();
+        Some((200, body))
+    };
+    let refreshed = refresh_subscription(&pool, APP, "cus_user", "sub_1", NOW, fetch).await;
+    assert!(matches!(
+        refreshed.refresh,
+        Some(RefreshOutcome::Hold(HoldReason::UnknownPrice, _))
+    ));
+    let row = &stored(&pool).await[0];
+    assert_eq!((row.held, row.unsettled), (false, true));
+    assert_eq!((refreshed.held, refreshed.unsettled), (false, true));
+    let now = access(&stored(&pool).await, NOW, 0, PastDuePolicy::default());
+    assert_eq!(now, Access::RefreshFirst, "the newer write asks again");
 }

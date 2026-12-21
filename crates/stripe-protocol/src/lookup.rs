@@ -14,7 +14,7 @@ use serde_json::Value;
 /// a body the browser sent: the success page shows "processing" or does
 /// this lookup itself.
 ///
-/// ```compile_fail
+/// ```compile_fail,E0308
 /// fn needs_webhook(_: &stripe_protocol::VerifiedTopupEvent) {}
 /// fn misuse(lookup: &stripe_protocol::SessionLookup) {
 ///     needs_webhook(lookup);

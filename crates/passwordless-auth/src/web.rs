@@ -12,6 +12,15 @@ pub const PENDING_COOKIE: &str = "__Host-sign-in-pending";
 /// name itself.
 pub const CONFIRM_COOKIE_PREFIX: &str = "__Host-sign-in-confirm-";
 
+/// The largest confirm `POST` body that [`crate::sql::LinkConfirmation::from_post`]
+/// reads (review 12, N2): its four fields need about 1 KB. Check
+/// `Content-Length` against it before you read the body.
+pub const MAX_CONFIRM_FORM_BYTES: usize = 4 * 1024;
+
+/// The largest `Cookie` header that [`crate::sql::LinkConfirmation::from_post`]
+/// reads (review 12, N2). Larger: the request is refused.
+pub const MAX_COOKIE_HEADER_BYTES: usize = 32 * 1024;
+
 /// A `Set-Cookie` value for one of the cookies above:
 /// `<name>=<value>; Path=/; Max-Age=<n>; Secure; HttpOnly; SameSite=Lax`.
 /// `SameSite=Lax` keeps the cookie off cross-site `POST` requests, which is

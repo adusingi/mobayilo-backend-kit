@@ -32,7 +32,7 @@ async fn deliver(pool: &SqlitePool, id: &str, fresh: Value) {
     let raw = event(id, "customer.subscription.updated", DAHLIA, fresh.clone());
     let header = sign(&raw);
     let body = fresh.to_string().into_bytes();
-    let fetch = async |_: &stripe_protocol::Request| Some(body);
+    let fetch = async |_: &stripe_protocol::Request| Some((200, body));
     let result = handle_subscription_event(pool, APP, &raw, &header, NOW, fetch).await;
     assert_eq!(result.answer, Answer::Accept);
 }
@@ -64,14 +64,18 @@ async fn r_m3_past_due_access_ends_with_the_grace_window() {
     );
     deliver(&pool, "evt_period_2", subscription("past_due", 2)).await;
     deliver(&pool, "evt_period_3", subscription("past_due", 3)).await;
+    // Outside the window access is never granted. The rows were written
+    // more than a day before these times, so each check first asks for one
+    // refresh (F2: a recovery may have been lost); a refresh that finds
+    // `past_due` writes the row and denies (`tests/lost_recovery.rs`).
     let rows = stored(&pool).await;
     assert_eq!(
         access(&rows, failed_at + 8 * DAY, 0, PastDuePolicy::default()),
-        Access::Denied
+        Access::RefreshFirst
     );
     assert_eq!(
         access(&rows, NOW + 3 * MONTH + DAY, 0, PastDuePolicy::default()),
-        Access::Denied
+        Access::RefreshFirst
     );
     // The customer pays: access is back at once.
     deliver(&pool, "evt_recovered", subscription("active", 3)).await;
@@ -99,5 +103,9 @@ async fn r_m3_a_failed_payment_after_the_trial_starts_the_window_when_it_is_stor
     assert_eq!(access(&rows, failed_at + 1, 0, deny), Access::Denied);
     let week = PastDuePolicy::default();
     assert_eq!(access(&rows, failed_at + DAY, 0, week), Access::Granted);
-    assert_eq!(access(&rows, failed_at + 7 * DAY, 0, week), Access::Denied);
+    // The window ended a week after a write: one refresh first (F2).
+    assert_eq!(
+        access(&rows, failed_at + 7 * DAY, 0, week),
+        Access::RefreshFirst
+    );
 }

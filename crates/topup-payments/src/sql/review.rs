@@ -39,11 +39,13 @@ AND d.status = 'open') RETURNING payment_id";
 
 /// Closes an open dispute with the state that the operator read in the
 /// Stripe dashboard, for a dispute that no readable event closed. A closed
-/// dispute does not change. `?1` dispute id, `?2` payment id, `?3` status
-/// (`won`, `lost` or `inquiry_closed`), `?4` now. Returns `dispute_id`
-/// when it closed one.
-pub const RESOLVE_DISPUTE: &str = "UPDATE topup_disputes SET status = ?3, updated_at = ?4 \
-WHERE dispute_id = ?1 AND payment_id = ?2 AND status = 'open' RETURNING dispute_id";
+/// dispute does not change. The close is marked `operator_closed`: a later
+/// readable Stripe event still sets Stripe's status (F5). `?1` dispute id,
+/// `?2` payment id, `?3` status (`won`, `lost` or `inquiry_closed`), `?4`
+/// now. Returns `dispute_id` when it closed one.
+pub const RESOLVE_DISPUTE: &str = "UPDATE topup_disputes SET status = ?3, updated_at = ?4, \
+operator_closed = 1 WHERE dispute_id = ?1 AND payment_id = ?2 AND status = 'open' \
+RETURNING dispute_id";
 
 /// The operator's reading of one charge in the Stripe dashboard.
 #[derive(Clone, Copy, Debug)]
@@ -112,7 +114,7 @@ pub struct DisputeReview<'a> {
 /// The batch that closes a dispute: [`RESOLVE_DISPUTE`], then the settle
 /// statements, in ONE batch. A won or closed inquiry lets the credit come
 /// back (after [`release_charge_hold`] if the charge is held); a lost one
-/// keeps it withheld.
+/// keeps it withheld. Stripe's later readable result wins over it.
 pub fn resolve_dispute(review: DisputeReview<'_>, now: i64) -> Result<Batch, Error> {
     valid_time(now)?;
     let dispute = review.dispute_id;

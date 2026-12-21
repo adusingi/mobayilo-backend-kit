@@ -60,7 +60,7 @@ impl IssuedChallenge {
     }
 }
 
-/// What to send after [`crate::SendLimits::decide`] said `Send`: the email
+/// What to send after [`crate::IssuedChallenge::decide`] said `Send`: the email
 /// secrets and the pending cookie. Deliberately without `Debug` and `Clone`.
 pub struct Delivery {
     record: ChallengeRecord,
@@ -119,7 +119,7 @@ impl Delivery {
 ///
 /// The record holds only keyed digests of the code and link and the SHA-256
 /// of the pending token and of the link. The secrets are released only by
-/// [`crate::SendLimits::decide`], once, and are not kept.
+/// [`crate::IssuedChallenge::decide`], once, and are not kept.
 pub fn issue(
     keys: &ChallengeKeys,
     policy: ChallengePolicy,

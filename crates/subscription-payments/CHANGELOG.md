@@ -3,12 +3,34 @@ type: Changelog
 title: subscription-payments changelog
 description: Changes of the subscription-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:45+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Ticket 14 (final reviews)
+
+- An error answer of Stripe is a failure, never a hold (F1):
+  `parse_subscription_from_own_stripe_call(status, raw, &pending, ownership)` and
+  `decide_refresh(&pending, status, raw, ownership, known_prices, now)` take the
+  HTTP status. A status other than 2xx, or a body whose `object` is not
+  `subscription`, is the new `Error::ProviderAnswer` (`answer()` is `Retry`);
+  nothing is written. `HoldReason::Unreadable` is only a 2xx subscription.
+- A lost recovery is found (F2): new column `written_at` (the database clock of
+  the row's last write; `sql::SCHEMA` changed, `SELECT_USER_SUBSCRIPTIONS` returns
+  it), field `StoredSubscription::written_at` (0 from a fact), constant
+  `PAST_DUE_RECHECK_SECONDS` (one day). `access` answers `RefreshFirst` for a
+  `past_due` row that its window does not grant when the last write is more than
+  that old (also with `PastDuePolicy::Deny`), else `Denied` as before.
+- Docs: `access` compares `now` (the wall clock) with database times; the clock
+  difference moves the window by that much (F8). A failed refresh writes nothing
+  and the host throttles it (F7b).
+- README: "the types allow no other order" holds with the crate's own request
+  (F4); "Risks you accept" names the held unsettled row that grants, the lost
+  recovery, failed refreshes and the two clocks.
+- The `compile_fail` doctests name their error codes (`E0451`, `E0308`, F9).
 
 ### Ticket 13 (third-round review)
 

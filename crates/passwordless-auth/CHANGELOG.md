@@ -3,7 +3,7 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:46:56+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:45+09:00" }
 ---
 
 # Changelog
@@ -11,6 +11,29 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T01:46:56+09:00" 
 ## Unreleased
 
 The contract is frozen for the first release (README, "Contract status").
+
+### Changed (final review 12, ticket 14)
+
+- **The code policy is given once (L2).** `SendLimits::decide(self, issued, rows)`
+  is replaced by `IssuedChallenge::decide(self, rows)`, which takes no limits: the
+  `SendLimits` of the `SendSubject` that built the issue batch are the only source
+  of the code policy. A second, different value no longer compiles.
+- **The confirm `POST` reads only what a browser sends (N1, N2).**
+  `LinkConfirmation::from_post` refuses a body with a byte that a urlencoded form
+  serializer never sends (a raw `;`, space, CR or LF), a body above
+  `MAX_CONFIRM_FORM_BYTES` (4 KiB) and a `Cookie` header above
+  `MAX_COOKIE_HEADER_BYTES` (32 KiB). A `Cookie` header with a control byte binds
+  no nonce. A crafted `text/plain` body passed as the header binds nothing.
+- **The confirm cookie lives as long as its challenge (N5).** `OPEN_CONFIRM` returns
+  `principal, expires_at`; `OpenConfirm::set_cookie(expires_at)` sets `Max-Age` to
+  the rest of the challenge's life (at most `MAX_CHALLENGE_LIFETIME`), not 10
+  minutes.
+- **README.** "Risks you accept" after review 12: the code denial lasts as long as
+  the attack runs (L1); no limit counts all emails of the app, and the host control
+  is a rate limit per client (L1); confirm cookies can fill the cookie jar (N3).
+  The send-limit bounds moved to `docs/bounds.md`.
+- **Tests.** The four guards that survived the mutations of review 12 are pinned
+  (N4); the `compile_fail` doctests name their error codes (`E0382`, `E0599`).
 
 ### Changed (security review 10, ticket 12)
 

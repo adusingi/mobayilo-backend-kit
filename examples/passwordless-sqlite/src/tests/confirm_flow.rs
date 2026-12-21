@@ -81,3 +81,22 @@ async fn n5_a_forced_confirm_page_does_not_break_the_open_one() {
     let outcome = redeem_and_rotate(&fixture.first, &keys(), link_post(Some(header), body)).await;
     assert!(matches!(outcome, RedeemOutcome::Authenticated(_)));
 }
+
+/// N5 (review 12): the confirm cookie lives as long as its challenge, so
+/// the page of a one-hour challenge still works after ten minutes.
+#[tokio::test]
+async fn n5_the_confirm_cookie_lives_as_long_as_its_challenge() {
+    let fixture = Fixture::new("n5-cookie").await;
+    let hour = Duration::from_secs(3_600);
+    let issued = prepared(&fixture, hour).await;
+    let page = confirm(&fixture.first, &issued).await;
+    let max_age: i64 = page
+        .set_cookie
+        .split("Max-Age=")
+        .nth(1)
+        .and_then(|rest| rest.split(';').next())
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((3_590..=3_600).contains(&max_age), "{max_age}");
+}

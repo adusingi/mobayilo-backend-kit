@@ -59,7 +59,7 @@ fn m3_only_a_lookup_of_the_same_subscription_is_a_fresh_state() {
     let request = pending("sub_other");
     let raw = serde_json::to_vec(&value).unwrap();
     assert!(matches!(
-        parse_subscription_from_own_stripe_call(&raw, &request, OWNER),
+        parse_subscription_from_own_stripe_call(200, &raw, &request, OWNER),
         Err(Error::InvalidProviderFact)
     ));
     // A fresh state of another subscription cannot decide this event.
@@ -173,6 +173,7 @@ fn l6_n4_a_second_subscription_keeps_access_when_the_first_ends() {
         unsettled: false,
         held: false,
         past_due_since: None,
+        written_at: NOW,
     };
     let both = [
         row("sub_first", Status::Active, NOW + 100),

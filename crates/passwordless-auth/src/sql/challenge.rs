@@ -94,7 +94,7 @@ pub struct SessionRotation<'a> {
 /// [`INSERT_CHALLENGE`], all at the issue time of `record`. The send limit
 /// is part of the issue: steps 2 and 3 do nothing unless step 1 wrote its
 /// row. Pass the `with_code` values that step 1 returned to
-/// [`crate::SendLimits::decide`]; only its [`crate::SendDecision::Send`]
+/// [`crate::IssuedChallenge::decide`]; only its [`crate::SendDecision::Send`]
 /// gives the code, the link and the pending cookie.
 ///
 /// `previous_pending` is [`crate::session_digest`] of the pending cookie
@@ -189,7 +189,7 @@ impl Redeem<'_> {
 ///
 /// A proposal cannot be used twice:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0382
 /// use passwordless_auth::ConsumeProposal;
 /// use passwordless_auth::sql::{self, SessionRotation};
 /// fn twice(proposal: ConsumeProposal, rotation: &SessionRotation<'_>) {

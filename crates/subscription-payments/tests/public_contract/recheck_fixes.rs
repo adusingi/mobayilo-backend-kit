@@ -15,6 +15,8 @@ fn row(status: Status, past_due_since: Option<i64>) -> StoredSubscription {
         unsettled: false,
         held: false,
         past_due_since,
+        // A recent write: inside the window or the recheck interval.
+        written_at: NOW + i64::from(MAX_PAST_DUE_GRACE_DAYS) * DAY,
     }
 }
 
@@ -145,4 +147,36 @@ fn p_n_a_terminal_subscription_without_items_is_applied() {
     let mut live = subscription("sub_1", "active", NOW - 10);
     live["items"]["data"] = json!([]);
     assert!(matches!(fetch(&live), Err(Error::Unsupported)));
+}
+
+#[test]
+fn f2_a_denied_past_due_row_asks_for_a_refresh_once_a_day_after_its_last_write() {
+    let mut failed = row(Status::PastDue, Some(NOW));
+    failed.written_at = NOW + 10 * DAY;
+    let at =
+        |row: &StoredSubscription, now, policy| access(std::slice::from_ref(row), now, 0, policy);
+    let week = PastDuePolicy::default();
+    let recheck = NOW + 10 * DAY + PAST_DUE_RECHECK_SECONDS;
+    assert_eq!(PAST_DUE_RECHECK_SECONDS, DAY);
+    assert_eq!(
+        at(&failed, NOW + 6 * DAY, week),
+        Access::Granted,
+        "inside the window"
+    );
+    assert_eq!(
+        at(&failed, recheck, week),
+        Access::Denied,
+        "written a day ago at most"
+    );
+    assert_eq!(at(&failed, recheck + 1, week), Access::RefreshFirst);
+    assert_eq!(
+        at(&failed, recheck + 1, PastDuePolicy::Deny),
+        Access::RefreshFirst
+    );
+    // A held row never asks, and an `unpaid` row is denied as before.
+    failed.held = true;
+    assert_eq!(at(&failed, recheck + 1, week), Access::Denied);
+    failed.held = false;
+    failed.status = Status::Unpaid;
+    assert_eq!(at(&failed, recheck + 1, week), Access::Denied);
 }

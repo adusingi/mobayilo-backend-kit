@@ -30,6 +30,10 @@ pub struct StoredSubscription {
     /// state (P-M2). Read only for a `past_due` status; `None` for a
     /// `past_due` row means "not stored yet" and asks for a refresh.
     pub past_due_since: Option<i64>,
+    /// The database clock of the row's last write (F2): a `past_due` row
+    /// that the window does not grant asks for a refresh once
+    /// [`PAST_DUE_RECHECK_SECONDS`] have passed since it. 0 when unknown.
+    pub written_at: i64,
 }
 
 impl From<&SubscriptionFact> for StoredSubscription {
@@ -43,8 +47,10 @@ impl From<&SubscriptionFact> for StoredSubscription {
             trial_used: fact.used_trial(),
             unsettled: false,
             held: false,
-            // Only the database knows when it first stored `past_due`.
+            // Only the database knows when it first stored `past_due`, and
+            // when it last wrote the row.
             past_due_since: None,
+            written_at: 0,
         }
     }
 }
@@ -57,10 +63,14 @@ pub enum Access {
     /// The stored state cannot decide: a subscription is `unsettled` (the
     /// order of two fetches was not decided), or its status grants access
     /// but its stored period ended more than `grace` ago (an event was
-    /// probably lost). Refresh it ([`crate::sql::select_customer`],
+    /// probably lost), or a `past_due` row outside its window was last
+    /// written more than [`PAST_DUE_RECHECK_SECONDS`] ago (a recovery may
+    /// have been lost). Refresh it ([`crate::sql::select_customer`],
     /// [`crate::subscription_lookup_request`], [`crate::decide_refresh`])
-    /// and ask again before you deny access. Never for a `held` row, so
-    /// one refresh per write of a row is the most this asks for.
+    /// and ask again before you deny access. Never for a `held` row. A
+    /// refresh that ends in a batch writes the row, so this asks for at
+    /// most one refresh per write; a refresh that fails (`Err`) writes
+    /// nothing, so throttle failed refreshes yourself (F7b).
     RefreshFirst,
     /// No subscription grants access.
     Denied,
@@ -69,6 +79,14 @@ pub enum Access {
 /// Longest grace window of [`PastDuePolicy::Grace`]; a larger value
 /// counts as this many days. Access without payment is never unlimited.
 pub const MAX_PAST_DUE_GRACE_DAYS: u8 = 31;
+
+/// How often a `past_due` row that the window does not grant asks for a
+/// refresh (F2): when more than this many seconds passed since the row's
+/// last write (`written_at`, the database clock). A recovery whose event
+/// was lost is then found by at most one Stripe call a day per row; a
+/// refresh that finds `past_due` again writes the row and so starts the
+/// next day.
+pub const PAST_DUE_RECHECK_SECONDS: i64 = 86_400;
 
 /// Whether a `past_due` subscription (Stripe failed to collect a renewal
 /// and still retries) keeps access. An owner decision; the default is
@@ -138,7 +156,12 @@ fn decide(
         Status::Active | Status::Trialing => true,
         Status::PastDue => match subscription.past_due_since {
             None => return Access::RefreshFirst,
-            Some(since) => policy.window_end(since).is_some_and(|end| end > now),
+            Some(since) if policy.window_end(since).is_some_and(|end| end > now) => true,
+            Some(_) if now.saturating_sub(subscription.written_at) > PAST_DUE_RECHECK_SECONDS => {
+                // A recovery event may have been lost (F2).
+                return Access::RefreshFirst;
+            }
+            Some(_) => false,
         },
         _ => false,
     };
@@ -158,8 +181,16 @@ fn decide(
 /// keeps access when the first ends. An unsettled subscription that is not
 /// terminal never grants and never denies: it asks for a refresh, as a
 /// granting status whose period ended does (an event was probably lost).
-/// A `held` row is judged by its stored state alone: where it would ask
-/// for a refresh, it is denied.
+/// A `past_due` row that the window does not grant asks for a refresh
+/// once a day after its last write ([`PAST_DUE_RECHECK_SECONDS`]), so a
+/// lost recovery is found. A `held` row is judged by its stored state
+/// alone: where it would ask for a refresh, it is denied.
+///
+/// `now` is the wall clock in Unix seconds (on a Worker,
+/// `Math.floor(Date.now() / 1000)`), never a fixed or replayed time: it is
+/// compared with `past_due_since` and `written_at`, which the database
+/// clock wrote. A difference between the two clocks moves the window and
+/// the recheck by that difference (seconds on Workers with D1).
 pub fn access(
     subscriptions: &[StoredSubscription],
     now: i64,

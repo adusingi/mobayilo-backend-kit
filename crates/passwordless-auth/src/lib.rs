@@ -3,7 +3,7 @@
 //! This crate generates a six-digit code, an independent 256-bit link token
 //! and a pending-session token for the asking browser, while retaining only
 //! keyed digests in [`ChallengeRecord`]. Only a send decision
-//! ([`SendLimits::decide`]) releases the secrets. A proof is compared only
+//! ([`IssuedChallenge::decide`]) releases the secrets. A proof is compared only
 //! on a reserved attempt ([`Reservation`]): the host first runs a guarded
 //! `UPDATE` that counts the attempt, then [`evaluate`] compares, then one
 //! atomic batch consumes the challenge and creates the session. So at most
@@ -50,7 +50,8 @@ pub use record::{ChallengePolicy, ChallengeRecord};
 pub use reservation::{Reservation, ReservedRow};
 pub use session::{MAX_SESSION_LIFETIME, SessionLifetime, csrf_matches, session_digest};
 pub use web::{
-    CONFIRM_COOKIE_PREFIX, PENDING_COOKIE, clear_cookie, request_is_same_origin, set_cookie,
+    CONFIRM_COOKIE_PREFIX, MAX_CONFIRM_FORM_BYTES, MAX_COOKIE_HEADER_BYTES, PENDING_COOKIE,
+    clear_cookie, request_is_same_origin, set_cookie,
 };
 
 /// The default challenge lifetime: ten minutes (map decision D3).

@@ -10,6 +10,7 @@ mod known_answers;
 mod limits;
 mod policy;
 mod request;
+mod request_limits;
 mod sql;
 
 use super::*;
@@ -23,7 +24,7 @@ fn keys(byte: u8) -> ChallengeKeys {
 fn issued(key: &ChallengeKeys) -> (ChallengeRecord, DeliverySecrets, PendingSession) {
     let policy = ChallengePolicy::default();
     let new = issue(key, policy, "app-a", "user-1", "sign-in", 1_000).unwrap();
-    match SendLimits::default().decide::<()>(new, Ok(&[1])) {
+    match new.decide::<()>(Ok(&[1])) {
         SendDecision::Send(delivery) => delivery.into_parts(),
         SendDecision::Refuse(_) => panic!("one row with a code is a send"),
     }

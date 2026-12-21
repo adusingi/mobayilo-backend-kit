@@ -3,7 +3,7 @@ type: Guide
 title: topup-payments
 description: One-time Stripe Checkout top-ups for Rust and Cloudflare Workers, with the D1 and SQLite storage contract that credits a payment at most once and takes the credit back on a refund or dispute.
 tags: [rust, payments, stripe, credits, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:28+09:00" }
 ---
 
 # topup-payments
@@ -27,9 +27,11 @@ SQLite are supported. PostgreSQL is not supported in this release.**
   (rounded in favour of the merchant). A refund that arrives **before** the
   completion is stored by PaymentIntent, so the completion credits nothing.
 - **Disputes.** An open or lost dispute withdraws the credit; a won dispute (or a
-  closed inquiry) restores it. A closed dispute is final. A dispute whose object the
-  crate cannot read is stored as open, so its credit stays withheld until a readable
-  event or an operator closes it.
+  closed inquiry) restores it. A dispute that Stripe closed is final. A dispute whose
+  object the crate cannot read is stored as open, so its credit stays withheld until
+  a readable event or an operator closes it. Stripe's next readable event wins over
+  an operator's close. `SELECT_REVIEW` lists every purchase with an open or lost
+  dispute, also one that arrived before the purchase was bound.
 - **Failed refunds** are notices (`SELECT_REVIEW`); the crate never restores credit
   by itself after a refund.
 - **Contradictions never credit.** A session whose target, customer, amount,
@@ -45,7 +47,7 @@ SQLite are supported. PostgreSQL is not supported in this release.**
   .. }, now)` sets the charge facts and settles in one batch. The release is refused
   while a dispute of the payment is open (its first statement then returns no row).
   `sql::resolve_dispute(DisputeReview { .. }, now)` closes a dispute that no readable
-  event closed.
+  event closed; a later readable event of Stripe replaces that close.
 - **Money records are kept.** Refund, dispute and failed-refund rows are never
   pruned, so a refund that arrived before its purchase was bound still counts when
   a late lookup binds it, at any age.
@@ -159,6 +161,13 @@ batches store the charge fact by PaymentIntent, then run (4) and (5).
 - **Operator work.** A charge or dispute shape the crate cannot read holds the
   credit. A person must check it in Stripe and release it. An unreadable dispute
   without an id must be closed by hand.
+- **An operator's close stands until Stripe speaks.** A dispute closed with
+  `resolve_dispute` keeps that state until a readable event of the same dispute
+  arrives; then Stripe's status wins. If no readable event ever comes (an unreadable
+  object, or an `unknown_…` id), a wrong close by the operator is final: read the
+  closed state in the Stripe dashboard, never `under_review`.
+- **A lost dispute stays a review row.** `SELECT_REVIEW` lists open and lost
+  disputes; a lost one stays listed for good. Mark it handled in your own table.
 - **A negative balance.** A refund or a lost dispute after the credits were spent
   takes them back, so a balance can go below zero. You decide what that means.
 - **PostgreSQL is not supported.**

@@ -32,7 +32,7 @@ async fn deliver(pool: &SqlitePool, fresh: Value) {
         fresh.clone(),
     );
     let body = fresh.to_string().into_bytes();
-    let fetch = async |_: &stripe_protocol::Request| Some(body);
+    let fetch = async |_: &stripe_protocol::Request| Some((200, body));
     let result = handle_subscription_event(pool, APP, &raw, &sign(&raw), NOW, fetch).await;
     assert_eq!(result.answer, Answer::Accept);
 }

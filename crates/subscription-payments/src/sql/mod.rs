@@ -32,7 +32,9 @@ pub use upsert::UPSERT_SUBSCRIPTION;
 ///   two fetches is not decided (see [`UPSERT_SUBSCRIPTION`]); `held` is 1
 ///   when a refresh could not settle the row ([`HOLD_SUBSCRIPTION`]);
 ///   `past_due_since` starts the grace window of a `past_due` status (the
-///   database clock of the first write that stored it, P-M2).
+///   database clock of the first write that stored it, P-M2);
+///   `written_at` is the database clock of the row's last write, which
+///   bounds the recheck of a denied `past_due` row (F2).
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS subscription_customers (
     customer_id TEXT PRIMARY KEY,
@@ -57,7 +59,8 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     revision INTEGER NOT NULL CHECK(revision >= 1),
     unsettled INTEGER NOT NULL CHECK(unsettled IN (0, 1)),
     past_due_since INTEGER,
-    held INTEGER NOT NULL DEFAULT 0 CHECK(held IN (0, 1))
+    held INTEGER NOT NULL DEFAULT 0 CHECK(held IN (0, 1)),
+    written_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS subscriptions_user ON subscriptions(user_id);
 "#;
@@ -88,9 +91,11 @@ ORDER BY created, subscription_id";
 /// Every stored subscription of a user, for [`crate::access`] and
 /// [`crate::plan_checkout`]. `?1` user id. Returns `subscription_id`,
 /// `customer_id`, `price_id`, `status`, `current_period_end`, `trial_used`,
-/// `unsettled`, `past_due_since` (read it only for `past_due`), `held`.
+/// `unsettled`, `past_due_since` (read it only for `past_due`), `held`,
+/// `written_at`.
 pub const SELECT_USER_SUBSCRIPTIONS: &str = "SELECT subscription_id, customer_id, price_id, \
-status, current_period_end, trial_used, unsettled, past_due_since, held FROM subscriptions \
+status, current_period_end, trial_used, unsettled, past_due_since, held, written_at \
+FROM subscriptions \
 WHERE user_id = ?1 \
 ORDER BY created, subscription_id";
 
