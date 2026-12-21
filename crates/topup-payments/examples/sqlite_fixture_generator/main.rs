@@ -10,7 +10,7 @@
 mod emit;
 mod fixture;
 
-use emit::{emit_decision, emit_purchase};
+use emit::{emit_consumer_mappings, emit_decision, emit_purchase};
 use fixture::{
     CREDIT_OWNER, Event, NOW, PACK_OWNER, SECRET, cross_consumer_metadata, decision_with_metadata,
     foreign_pack_metadata, legacy_unmarked_pack_metadata, paid_decision, purchase, sign,
@@ -288,17 +288,5 @@ fn main() {
         })
     );
 
-    // Consumer mapping facts are emitted for the reference adapter, never as
-    // reusable-core constants.
-    for (product, units) in [
-        ("credit_pack_500", 500),
-        ("event_pack_1", 1),
-        ("event_pack_10", 10),
-        ("event_pack_50", 50),
-    ] {
-        println!(
-            "{}",
-            json!({"type": "consumer_mapping", "product": product, "units": units})
-        );
-    }
+    emit_consumer_mappings();
 }

@@ -54,3 +54,20 @@ pub(crate) fn emit_decision(name: &str, decision: &AtomicDecision) {
         })
     );
 }
+
+/// Emits the product-to-units mapping of the synthetic consumers.
+pub(crate) fn emit_consumer_mappings() {
+    // Consumer mapping facts are emitted for the reference adapter, never as
+    // reusable-core constants.
+    for (product, units) in [
+        ("credit_pack_500", 500),
+        ("event_pack_1", 1),
+        ("event_pack_10", 10),
+        ("event_pack_50", 50),
+    ] {
+        println!(
+            "{}",
+            json!({"type": "consumer_mapping", "product": product, "units": units})
+        );
+    }
+}
