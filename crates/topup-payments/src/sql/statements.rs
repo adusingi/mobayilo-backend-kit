@@ -143,10 +143,14 @@ pub const SELECT_BALANCE: &str = "SELECT coalesce(sum(units), 0) AS balance \
 FROM topup_ledger WHERE target_id = ?1 AND product_code = ?2";
 
 /// Purchases that an operator must look at: flagged rows, unsupported or
-/// contradicting charges, open or lost disputes, failed refunds. No
-/// parameter. Returns `purchase_id`, `payment_id`, `granted_units`.
+/// contradicting charges, open or lost disputes, failed refunds, and a
+/// ledger whose sum differs from `granted_units` (a host that split a
+/// batch lost a credit). No parameter. Returns `purchase_id`,
+/// `payment_id`, `granted_units`.
 pub const SELECT_REVIEW: &str = "SELECT p.purchase_id, p.payment_id, p.granted_units \
 FROM topup_purchases AS p WHERE p.needs_review = 1 \
+OR p.granted_units <> (SELECT coalesce(sum(l.units), 0) FROM topup_ledger AS l \
+WHERE l.purchase_id = p.purchase_id) \
 OR EXISTS (SELECT 1 FROM topup_refund_failures AS f WHERE f.payment_id = p.payment_id) \
 OR EXISTS (SELECT 1 FROM topup_charges AS c WHERE c.payment_id = p.payment_id \
 AND (c.unsupported <> 0 OR c.currency <> p.currency OR c.charged_minor <> p.amount_minor)) \

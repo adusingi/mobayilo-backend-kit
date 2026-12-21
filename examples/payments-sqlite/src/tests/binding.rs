@@ -222,3 +222,20 @@ async fn r_n2_the_adapter_refuses_an_integer_that_d1_would_round() {
     );
     assert!(run_batch(&pool, &[too_big]).await.is_err());
 }
+
+#[tokio::test]
+async fn a_split_batch_that_lost_a_credit_is_listed_for_review() {
+    let pool = memory_db().await;
+    let raw = topup_event(
+        "evt_completed",
+        "checkout.session.completed",
+        session("paid"),
+    );
+    let statements = planned(&raw);
+    // A wrong adapter runs the statements one by one and stops before the
+    // ledger entry: `granted_units` moved, the ledger did not.
+    for statement in &statements[..statements.len() - 1] {
+        run(&pool, statement).await.unwrap();
+    }
+    assert!(needs_review(&pool).await);
+}
