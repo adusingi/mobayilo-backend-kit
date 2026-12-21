@@ -36,8 +36,8 @@ the backend crates beside the frontend packages: a design system for the backend
 ## Order of work
 
 ```
-01 import ──┬── 02 mail-delivery ──────────┐
-            └── 03 passwordless-auth ──────┴── 04 security review ── 05 example Worker ── 06 site pages
+01 import ── 07 baseline ──┬── 02 mail-delivery ──────────┐
+                           └── 03 passwordless-auth ──────┴── 04 security review ── 05 example Worker ── 06 site pages
 ```
 
 Later maps or tickets (not opened yet): sessions, API tokens and auth primitives; rate limit;

@@ -4,7 +4,7 @@ title: "02 — mail-delivery to the stack rule"
 description: ZeptoMail default endpoint, Mailpit HTTP transport and a Worker transport for mail-delivery.
 x-wayfinder-type: task
 x-wayfinder-status: open
-x-wayfinder-blocked-by: ["01"]
+x-wayfinder-blocked-by: ["07"]
 generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-21T19:56:00+09:00" }
 ---
 

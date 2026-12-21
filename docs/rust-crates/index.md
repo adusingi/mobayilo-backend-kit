@@ -16,3 +16,4 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 * [04 — Independent security review](tickets/04-security-review.md) - A fresh reviewer checks every crate against the security gate before the owner accepts it.
 * [05 — Example Worker and measurements](tickets/05-example-worker.md) - One example Worker that uses all crates together, with CPU time and Wasm size recorded.
 * [06 — Backend pages on the design-system site](tickets/06-site-backend-pages.md) - Public documentation pages for the backend crates on the design-system website.
+* [07 — Workspace baseline: dependencies, lints, licence, public-repo hygiene](tickets/07-workspace-baseline.md) - Make the imported workspace pass every mechanical gate before feature work starts.
