@@ -1,0 +1,17 @@
+[package]
+name = "sign-in-bench"
+description = "Times the crate work of each sign-in route of the example Worker, natively and as Wasm (wasm32-wasip1 under Node.js)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+mail-delivery = { path = "../../crates/mail-delivery" }
+passwordless-auth.workspace = true
+passwordless-email.workspace = true
+
+[lints]
+workspace = true

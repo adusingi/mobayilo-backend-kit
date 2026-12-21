@@ -15,6 +15,7 @@ members = [
     "crates/topup-payments",
     "examples/passwordless-sqlite",
     "examples/payments-sqlite",
+    "examples/sign-in-bench",
 ]
 
 # Shared package fields; every member inherits them with `.workspace = true`.
