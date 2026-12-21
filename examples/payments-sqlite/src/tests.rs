@@ -13,6 +13,7 @@ mod endpoints;
 mod exactly_once;
 mod ordering;
 mod past_due;
+mod prune;
 mod refunds;
 mod subscriptions;
 

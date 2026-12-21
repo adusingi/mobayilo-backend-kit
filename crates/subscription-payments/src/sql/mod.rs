@@ -11,7 +11,8 @@
 //! The contract is for Cloudflare D1 and SQLite. PostgreSQL is not
 //! supported in this release.
 
-use crate::{CustomerBinding, SubscriptionFact};
+use crate::fields::valid_time;
+use crate::{CustomerBinding, Error, SubscriptionFact};
 pub use stripe_protocol::sql::{Statement, Value};
 
 mod upsert;
@@ -150,6 +151,28 @@ pub fn select_customer(customer_id: &str, subscription_id: &str) -> Statement {
         SELECT_CUSTOMER,
         vec![customer_id.into(), subscription_id.into()],
     )
+}
+
+/// The shortest age of a pruned subscription row: 30 days, ten times
+/// Stripe's retry window, so no delivery that fetched before the end can
+/// still re-insert the row.
+pub const PRUNE_MIN_AGE_SECONDS: i64 = 30 * 24 * 60 * 60;
+
+/// Deletes terminal subscription rows fetched before `?1` that never had a
+/// trial (a row with `trial_used = 1` is kept: one trial per user, L5).
+pub const PRUNE_SUBSCRIPTIONS: &str = "DELETE FROM subscriptions WHERE fetched_at < ?1 \
+AND status IN ('canceled', 'incomplete_expired') AND trial_used = 0";
+
+/// [`PRUNE_SUBSCRIPTIONS`] for rows older than `older_than_seconds` (at
+/// least [`PRUNE_MIN_AGE_SECONDS`]) at `now`.
+pub fn prune_subscriptions(now: i64, older_than_seconds: i64) -> Result<Statement, Error> {
+    if !valid_time(now) || older_than_seconds < PRUNE_MIN_AGE_SECONDS {
+        return Err(Error::InvalidInput);
+    }
+    Ok(Statement::new(
+        PRUNE_SUBSCRIPTIONS,
+        vec![now.saturating_sub(older_than_seconds).into()],
+    ))
 }
 
 /// [`SELECT_USER_SUBSCRIPTIONS`] with its parameter.
