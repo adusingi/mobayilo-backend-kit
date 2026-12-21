@@ -158,3 +158,64 @@ async fn m2_an_unsupported_charge_of_our_payment_withholds_credit_and_flags_revi
     assert_eq!(check_ledger(&pool).await, 0);
     assert!(needs_review(&pool).await);
 }
+
+#[tokio::test]
+async fn r_l2_an_operator_releases_a_held_credit_and_the_hold_is_listed() {
+    use topup_payments::sql::{ChargeReview, SELECT_HELD_PURCHASES, release_charge_hold};
+    let pool = memory_db().await;
+    run_batch(&pool, &completed()).await.unwrap();
+    // A dispute object without `livemode`: a shape the crate cannot read.
+    let mut odd = dispute("dp_1", "needs_response");
+    odd.as_object_mut().unwrap().remove("livemode");
+    let raw = topup_event("evt_odd", "charge.dispute.created", odd);
+    run_batch(&pool, &planned(&raw)).await.unwrap();
+    assert_eq!(check_ledger(&pool).await, 0, "the credit is held");
+    run_batch(&pool, &disputed("evt_won", "charge.dispute.closed", "won"))
+        .await
+        .unwrap();
+    assert_eq!(
+        check_ledger(&pool).await,
+        0,
+        "a won dispute alone does not release it"
+    );
+    let held = run(&pool, &Statement::new(SELECT_HELD_PURCHASES, Vec::new()))
+        .await
+        .unwrap();
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].get::<String, _>("purchase_id"), "purchase_1");
+    let review = ChargeReview {
+        payment_id: "pi_1",
+        currency: "usd",
+        charged_minor: 500,
+        refunded_minor: 0,
+        decision_id: "ticket_17",
+    };
+    let release = release_charge_hold(review, NOW).unwrap().into_statements();
+    let results = run_batch(&pool, &release).await.unwrap();
+    assert_eq!(results.last().unwrap().len(), 1, "one ledger entry");
+    assert_eq!(check_ledger(&pool).await, UNITS);
+    // Repeating the release changes nothing; nothing is held any more.
+    run_batch(&pool, &release).await.unwrap();
+    assert_eq!(check_ledger(&pool).await, UNITS);
+    let held = run(&pool, &Statement::new(SELECT_HELD_PURCHASES, Vec::new()))
+        .await
+        .unwrap();
+    assert!(held.is_empty());
+    // An open dispute still withholds the credit after a release.
+    run_batch(
+        &pool,
+        &planned(&topup_event(
+            "evt_d2",
+            "charge.dispute.created",
+            dispute("dp_2", "needs_response"),
+        )),
+    )
+    .await
+    .unwrap();
+    assert_eq!(check_ledger(&pool).await, 0);
+    let bad = ChargeReview {
+        refunded_minor: 501,
+        ..review
+    };
+    assert!(release_charge_hold(bad, NOW).is_err());
+}

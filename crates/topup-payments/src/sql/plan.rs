@@ -22,7 +22,7 @@ use stripe_protocol::{
 /// batch made, if any.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Batch {
-    statements: Vec<Statement>,
+    pub(super) statements: Vec<Statement>,
 }
 
 impl Batch {
@@ -113,7 +113,12 @@ fn receipt(
     )
 }
 
-fn settle(purchase: Option<&str>, payment: Option<&str>, cause: &str, now: i64) -> [Statement; 2] {
+pub(super) fn settle(
+    purchase: Option<&str>,
+    payment: Option<&str>,
+    cause: &str,
+    now: i64,
+) -> [Statement; 2] {
     let selector = [Value::optional(purchase), Value::optional(payment)];
     let mut ledger = selector.to_vec();
     ledger.extend([cause.into(), now.into()]);

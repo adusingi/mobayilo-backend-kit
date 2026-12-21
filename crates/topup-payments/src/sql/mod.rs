@@ -21,14 +21,23 @@
 //! - The host never decides a credit itself: it reads the ledger entries
 //!   that the last statement returns.
 //!
+//! - An operator releases a held credit (an unsupported refund or dispute
+//!   shape) with [`release_charge_hold`], after checking the charge in
+//!   Stripe; [`SELECT_HELD_PURCHASES`] lists the held purchases.
+//!
+//! The contract is for Cloudflare D1 and SQLite. PostgreSQL is not
+//! supported in this release.
+//!
 //! Parameters are numbered (`?1`, `?2`, ...); each statement binds exactly
 //! the highest number it uses.
 
 mod plan;
+mod review;
 mod schema;
 mod statements;
 
 pub use plan::{Batch, Plan, insert_purchase, plan_event, plan_lookup, select_balance};
+pub use review::{ChargeReview, RELEASE_CHARGE_HOLD, SELECT_HELD_PURCHASES, release_charge_hold};
 pub use schema::SCHEMA;
 pub use statements::{
     APPLY_SESSION, FLAG_PAYMENT, FLAG_SESSION_MISMATCH, INSERT_PURCHASE, MARK_UNSUPPORTED,
