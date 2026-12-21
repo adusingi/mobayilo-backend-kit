@@ -24,6 +24,7 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 * [11 — Fix the second-round review findings in the Stripe crates](tickets/11-payments-recheck-fixes.md) - Close findings R-M1, R-M2, R-M3, R-L1–R-L3 and the notes of the second-round payments review.
 * [12 — Sign-in hardening after the third review](tickets/12-auth-hardening.md) - Close findings M1, L1–L4 and the notes of the third-round sign-in review, then freeze the contract for the first release.
 * [13 — Stripe crates hardening after the third review](tickets/13-payments-hardening.md) - Close findings P-M1, P-M2, P-L1–P-L3 and the notes of the third-round payments review, then freeze the contract for the first release.
+* [14 — Final fixes after the acceptance reviews](tickets/14-final-polish.md) - Close finding F1 of the final payments review and the small findings of both final reviews, and complete the "Risks you accept" lists.
 
 ## Reviews
 
@@ -33,3 +34,5 @@ description: Map, tickets and log for the shared backend crates of the mobayilo 
 * [09 — Second-round security review of the payment crates](reviews/09-payments-recheck.md) - Adversarial recheck of the ticket-09 fixes in stripe-protocol, topup-payments, subscription-payments and payments-sqlite, with reproduced new findings and verdicts.
 * [Security review 10: third-round attack on the ticket 10 redesign (passwordless-auth, passwordless-sqlite)](reviews/10-auth-recheck-2.md) - Independent re-check of findings A1–A5 of review 08 after ticket 10, focused on the link confirm flow, link-only challenges, the send typestate, the redeem clock and sign-out, with reproductions.
 * [11 — Third-round security review of the payment crates](reviews/11-payments-recheck-2.md) - Adversarial recheck of the ticket-11 changes (revision ordering, PastDuePolicy, Ignored::NotTopup, operator and prune statements) in stripe-protocol, topup-payments, subscription-payments and payments-sqlite, with reproduced findings and verdicts.
+* [Security review 12: final acceptance review of the ticket 12 hardening (passwordless-auth, passwordless-sqlite)](reviews/12-auth-final.md) - Independent attack on what ticket 12 changed — code rations and the app-wide cap, the crate's own request parser, session and challenge lifetimes, sign-out everywhere — with SQL-guard mutations, race probes and a verdict.
+* [13 — Final acceptance review of the payment crates](reviews/13-payments-final.md) - Independent, adversarial acceptance review of the ticket-13 changes (past_due window at the database clock, held rows, opaque binding chain, receipt-only prune, stored disputes) in stripe-protocol, topup-payments, subscription-payments and payments-sqlite, with reproduced findings, mutation results and verdicts.
