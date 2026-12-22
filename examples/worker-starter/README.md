@@ -3,7 +3,7 @@ type: Guide
 title: "worker-starter"
 description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
 tags: [rust, cloudflare-workers, d1, auth, mail, example]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:01:20+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:14:25+09:00" }
 ---
 
 # worker-starter
@@ -13,7 +13,8 @@ integration test of the crates and the start for a new product: copy this folder
 
 - Sign-in by email with a 6-digit code and a link (`passwordless-auth`), the email text
   (`passwordless-email`), mail over HTTP (`mail-delivery`): ZeptoMail in production,
-  Mailpit in development. When no provider is configured, sign-in is refused and nothing
+  Mailpit in development. The client of the send limits is the `ClientKey` of
+  `rate-limit`. When no provider is configured, sign-in is refused and nothing
   is stored.
 - D1 for storage. The migration is the crate's `sql::SCHEMA`; the build fails when the
   migration and the crate differ.
@@ -91,7 +92,7 @@ with Mailpit v1.31.4 over its HTTP API (not a stub).
    (passwordless-auth README, risk 4). Workers Logs stay off (`observability`), because a
    log of the full URL holds a working link.
 
-In a copy outside this repository, replace the three `path` dependencies in `Cargo.toml`
+In a copy outside this repository, replace the four `path` dependencies in `Cargo.toml`
 with `{ git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }`.
 
 ## Measurements

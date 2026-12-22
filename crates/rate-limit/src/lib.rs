@@ -1,0 +1,29 @@
+//! Rate limits per caller, with the counter outside the crate.
+//!
+//! The host gives the client address that it trusts, its [`Levels`] and a
+//! [`Counter`] (for example an adapter of the Cloudflare rate-limit
+//! binding). [`admit`] runs the checks of one request in a fixed order:
+//!
+//! 1. The client at the outer level. A refusal stops here, before any
+//!    token lookup.
+//! 2. No token: the client at the anonymous level.
+//! 3. A token: the host looks it up. Found: the token at the token level.
+//!    Not found: [`Denied::UnknownToken`], never the anonymous level.
+//!
+//! A route with one limit and no token uses [`check_client`], with the
+//! same failure rule.
+//!
+//! The crate is pure: no I/O and no dependency. A counter gives only
+//! "within", "over" or "failed", so a [`Refusal`] carries the seconds for
+//! `Retry-After` and no "remaining" number.
+//!
+//! Modules: `key` makes the keys that a counter receives, `level` holds a
+//! limit and what a counter failure means, `admit` is the order and the check of one level.
+
+mod admit;
+mod key;
+mod level;
+
+pub use admit::{Admitted, Count, Counter, Denied, Refusal, admit, check_client};
+pub use key::{ClientKey, Key, MAX_ADDRESS_BYTES, TokenKey};
+pub use level::{Level, Levels, OnFailure, Period};

@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Ticket 17 resolved: new crate `rate-limit` (client key from a trusted address with IPv6 cut to /64, levels, one fixed order of checks in `admit`, `check_client` for a route with one limit, a choice per level for a counter failure). The starter takes its client key from it. CTO review: all gates run again and pass.
 - Ticket 16 resolved: new crate `api-tokens` (prefix and 192 random bits, only the SHA-256 digest stored, header reading, D1 and SQLite contract for create with a limit or replace, find, touch, list, revoke and import) and `examples/api-tokens-sqlite`. CTO review: all gates run again and pass.
 - Ticket 18 resolved: `render_link_only` in `passwordless-email`; reply-to and sender name in `mail-delivery`; the starter sends the link-only email with HTML. CTO review: all gates run again and pass. No real ZeptoMail send yet.
 - Work on `v0.2.0` starts: tickets 15 to 19 opened (agent surface, API tokens, rate limit, mail gaps, review and release). Decision of the owner: the rate-limit counters are in the Cloudflare binding, not in D1 or a Durable Object.

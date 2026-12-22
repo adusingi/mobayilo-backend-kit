@@ -1,7 +1,7 @@
 # A Cloudflare Worker in Rust: sign-in by email (code and link), a session,
 # one protected page, sign-out. It is its own Cargo workspace (the root
 # workspace excludes it), so a new product can copy this folder as it is
-# and replace the three `path` dependencies with git dependencies by tag.
+# and replace the four `path` dependencies with git dependencies by tag.
 [package]
 name = "worker-starter"
 description = "Copy-ready Cloudflare Worker: passwordless sign-in on D1, mail through ZeptoMail or a local Mailpit."
@@ -19,6 +19,7 @@ crate-type = ["cdylib"]
 mail-delivery = { path = "../../crates/mail-delivery" }
 passwordless-auth = { path = "../../crates/passwordless-auth" }
 passwordless-email = { path = "../../crates/passwordless-email" }
+rate-limit = { path = "../../crates/rate-limit" }
 getrandom = { version = "0.4.3", features = ["wasm_js"] }
 serde = { version = "1.0.230", features = ["derive"] }
 worker = { version = "0.9.0", features = ["d1"] }

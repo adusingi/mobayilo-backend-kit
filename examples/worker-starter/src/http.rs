@@ -1,7 +1,6 @@
 //! Request reading and response building: raw method, cookies, small
-//! forms, the client id, and the security headers of every page.
+//! forms, and the security headers of every page.
 
-use std::net::Ipv6Addr;
 use worker::{Headers, Request, Response, Result};
 
 /// The signed-in session cookie. `__Host-`: `Secure`, `Path=/`, no `Domain`.
@@ -90,22 +89,6 @@ fn decode(text: &str) -> Option<String> {
         }
     }
     String::from_utf8(bytes).ok()
-}
-
-/// The client for the send limits: `CF-Connecting-IP`, an IPv6 address
-/// cut to its /64. Without the header (not on Cloudflare) all such
-/// requests share the one client `unknown`, which is stricter.
-pub fn client(req: &Request) -> String {
-    let Some(ip) = header(req, "cf-connecting-ip") else {
-        return "unknown".to_owned();
-    };
-    match ip.parse::<Ipv6Addr>() {
-        Ok(v6) => {
-            let s = v6.segments();
-            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
-        }
-        Err(_) => ip,
-    }
 }
 
 /// A page with the headers that every response of this Worker carries.

@@ -1,0 +1,16 @@
+[package]
+name = "rate-limit"
+description = "Rate limits per caller with a pluggable counter: the client key from an address, levels for outer, anonymous and token callers, one order of checks, and a refusal with Retry-After."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# No dependencies: the counter (for example the Cloudflare rate-limit
+# binding) is the host's adapter of the `Counter` trait.
+[dependencies]
+
+[lints]
+workspace = true

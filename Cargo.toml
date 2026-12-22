@@ -11,6 +11,7 @@ members = [
     "crates/mail-delivery",
     "crates/passwordless-auth",
     "crates/passwordless-email",
+    "crates/rate-limit",
     "crates/stripe-protocol",
     "crates/subscription-payments",
     "crates/topup-payments",
