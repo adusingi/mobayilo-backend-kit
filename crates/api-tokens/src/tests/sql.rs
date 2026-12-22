@@ -55,11 +55,16 @@ fn every_builder_binds_every_numbered_parameter() {
     let active = find
         .accepted(found(7, presented.digest.to_vec(), None))
         .unwrap();
-    let mut statements =
-        sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(3), NOW).unwrap();
+    let mut statements = sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(3), NOW)
+        .unwrap()
+        .statements;
     for newest_seen in [None, Some(7)] {
         let mode = CreateMode::Replace { newest_seen };
-        statements.extend(sql::create("app-a", "user-1", &new, "CI", mode, NOW).unwrap());
+        statements.extend(
+            sql::create("app-a", "user-1", &new, "CI", mode, NOW)
+                .unwrap()
+                .statements,
+        );
     }
     statements.push(sql::import("app-a", "user-1", &digest, &hint, "old", NOW).unwrap());
     statements.push(find.statement());
@@ -82,7 +87,9 @@ fn replace_is_one_batch_that_inserts_when_the_newest_is_the_seen_one_then_revoke
     let new = format().generate().unwrap();
     let replace = |newest_seen| {
         let mode = CreateMode::Replace { newest_seen };
-        sql::create("app-a", "user-1", &new, "CI", mode, NOW).unwrap()
+        sql::create("app-a", "user-1", &new, "CI", mode, NOW)
+            .unwrap()
+            .statements
     };
     let batch = replace(Some(7));
     let order: Vec<_> = batch.iter().map(Statement::sql).collect();
@@ -95,7 +102,7 @@ fn replace_is_one_batch_that_inserts_when_the_newest_is_the_seen_one_then_revoke
     assert!(matches!(replace(None)[0].params()[6], Value::Integer(0)));
     assert!(matches!(batch[1].params()[3], Value::Blob(digest) if digest == new.digest));
     let single = sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(1), NOW).unwrap();
-    assert_eq!(single.len(), 1);
+    assert_eq!(single.statements().len(), 1);
 }
 
 #[test]
@@ -157,8 +164,7 @@ fn milliseconds_and_bad_scopes_are_refused() {
     let new = format().generate().unwrap();
     let millis = NOW * 1_000;
     let mode = CreateMode::Replace { newest_seen: None };
-    let time =
-        |result: Result<Vec<Statement<'_>>, Error>| matches!(result, Err(Error::InvalidTime));
+    let time = |result: Result<sql::Create<'_>, Error>| matches!(result, Err(Error::InvalidTime));
     assert!(time(sql::create(
         "app-a", "user-1", &new, "CI", mode, millis
     )));
@@ -171,8 +177,7 @@ fn milliseconds_and_bad_scopes_are_refused() {
         sql::revoke_all("app-a", "user-1", millis),
         Err(Error::InvalidTime)
     ));
-    let input =
-        |result: Result<Vec<Statement<'_>>, Error>| matches!(result, Err(Error::InvalidInput));
+    let input = |result: Result<sql::Create<'_>, Error>| matches!(result, Err(Error::InvalidInput));
     assert!(input(sql::create("", "user-1", &new, "CI", mode, NOW)));
     assert!(input(sql::create("app-a", "a b", &new, "CI", mode, NOW)));
     assert!(input(sql::create("app-a", "user-1", &new, "", mode, NOW)));

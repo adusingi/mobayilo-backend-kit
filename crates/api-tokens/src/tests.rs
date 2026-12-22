@@ -5,6 +5,7 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
+mod created;
 mod format;
 mod headers;
 mod secrecy;

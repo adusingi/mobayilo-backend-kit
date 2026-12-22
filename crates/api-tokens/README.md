@@ -73,29 +73,34 @@ string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of number
    `let now = (js_sys::Date::now() / 1000.0).floor() as i64;`.
 4. **Create** (`POST` of the signed-in owner, after the same-origin and CSRF checks).
    `let token = format.generate()?;` then
-   `let batch = sql::create(app, principal, &token, name, CreateMode::AtMost(10), now)?;`
-   and run `db.batch(batch)` as **one** batch. Take `principal` from the session, never
-   from the form, as its canonical value (see "What the host must do itself"). The
-   **first** result has one row (`id`): show `token.reveal()` once, with "Copy it now;
-   it is not shown again" and `Cache-Control: no-store`. No row: the limit is reached;
-   show that, and never show the token.
+   `let create = sql::create(app, principal, &token, name, CreateMode::AtMost(10), now)?;`
+   and run `db.batch(create.statements())` as **one** batch. Take `principal` from the
+   session, never from the form, as its canonical value (see "What the host must do
+   itself"). Give the `id` values of the rows of **each** result, in order, to
+   `create.stored_id(&ids)?` (it reads result 0, for both modes, and refuses a list
+   with another number of results). `Some(id)`: show `token.reveal()` once, with "Copy
+   it now; it is not shown again" and `Cache-Control: no-store`. `None`: the limit is
+   reached; show that, and never show the token.
 
    **One key per principal** ("regenerate"): `CreateMode::Replace { newest_seen }`,
    with `newest_seen` the `id` of the newest active token that the page showed (the
    first row of step 7 with `revoked_at` `NULL`, sent back in a hidden form field), or
-   `None` when the page showed no active token. No row in the first result: the keys
-   changed since the page was shown (another tab, another device); nothing was stored
-   or revoked. Show the list again, and never show the token. The field needs no
-   secrecy: it only refuses a stale page of the same principal.
+   `None` when the page showed no active token. `stored_id` gives `None`: the keys
+   changed since the page was shown (another tab, another device); this batch stored
+   nothing and revoked nothing. Show the list again, and never show the token. The
+   field needs no secrecy: it only refuses a stale page of the same principal.
 
-   **An unknown outcome** (the batch failed, timed out, or its reply was lost): never
-   show the token, and do not retry with a new token. The batch can have been stored:
-   then the token is active, holds a slot of the limit, and nobody holds its text; each
-   automatic retry can add one more. Tell the owner that the key was maybe created,
-   and show the list (step 7): the owner revokes the key with that name and hint, then
-   creates a new one. A retry of the **same** batch does not help: if the first one was
-   stored, the unique digest makes the retry fail, so its error says "maybe stored, not
-   shown" too.
+   **An unknown outcome** (the batch failed, timed out, or its reply was lost): the
+   batch may have stored the token (and, for a replace, revoked the older ones). Do not
+   retry it: a second run of the same batch gives **no row and no error** (the limit or
+   the guard now refuses), so "no row" then means "maybe stored", never "nothing
+   changed". Ask instead: run `create.find_new()` as one statement and read it with
+   `create.found_new_id(&ids)?`. It finds the token by the digest of the token that
+   the host made, which no other request has. `Some(id)`: stored and active; show the
+   token that the host still holds, once. `None`: not stored (or revoked since); show
+   no token, and show the list with "Your keys may have changed". If that lookup fails
+   too, show no token, say that the key was maybe created, and show the list: the
+   owner revokes the key with that name and hint.
 5. **Check a request.** `let presented = format.from_headers(authorization, x_api_key)?;`
    with the raw header values. `Err`: 401. `Ok(None)`: no token (use the session, or
    401). `Ok(Some(p))`: `let find = sql::find_active(app, &p)?;` run `find.statement()`
@@ -173,9 +178,9 @@ revoke against use, touches at the same time, and import twice.
 6. **The hint shows 24 of the 192 bits.** The rest (168 bits) still cannot be guessed.
 7. **A replace refuses a stale page.** When the tokens of the principal changed after
    the page was shown, the replace stores nothing; the owner must load the list again.
-   A second run of the same replace batch (after a lost reply) also stores nothing and
-   gives "no row", although the first run stored the token: follow "An unknown
-   outcome" in step 4.
+   A second run of the same batch (after a lost reply) gives "no row" and no error,
+   although the first run may have stored the token and revoked the older ones: follow
+   "An unknown outcome" in step 4 (`find_new`), never "nothing changed".
 8. **"Last used" is approximate:** within one `TouchInterval`, and from the clock of the
    Worker.
 

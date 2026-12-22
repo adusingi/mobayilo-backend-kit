@@ -105,12 +105,16 @@ async fn a_second_run_of_the_same_batch_never_revokes_a_newer_token() {
     let token = format().generate().unwrap();
     let mode = CreateMode::Replace { newest_seen: seen };
     let batch = api_tokens::sql::create(APP, "user-1", &token, "CI", mode, NOW).unwrap();
-    let first = crate::run_batch(&fixture.first, &batch).await.unwrap();
+    let first = crate::run_batch(&fixture.first, batch.statements())
+        .await
+        .unwrap();
     assert_eq!(first[0].len(), 1, "stored");
     // Another request makes a newer token; then the same batch runs again
     // (a retry after a lost reply).
     let newer = made(&fixture.second, APP, "user-1", CreateMode::AtMost(5)).await;
-    let again = crate::run_batch(&fixture.first, &batch).await.unwrap();
+    let again = crate::run_batch(&fixture.first, batch.statements())
+        .await
+        .unwrap();
     assert!(again[0].is_empty(), "nothing stored the second time");
     for text in [token.reveal(), newer.reveal()] {
         assert!(active(&fixture.first, APP, text).await.is_some());

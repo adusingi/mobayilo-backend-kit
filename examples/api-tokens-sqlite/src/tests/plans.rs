@@ -43,7 +43,7 @@ async fn the_replace_uses_the_index_with_a_million_other_rows() {
         newest_seen: Some(1_000_001),
     };
     let batch = sql::create(APP, "user-1", &token, "CI", mode, NOW).unwrap();
-    for statement in &batch {
+    for statement in batch.statements() {
         let lines = plan(pool, statement).await;
         assert!(lines.iter().any(|line| line.contains("USING")), "{lines:?}");
         for line in &lines {
@@ -52,7 +52,7 @@ async fn the_replace_uses_the_index_with_a_million_other_rows() {
         }
     }
     let started = std::time::Instant::now();
-    let results = crate::run_batch(pool, &batch).await.unwrap();
+    let results = crate::run_batch(pool, batch.statements()).await.unwrap();
     assert_eq!(results[0].len(), 1);
     assert!(
         started.elapsed() < Duration::from_secs(1),

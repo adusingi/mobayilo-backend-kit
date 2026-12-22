@@ -17,7 +17,9 @@
 //!    the newest active token is the one that the owner saw, then revoke
 //!    the older active tokens only when the insert happened. Of two
 //!    `Replace` batches of the same page, the second stores nothing and
-//!    revokes nothing.
+//!    revokes nothing. [`Create::stored_id`] reads the results of both
+//!    modes; after an unknown outcome [`Create::find_new`] finds the new
+//!    token by its digest.
 //! 2. **Find** ([`find_active`]) looks a token up by app and digest, and
 //!    the crate compares the stored digest again with `subtle`
 //!    ([`FindActive::accepted`]). A revoked token is never found.
@@ -39,6 +41,7 @@
 //! number from 1 to its parameter count.
 
 mod create;
+mod created;
 mod lookup;
 mod manage;
 mod schema;
@@ -47,6 +50,7 @@ pub use create::{
     CREATE_TOKEN, CreateMode, IMPORT_TOKEN, INSERT_REPLACING_TOKEN, MAX_ACTIVE_LIMIT,
     REVOKE_REPLACED_TOKENS, create, import,
 };
+pub use created::{Create, FIND_NEW_TOKEN};
 pub use lookup::{
     ActiveToken, DEFAULT_TOUCH_INTERVAL, FIND_ACTIVE_TOKEN, FindActive, FoundRow,
     MAX_TOUCH_INTERVAL, TOUCH_TOKEN, TouchInterval, find_active, touch,

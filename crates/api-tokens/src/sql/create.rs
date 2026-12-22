@@ -1,6 +1,7 @@
 //! Statements that insert a token: create (with a limit or a guarded
 //! replace) and import.
 
+use super::created::Create;
 use super::{Statement, Value};
 use crate::digest::TokenDigest;
 use crate::format::{Hint, NewToken};
@@ -13,7 +14,9 @@ pub const MAX_ACTIVE_LIMIT: u32 = 1_000;
 /// limit, in one statement: the count is in the `WHERE` of the insert, so
 /// it cannot change between the count and the insert. `?1` app, `?2`
 /// principal, `?3` digest, `?4` hint, `?5` name, `?6` now, `?7` limit.
-/// Returns `id`; no row: the limit is reached.
+/// Returns `id`; no row: the limit is reached. A second run of the same
+/// batch after an unknown outcome can also give no row (the first run took
+/// the last slot): use [`Create::find_new`].
 pub const CREATE_TOKEN: &str = "INSERT INTO api_tokens \
 (app, principal, digest, hint, name, created_at) \
 SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT count(*) FROM api_tokens \
@@ -23,7 +26,12 @@ WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) < ?7 RETURNING id";
 /// newest active token of the principal (the highest id) is the one that
 /// the owner saw, `?7` (0: the owner saw no active token). The check is in
 /// the `WHERE` of the insert. `?1` to `?6` as in [`CREATE_TOKEN`].
-/// Returns `id`; no row: the active tokens changed, nothing was stored.
+/// Returns `id`. No row, for a batch whose outcome is known: the active
+/// tokens changed, nothing was stored and nothing was revoked. No row from a
+/// second run of the same batch (after an error, a timeout or a lost reply)
+/// means "maybe stored, and the older tokens maybe revoked": the first run
+/// may have stored, and then the newest token is no longer `?7`. Use
+/// [`Create::find_new`] to know.
 pub const INSERT_REPLACING_TOKEN: &str = "INSERT INTO api_tokens \
 (app, principal, digest, hint, name, created_at) \
 SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT coalesce(max(id), 0) FROM api_tokens \
@@ -69,14 +77,16 @@ pub enum CreateMode {
     },
 }
 
-/// The statements that store `token` for `principal`, with its `name` and
-/// `now` as the creation time. Run them as ONE D1 `batch` (or one SQLite
-/// transaction); [`CreateMode::AtMost`] gives one statement and
+/// The create of `token` for `principal`, with its `name` and `now` as the
+/// creation time: a [`Create`] with its statements, for ONE D1 `batch` (or
+/// one SQLite transaction), and the reader of their results. Read them
+/// with [`Create::stored_id`] (it reads result 0 for both modes); show the
+/// token ([`NewToken::reveal`]) only when it gives `Some`. After an unknown
+/// outcome use [`Create::find_new`].
+///
+/// [`CreateMode::AtMost`] gives one statement ([`CREATE_TOKEN`]) and
 /// [`CreateMode::Replace`] two ([`INSERT_REPLACING_TOKEN`],
-/// [`REVOKE_REPLACED_TOKENS`]). The **first** statement returns `id`: one
-/// row means stored; no row means the limit is reached (`AtMost`) or the
-/// active tokens changed (`Replace`), and the token must not be shown.
-/// Show the token ([`NewToken::reveal`]) only after this.
+/// [`REVOKE_REPLACED_TOKENS`]).
 ///
 /// Take `principal` from the signed-in session, never from a form field.
 pub fn create<'a>(
@@ -86,21 +96,27 @@ pub fn create<'a>(
     name: &'a str,
     mode: CreateMode,
     now: i64,
-) -> Result<Vec<Statement<'a>>, Error> {
+) -> Result<Create<'a>, Error> {
     let row = row(app, principal, &token.digest, &token.hint, name, now)?;
     let insert = |sql, last: i64| Statement::new(sql, [&row[..], &[Value::Integer(last)]].concat());
-    match mode {
+    let statements = match mode {
         CreateMode::AtMost(limit) if (1..=MAX_ACTIVE_LIMIT).contains(&limit) => {
-            Ok(vec![insert(CREATE_TOKEN, i64::from(limit))])
+            vec![insert(CREATE_TOKEN, i64::from(limit))]
         }
-        CreateMode::AtMost(_) => Err(Error::InvalidInput),
+        CreateMode::AtMost(_) => return Err(Error::InvalidInput),
         CreateMode::Replace { newest_seen } => {
             let seen = newest_seen.map_or(Ok(0), check::id)?;
             let revoke =
                 Statement::new(REVOKE_REPLACED_TOKENS, vec![row[0], row[1], row[5], row[2]]);
-            Ok(vec![insert(INSERT_REPLACING_TOKEN, seen), revoke])
+            vec![insert(INSERT_REPLACING_TOKEN, seen), revoke]
         }
-    }
+    };
+    Ok(Create {
+        statements,
+        app,
+        principal,
+        digest: &token.digest,
+    })
 }
 
 /// [`IMPORT_TOKEN`] for a digest of another system

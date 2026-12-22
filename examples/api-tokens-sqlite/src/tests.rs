@@ -7,6 +7,7 @@
 )]
 
 mod import;
+mod outcome;
 mod plans;
 mod races;
 mod replace;
