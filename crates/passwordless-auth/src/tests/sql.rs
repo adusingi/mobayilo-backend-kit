@@ -53,6 +53,7 @@ fn every_builder_binds_every_numbered_parameter() {
         limits: SendLimits::default(),
         address_digest: &digest,
         client_digest: &digest,
+        network_digest: &digest,
     };
     let pending_digest = session_digest(pending.token());
     let code = sql::reserve_code("app-a", "sign-in", &pending_digest, "123456", 1_001).unwrap();

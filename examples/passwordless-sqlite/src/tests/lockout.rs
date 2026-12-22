@@ -25,6 +25,7 @@ async fn send(
         limits: SendLimits::default(),
         address,
         client,
+        network: client,
         previous_pending_token: None,
         now: now_unix_seconds(),
     };

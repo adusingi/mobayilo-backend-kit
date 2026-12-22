@@ -22,6 +22,7 @@ async fn send_at(
         limits,
         address,
         client,
+        network: client,
         previous_pending_token: None,
         now: at,
     };
@@ -182,6 +183,7 @@ async fn n4_one_address_with_several_principals_gets_at_most_three_codes_a_day()
             limits: SendLimits::default(),
             address: "shared@example.com",
             client: &client,
+            network: &client,
             previous_pending_token: None,
             now: now - hours_ago * 3_600,
         };

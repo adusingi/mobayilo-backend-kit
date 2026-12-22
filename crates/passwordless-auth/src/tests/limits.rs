@@ -74,6 +74,7 @@ fn m1_the_link_only_policy_acts_in_the_batch_and_decide_follows_its_row() {
         limits: SendLimits::default().with_code_policy(CodePolicy::LinkOnly),
         address_digest: &digest,
         client_digest: &digest,
+        network_digest: &digest,
     };
     let batch = crate::sql::issue(new.record(), &link_only, None);
     let code_limits: Vec<bool> = [10, 12]
@@ -113,6 +114,7 @@ fn m1_the_link_only_policy_binds_no_code_ration() {
         limits: SendLimits::default(),
         address_digest: &digest,
         client_digest: &digest,
+        network_digest: &digest,
     };
     let integer =
         |statement: &crate::sql::Statement<'_>, index: usize| match statement.params()[index] {

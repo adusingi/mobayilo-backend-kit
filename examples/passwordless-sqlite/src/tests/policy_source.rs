@@ -22,6 +22,7 @@ async fn mailed_and_guessable(pool: &SqlitePool, limits: SendLimits) -> (bool, b
         limits,
         address_digest: &address,
         client_digest: &client,
+        network_digest: &client,
     };
     let statements = sql::issue(new.record(), &send, None);
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();

@@ -38,6 +38,7 @@ async fn a5_asking_again_supersedes_only_the_same_browsers_challenge() {
             limits: SendLimits::new(100, 100, 100, 100, 100, 100).unwrap(),
             address: "victim@example.com",
             client: "client-2",
+            network: "client-2",
             previous_pending_token: Some(other.pending.token()),
             now: now_unix_seconds(),
         },

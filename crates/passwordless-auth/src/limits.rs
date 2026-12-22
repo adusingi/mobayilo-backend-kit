@@ -1,6 +1,6 @@
 //! The fail-closed policy for sign-in emails: per address and client, per
-//! client, and per address and principal, per hour and per day, and the
-//! ration of emails that carry a code (review 10, finding M1).
+//! client, per network, and per address and principal, per hour and per
+//! day, and the ration of emails that carry a code (review 10, finding M1).
 
 use crate::{Delivery, Error, IssuedChallenge};
 
@@ -34,6 +34,11 @@ pub enum CodePolicy {
 ///   address.
 /// - **Client** (`client_per_hour`, `client_per_day`): all addresses that one
 ///   client asks for.
+/// - **Network** (`network_per_day`): all emails that the clients of one
+///   network cause in a day (for example an IPv6 /48 with its 65 536 /64
+///   clients). It bounds the mail bill of one network. Default
+///   [`DEFAULT_NETWORK_MAILS_PER_DAY`]; [`SendLimits::with_network_per_day`]
+///   changes it.
 /// - **Code mails** (`code_mails_per_day`): emails with a code in a day, per
 ///   address **and** per principal (a principal with several addresses
 ///   shares one ration). Past it, the email carries only the link.
@@ -65,6 +70,7 @@ pub struct SendLimits {
     code_mails_per_day: u32,
     mails_per_address_per_day: u32,
     app_code_mails_per_hour: u32,
+    network_per_day: u32,
     codes: CodePolicy,
 }
 
@@ -72,6 +78,11 @@ pub struct SendLimits {
 /// application. A host changes it with
 /// [`SendLimits::with_app_code_mails_per_hour`].
 pub const DEFAULT_APP_CODE_MAILS_PER_HOUR: u32 = 1_000;
+
+/// The default limit of one network: emails per day that all clients of
+/// one network cause together. A host changes it with
+/// [`SendLimits::with_network_per_day`].
+pub const DEFAULT_NETWORK_MAILS_PER_DAY: u32 = 200;
 
 /// Whether the host may send the sign-in email. Deliberately without
 /// `Debug` and `Clone`: [`Self::Send`] holds the secrets.
@@ -87,7 +98,7 @@ pub enum SendDecision {
 /// both, so that the reply does not reveal whether an address is known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendRefusal {
-    /// An address or client limit is reached.
+    /// An address, client or network limit is reached.
     LimitReached,
     /// The limiter failed or gave an unexpected result. The request is
     /// refused: the limiter fails closed.
@@ -96,7 +107,8 @@ pub enum SendRefusal {
 
 impl SendLimits {
     /// Builds the limits, with the default app-wide code ration
-    /// ([`DEFAULT_APP_CODE_MAILS_PER_HOUR`]) and [`CodePolicy::Rationed`].
+    /// ([`DEFAULT_APP_CODE_MAILS_PER_HOUR`]), the default network limit
+    /// ([`DEFAULT_NETWORK_MAILS_PER_DAY`]) and [`CodePolicy::Rationed`].
     /// Every limit must be at least one, an hourly limit must not be above
     /// the daily limit of the same subject, and the code cap must not be
     /// above the mail cap.
@@ -123,6 +135,7 @@ impl SendLimits {
                 code_mails_per_day,
                 mails_per_address_per_day,
                 app_code_mails_per_hour: DEFAULT_APP_CODE_MAILS_PER_HOUR,
+                network_per_day: DEFAULT_NETWORK_MAILS_PER_DAY,
                 codes: CodePolicy::Rationed,
             })
             .ok_or(Error::InvalidPolicy)
@@ -135,6 +148,19 @@ impl SendLimits {
         (limit >= 1)
             .then_some(Self {
                 app_code_mails_per_hour: limit,
+                ..self
+            })
+            .ok_or(Error::InvalidPolicy)
+    }
+
+    /// Sets the network limit: emails per day that all clients of one
+    /// network cause together (a host setting). It must be at least one.
+    /// A limit below `client_per_day` is allowed: then the network limit
+    /// binds first.
+    pub fn with_network_per_day(self, limit: u32) -> Result<Self, Error> {
+        (limit >= 1)
+            .then_some(Self {
+                network_per_day: limit,
                 ..self
             })
             .ok_or(Error::InvalidPolicy)
@@ -178,6 +204,11 @@ impl SendLimits {
     /// Emails with a code in one hour for the whole application.
     pub fn app_code_mails_per_hour(self) -> u32 {
         self.app_code_mails_per_hour
+    }
+
+    /// Emails per network (all its clients together) in one day.
+    pub fn network_per_day(self) -> u32 {
+        self.network_per_day
     }
 
     /// Whether emails may carry a code.
@@ -229,7 +260,8 @@ impl Default for SendLimits {
     /// 3 emails per address and client per hour and 10 per day; 10 per
     /// client per hour and 50 per day; 3 emails with a code per address
     /// and per principal per day; 1 000 emails with a code per hour for the
-    /// application; 50 emails per address per day; codes rationed.
+    /// application; 50 emails per address per day; 200 emails per network
+    /// per day; codes rationed.
     fn default() -> Self {
         Self {
             address_client_per_hour: 3,
@@ -239,6 +271,7 @@ impl Default for SendLimits {
             code_mails_per_day: 3,
             mails_per_address_per_day: 50,
             app_code_mails_per_hour: DEFAULT_APP_CODE_MAILS_PER_HOUR,
+            network_per_day: DEFAULT_NETWORK_MAILS_PER_DAY,
             codes: CodePolicy::Rationed,
         }
     }

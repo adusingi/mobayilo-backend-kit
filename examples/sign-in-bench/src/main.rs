@@ -80,11 +80,13 @@ fn sign_in(transport: &MailTransport) -> usize {
         return 0;
     };
     let address = keys.limit_subject(APP, "address", ADDRESS);
-    let client = keys.limit_subject(APP, "client", "192.0.2.1");
+    let client = keys.limit_subject(APP, "client", "client:192.0.2.1");
+    let network = keys.limit_subject(APP, "network", "network:192.0.2.1");
     let subject = SendSubject {
         limits: SendLimits::default(),
         address_digest: &address,
         client_digest: &client,
+        network_digest: &network,
     };
     let statements = sql::issue(new.record(), &subject, None).len();
     let SendDecision::Send(delivery) = new.decide::<()>(Ok(&[1])) else {

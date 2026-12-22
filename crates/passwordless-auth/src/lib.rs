@@ -44,7 +44,8 @@ pub use evaluate::{ConsumeProposal, Verdict, evaluate};
 pub use issue::{Delivery, DeliverySecrets, IssuedChallenge, PendingSession, issue};
 pub use keys::ChallengeKeys;
 pub use limits::{
-    CodePolicy, DEFAULT_APP_CODE_MAILS_PER_HOUR, SendDecision, SendLimits, SendRefusal,
+    CodePolicy, DEFAULT_APP_CODE_MAILS_PER_HOUR, DEFAULT_NETWORK_MAILS_PER_DAY, SendDecision,
+    SendLimits, SendRefusal,
 };
 pub use record::{ChallengePolicy, ChallengeRecord};
 pub use reservation::{Reservation, ReservedRow};

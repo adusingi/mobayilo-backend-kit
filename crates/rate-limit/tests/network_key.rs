@@ -21,7 +21,10 @@ fn ipv6_is_cut_to_its_48_prefix() {
     // Two /64 of one /48 share the network; another /48 does not.
     assert_eq!(network("2001:db8:1:2::1"), network("2001:db8:1:ffff::9"));
     assert_ne!(network("2001:db8:1:2::1"), network("2001:db8:2:2::1"));
-    assert_eq!(network("2001:DB8:1::1"), network("2001:0db8:0001:0000::0001"));
+    assert_eq!(
+        network("2001:DB8:1::1"),
+        network("2001:0db8:0001:0000::0001")
+    );
 }
 
 #[test]

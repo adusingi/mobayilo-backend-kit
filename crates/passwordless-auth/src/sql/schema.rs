@@ -19,8 +19,9 @@
 ///   (never the token).
 /// - `authentication_causes`: at most one session per challenge.
 /// - `passwordless_sends`: the send log for [`crate::SendLimits`], by keyed
-///   digest of the address, the client and the principal (never the raw
-///   values), with the challenge that each send issued and whether its
+///   digest of the address, the client, the network and the principal
+///   (never the raw values; `network_digest` is `NULL` in the rows of a
+///   database before 0.3.0, see [`MIGRATION_0_3`]), with the challenge that each send issued and whether its
 ///   email carries a code (`with_code`; the index `passwordless_sends_codes`
 ///   serves the app-wide code count). A link-only challenge has
 ///   `attempt_limit = 0`, so no code is ever compared for it.
@@ -71,7 +72,8 @@ CREATE TABLE IF NOT EXISTS passwordless_sends (
     principal_digest BLOB NOT NULL CHECK(length(principal_digest) = 32),
     sent_at INTEGER NOT NULL,
     challenge_id TEXT NOT NULL,
-    with_code INTEGER NOT NULL CHECK(with_code IN (0, 1))
+    with_code INTEGER NOT NULL CHECK(with_code IN (0, 1)),
+    network_digest BLOB CHECK(network_digest IS NULL OR length(network_digest) = 32)
 );
 CREATE INDEX IF NOT EXISTS passwordless_sends_address
     ON passwordless_sends(app, address_digest, sent_at);
@@ -83,4 +85,23 @@ CREATE INDEX IF NOT EXISTS passwordless_sends_codes
     ON passwordless_sends(app, with_code, sent_at);
 CREATE INDEX IF NOT EXISTS passwordless_sends_challenge
     ON passwordless_sends(app, challenge_id);
+CREATE INDEX IF NOT EXISTS passwordless_sends_network
+    ON passwordless_sends(app, network_digest, sent_at);
+"#;
+
+/// The migration of a database of 0.1.0 or 0.2.0 to the schema of 0.3.0:
+/// it adds the column `network_digest` to `passwordless_sends` and its
+/// index. Run it once, as a D1 migration, before the Worker of 0.3.0
+/// serves requests; [`SCHEMA`] is then a no-op on that database. It keeps
+/// every row: old rows get `NULL`, so they count for no network (they
+/// still count for their address, client and principal). The `CHECK`
+/// reads every row once; the index reads every row once.
+///
+/// Run it only once: a second `ALTER TABLE` fails with "duplicate column"
+/// (D1 migrations record what ran). A new database needs only [`SCHEMA`].
+pub const MIGRATION_0_3: &str = r#"
+ALTER TABLE passwordless_sends ADD COLUMN network_digest BLOB
+    CHECK(network_digest IS NULL OR length(network_digest) = 32);
+CREATE INDEX IF NOT EXISTS passwordless_sends_network
+    ON passwordless_sends(app, network_digest, sent_at);
 "#;
