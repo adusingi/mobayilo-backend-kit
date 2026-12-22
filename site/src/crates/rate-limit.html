@@ -42,7 +42,7 @@ description: Decides which key is counted at which level and in which order; the
 <ol class="d-steps d-risks">
 <li><strong>The limits are approximate and per location.</strong> A caller served by N locations gets about N times the limit.</li>
 <li><strong>IPv4 clients share keys.</strong> Users behind one NAT are refused together.</li>
-<li><strong>IPv6 gives many keys.</strong> One /48 holds 65 536 /64 clients.</li>
+<li><strong>IPv6 gives many keys.</strong> One /48 holds 65&nbsp;536 /64 clients.</li>
 <li><strong>A wrong address is one shared counter.</strong> If the host reads the wrong header, all users share <code>client:unknown</code>.</li>
 <li><strong>Token guessing is bounded only by the outer level.</strong> Tokens must be long random values.</li>
 <li><strong><code>Allow</code> turns the limit off</strong> while the counter fails; <code>Refuse</code> turns the route off.</li>

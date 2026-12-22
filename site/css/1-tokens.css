@@ -1,6 +1,6 @@
 /* The fonts, the colours and the spacing scale of the site. The layout follows
    ikarita.dev (flat look, 1px hairlines, 10px radius, DM Sans and Inconsolata);
-   the colours are the "tokyo night" theme of world-time (src/index.css): a navy
+   the colours are the "tokyo night" theme: a navy
    ground, a blue accent and a violet second accent. The fonts are files of this
    origin, with their licence texts next to them (OFL-1.1, /fonts/). Dark only. */
 
@@ -27,7 +27,7 @@
   --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Inconsolata", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* tokyo night, from world-time. */
+  /* tokyo night */
   --bg: #151a2d;
   --chrome: #1a1f37;
   --panel: #1a1f37;
