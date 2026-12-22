@@ -3,12 +3,14 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:37+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-22
+
+No code change; the same API as 0.1.0.
 
 ### Documentation
 

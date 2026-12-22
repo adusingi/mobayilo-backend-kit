@@ -3,12 +3,12 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:27:49+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-22
 
 First version (ticket 15), lifted from the most recent private copy of the agent
 surface and made generic over the product backend.

@@ -2,7 +2,7 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:28:59+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
@@ -10,7 +10,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:28:59+09:00" 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
 
-## Unreleased
+## 0.2.0 — 2026-12-22
 
 ### Added
 
