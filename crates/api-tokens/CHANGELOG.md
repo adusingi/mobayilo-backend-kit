@@ -3,10 +3,37 @@ type: Changelog
 title: api-tokens changelog
 description: Changes of the api-tokens crate, newest first.
 tags: [rust, auth, api-keys, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # Changelog
+
+## 0.3.0 — unreleased (ticket 20)
+
+### Changed (breaking)
+
+- **The replace is guarded.** `CreateMode::Replace` is now
+  `CreateMode::Replace { newest_seen: Option<i64> }`: the id of the newest active
+  token that the owner saw, or `None` when the page showed no active token. The batch
+  is `[INSERT_REPLACING_TOKEN, REVOKE_REPLACED_TOKENS]`: the insert happens only while
+  the newest active token is still `newest_seen`, and the revoke changes only tokens
+  older than the new one, only when the insert happened. Else nothing is stored and
+  nothing is revoked. Before, of two replaces at the same time both returned a token
+  and one of the two was revoked at once.
+- **The id is in the result of the first statement** for both modes (it was the last
+  for the replace). `CreateMode::AtMost` is unchanged.
+- New constants `INSERT_REPLACING_TOKEN` and `REVOKE_REPLACED_TOKENS`.
+  `REVOKE_PRINCIPAL_TOKENS` is unchanged; it is no longer part of the replace.
+  No schema change.
+
+### Upgrade from 0.2.0
+
+1. Where the host builds `CreateMode::Replace`, pass `newest_seen`: the `id` of the
+   first row of `sql::list` with `revoked_at` `NULL`, as the page showed it (for
+   example a hidden form field), or `None` when it showed no active token.
+2. Read the `id` from the rows of result 0 of the batch, not the last result.
+3. No row: the keys changed since the page was shown. Store nothing, show no token,
+   and show the list again ("Your keys changed. Check them and try again.").
 
 ## 0.2.0 — 2026-12-22
 

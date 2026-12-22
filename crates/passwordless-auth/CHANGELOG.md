@@ -3,10 +3,57 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # Changelog
+
+## 0.3.0 — unreleased (ticket 20)
+
+### Added
+
+- **A daily limit for a network.** `SendLimits` counts the emails that all clients of
+  one network caused in the last 24 hours, in the same guarded insert as the other
+  limits. Default 200 (`DEFAULT_NETWORK_MAILS_PER_DAY`), at least 1
+  (`SendLimits::with_network_per_day`, `SendLimits::network_per_day`). The refusal is
+  the same `SendRefusal::LimitReached`.
+- `sql::MIGRATION_0_3`: the migration of a database of 0.1.0 or 0.2.0. It adds the
+  column `passwordless_sends.network_digest` (`NULL` in old rows, so they count for no
+  network) and the index `passwordless_sends_network`. It keeps every row.
+
+### Changed (breaking)
+
+- `sql::SendSubject` has the new field `network_digest`: the keyed digest of the
+  network of the client (`limit_subject(app, "network", ..)`).
+- `sql::RECORD_SEND` has 15 parameters (`?14` the network digest, `?15` the network
+  limit) and writes `network_digest`. `sql::SCHEMA` has the new column and index; on
+  a database of 0.2.0 it fails until `MIGRATION_0_3` ran.
+
+### Documentation
+
+- The confirm page and every answer of the sign-in paths use
+  `Referrer-Policy: strict-origin` (was `no-referrer`). With `no-referrer` Chromium
+  sends `Origin: null` on a form `POST` (Fetch standard, "append a request `Origin`
+  header"), and `request_is_same_origin` refuses it, so no form worked in Chromium.
+  `strict-origin` sends only the origin as `Referer`, never the link token.
+- "Risks you accept": the network limit can block the sign-in emails of a whole
+  network for a day (risk 11); risk 4 now has the bound per network.
+
+### Upgrade from 0.2.0
+
+1. **Migrate first.** Add `sql::MIGRATION_0_3` as a new D1 migration (for example
+   `migrations/0002_passwordless_auth_0_3.sql`) and apply it before you deploy the
+   Worker of 0.3.0. A Worker of 0.2.0 keeps working on the migrated table; a Worker
+   of 0.3.0 on a table without the column refuses every send (it fails closed).
+   Do not change the migration of 0.2.0.
+2. Give the network in the `SendSubject`: with `rate-limit`,
+   `NetworkKey::from_address(cf_connecting_ip)` and
+   `network_digest: &keys.limit_subject(app, "network", network.as_str())`.
+3. Optional: `SendLimits::default().with_network_per_day(n)?`.
+4. Set `Referrer-Policy: strict-origin` on every answer of the sign-in paths, and the
+   same value in a `<meta name="referrer">` if the pages have one.
+5. Old rows have no network, so for 24 hours after the update the network limit counts
+   only the new sends.
 
 ## 0.2.0 — 2026-12-22
 

@@ -3,7 +3,7 @@ type: Guide
 title: api-tokens
 description: API keys for Rust and Cloudflare Workers — a readable prefix and 192 random bits, stored only as a SHA-256 digest, read from Authorization Bearer or X-API-Key, with the D1 and SQLite storage contract for create, find, touch, list, revoke and import.
 tags: [rust, auth, api-keys, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:33:15+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # api-tokens
@@ -36,9 +36,12 @@ no C compiler: the crypto is RustCrypto (`sha2`, `subtle`), and the random sourc
   `NewToken::reveal` gives the text. No error and no `Debug` output holds a token, a
   digest, a principal or a bound SQL value.
 - **Limits that hold under load.** The limit of active tokens of a principal is counted
-  inside the insert, so requests at the same time cannot pass it. `Replace` revokes the
-  active tokens and inserts the new one in one batch: of two `Replace` calls at the
-  same time, one token stays active.
+  inside the insert, so requests at the same time cannot pass it.
+- **A replace cannot lose a race.** `Replace { newest_seen }` inserts the new token and
+  revokes the older ones in one batch, only while the newest active token is the one
+  that the owner saw (`None`: no active token). Else it stores nothing and revokes
+  nothing. Of two replaces of one page at the same time, one stores its token and the
+  other gets "no row"; no shown token is ever revoked by the other request.
 - **Revoke is scoped.** A revoke needs the id **and** the principal, so one account
   cannot revoke the token of another. A revoked token is never found and never touched.
 - **"Last used" costs at most one write an hour** (a host setting, `TouchInterval`), also
@@ -71,12 +74,19 @@ string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of number
 4. **Create** (`POST` of the signed-in owner, after the same-origin and CSRF checks).
    `let token = format.generate()?;` then
    `let batch = sql::create(app, principal, &token, name, CreateMode::AtMost(10), now)?;`
-   (or `CreateMode::Replace` for one key per principal) and run `db.batch(batch)` as
-   **one** batch. Take `principal` from the session, never from the form, as its
-   canonical value (see "What the host must do itself"). The last result has one row
-   (`id`): show `token.reveal()` once, with "Copy it now; it is not shown again" and
-   `Cache-Control: no-store`. No row: the limit is reached; show that, and never show
-   the token.
+   and run `db.batch(batch)` as **one** batch. Take `principal` from the session, never
+   from the form, as its canonical value (see "What the host must do itself"). The
+   **first** result has one row (`id`): show `token.reveal()` once, with "Copy it now;
+   it is not shown again" and `Cache-Control: no-store`. No row: the limit is reached;
+   show that, and never show the token.
+
+   **One key per principal** ("regenerate"): `CreateMode::Replace { newest_seen }`,
+   with `newest_seen` the `id` of the newest active token that the page showed (the
+   first row of step 7 with `revoked_at` `NULL`, sent back in a hidden form field), or
+   `None` when the page showed no active token. No row in the first result: the keys
+   changed since the page was shown (another tab, another device); nothing was stored
+   or revoked. Show the list again, and never show the token. The field needs no
+   secrecy: it only refuses a stale page of the same principal.
 
    **An unknown outcome** (the batch failed, timed out, or its reply was lost): never
    show the token, and do not retry with a new token. The batch can have been stored:
@@ -118,7 +128,8 @@ Every refusal of step 5 gives one reply: 401 with `WWW-Authenticate: Bearer
 error="invalid_token"` (RFC 6750) and one neutral message.
 
 `examples/api-tokens-sqlite` runs every statement on real SQLite as separate units, as on
-D1, with interleaved requests: two `Replace` at the same time, creates against the limit,
+D1, with interleaved requests: two replaces of one page at the same time, a stale page,
+a second run of one replace batch, creates against the limit,
 revoke against use, touches at the same time, and import twice.
 
 ## What the host must do itself
@@ -132,7 +143,7 @@ revoke against use, touches at the same time, and import twice.
   leaves the tokens of the other active. Best is an opaque user id that never changes;
   else the email address, trimmed and in lower case.
 - Run each statement as one unit and each batch as one D1 `batch` (or one SQLite
-  transaction); never split the `Replace` batch.
+  transaction); never split the replace batch.
 - Decide what a token may do (scopes, read or write) and check it on each route. The
   crate stores no scope.
 - Rate-limit requests per client and per token in front of the Worker. A wrong token
@@ -155,12 +166,17 @@ revoke against use, touches at the same time, and import twice.
    bits with the same rule; the crate cannot check it.
 4. **An import can pass the limit.** It inserts without the limit, so a principal can have
    more active tokens than `CreateMode::AtMost` allows; new tokens are then refused until
-   some are revoked (or a `Replace`).
+   some are revoked (or a replace).
 5. **A digest is unique in the whole table.** An import of a digest that is already
    stored for another app or principal changes nothing and moves nothing; the job sees
    "no row" and must report it.
 6. **The hint shows 24 of the 192 bits.** The rest (168 bits) still cannot be guessed.
-7. **"Last used" is approximate:** within one `TouchInterval`, and from the clock of the
+7. **A replace refuses a stale page.** When the tokens of the principal changed after
+   the page was shown, the replace stores nothing; the owner must load the list again.
+   A second run of the same replace batch (after a lost reply) also stores nothing and
+   gives "no row", although the first run stored the token: follow "An unknown
+   outcome" in step 4.
+8. **"Last used" is approximate:** within one `TouchInterval`, and from the clock of the
    Worker.
 
 ## Build, test, size

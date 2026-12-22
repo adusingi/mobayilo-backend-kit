@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-auth
 description: Passwordless sign-in for Rust and Cloudflare Workers — a six-digit code and a link token kept only as keyed digests, an attempt reserved before every comparison, a confirm page bound to its browser, the D1 and SQLite storage contract and fail-closed send limits.
 tags: [rust, auth, passwordless, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:37+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # passwordless-auth
@@ -17,10 +17,9 @@ It builds for `wasm32-unknown-unknown` (Cloudflare Workers) with no feature flag
 no C compiler: the crypto is RustCrypto (`hkdf`, `hmac`, `sha2`, `subtle`), and the
 random source is `getrandom`, which uses `crypto.getRandomValues` on that target.
 
-**Contract status: frozen for the first release.** The schema, the statements and
-their parameters, and the public API in this README change before the first release
-tag only for a security fix; after it, only in a new major version with a migration
-note. The HKDF salt `passwordless-auth.v1`, the HKDF info strings and the digest domain
+**Contract status.** The schema, the statements and their parameters, and the public
+API in this README change only with a note in the CHANGELOG, and a schema change only
+with a migration constant for existing databases (0.3.0: `sql::MIGRATION_0_3`). The HKDF salt `passwordless-auth.v1`, the HKDF info strings and the digest domain
 tags never change (a change makes every stored digest unusable); the test
 `digests_match_the_known_answers` pins them.
 
@@ -34,6 +33,10 @@ tags never change (a change makes every stored digest unusable); the test
   per principal in any 24 hours, and 1 000 for the whole app in any hour (a host
   setting). Past a ration the email carries only the link, so nobody is locked out
   cheaply; only the higher mail cap refuses. `CodePolicy::LinkOnly` turns codes off.
+- **A network has a daily mail limit.** All clients of one network (an IPv6 /48, or
+  one IPv4 address) cause at most 200 emails in any 24 hours (a host setting), counted
+  in the same guarded insert as the other limits. Past it the request gets the same
+  neutral refusal.
 - **At most 5 code comparisons per challenge, also on D1.** A proof is compared only
   on a reserved attempt: one guarded `UPDATE … SET attempts = attempts + 1 … WHERE
   attempts < attempt_limit … RETURNING`. No statement takes an attempt back. Every
@@ -94,9 +97,11 @@ Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53
 D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `serde`
 (`D1Result::results`) accepts it.
 
-1. **Schema.** Put `sql::SCHEMA` in a D1 migration. Tables from an earlier version of
-   this crate must be dropped first (`CREATE TABLE IF NOT EXISTS` keeps them, and the
-   statements then fail closed).
+1. **Schema.** A new database: put `sql::SCHEMA` in a D1 migration. A database of
+   0.1.0 or 0.2.0: keep its migration as it is and add `sql::MIGRATION_0_3` as the next
+   migration; apply it before the Worker of 0.3.0 serves requests (`SCHEMA` on an old
+   table fails, and the send statement then fails closed). The migration keeps every
+   row; old sends count for no network.
 2. **Keys.** A random 32-byte master key as a Worker secret, one per app. Build
    `ChallengeKeys::new(&master)` per request.
 3. **Time.** Every `now` is Unix **seconds**: on a Worker
@@ -105,13 +110,17 @@ D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `se
    milliseconds; every builder refuses it with `Error::InvalidPolicy`.
 4. **Issue** (`POST` of the email form). Refuse unless
    `request_is_same_origin(sec_fetch_site, origin, own_origin)`. Normalize the
-   address (trim, lowercase) and the client (`CF-Connecting-IP`, or its IPv6 /64).
+   address (trim, lowercase) and the client (`CF-Connecting-IP`, or its IPv6 /64), and
+   take the network of the client (its IPv6 /48, or the IPv4 address): with
+   `rate-limit`, `ClientKey::from_address` and `NetworkKey::from_address`.
    `let new = issue(&keys, ChallengePolicy::default(), app, principal, purpose, now)?;`
    then run `db.batch(sql::issue(new.record(), &SendSubject { limits, address_digest,
-   client_digest }, previous_pending))`, with `limits = SendLimits::default()` (or
-   `.with_app_code_mails_per_hour(n)?`, `.with_code_policy(CodePolicy::LinkOnly)`),
+   client_digest, network_digest }, previous_pending))`, with
+   `limits = SendLimits::default()` (or `.with_app_code_mails_per_hour(n)?`,
+   `.with_network_per_day(n)?`, `.with_code_policy(CodePolicy::LinkOnly)`),
    `keys.limit_subject(app, "address", addr)`, `keys.limit_subject(app, "client",
-   client)`, and `previous_pending` = `session_digest` of the browser's
+   client)`, `keys.limit_subject(app, "network", network)`, and `previous_pending` =
+   `session_digest` of the browser's
    `PENDING_COOKIE`, if any. Pass the `with_code` column of the rows of result 0 to
    `new.decide(Ok(&with_code))` (or `Err(e)` if the batch failed).
 5. **Send.** On `SendDecision::Send(delivery)`: set `delivery.pending_cookie()` as
@@ -131,7 +140,7 @@ D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `se
    sql::open_confirm(app, purpose, method, raw_query, now)?;` with the real
    method and the raw query string. With the `worker` crate the real method is
    `req.inner().method()`: `req.method()` turns an unknown method into `GET`. An
-   error or no row: the neutral page (below).
+   error or no row: the neutral page ("The confirm page").
    Run `page.statement()` as ONE statement. One row: render the page with its
    `principal`, and the hidden fields `id` = `page.identifier()`, `token` =
    `page.link_token()`, `principal`, `nonce` = `page.nonce()`; send
@@ -171,48 +180,15 @@ as on D1, with interleaved requests on the code and link paths.
 
 ## The confirm page
 
-The link must never sign in on a `GET`: mail scanners open links, and an attacker can
-send the victim's browser to a page. For the `GET` of step 7 the host renders:
-
-- No row (or an error): the same neutral "This link no longer works. Ask for a new
-  one." page, status 200, for every cause (used, expired, superseded, attempts used
-  up, wrong token, malformed link).
-- Otherwise a page that names the address in large type, and a button that names it
-  too: **"Sign in as a@example.com"** (HTML-escaped), with "If you did not ask for
-  this, close this page." The button is a `<form method="post">` with the hidden
-  fields `id`, `token`, `principal` and `nonce`. No script submits it.
-- **Double-click tricks (review 10, L4).** Keep the button `disabled` until the page
-  itself sees a user action (`pointermove` or `keydown` on the document), or about
-  500 ms after the page has focus. A small inline script (allowed by a CSP nonce) only
-  enables the button; it never submits the form.
-- Headers on the page and its `POST`: `Referrer-Policy: no-referrer`,
-  `Cache-Control: no-store`, `Content-Security-Policy: frame-ancestors 'none'`.
-- **No link token in logs.** Log neither the query string of the link nor the form
-  body. On Cloudflare the platform can record the full URL: Workers Logs, `wrangler
-  tail` and Logpush fields that hold the query (for example `ClientRequestURI`). Turn
-  Workers Logs off for the Worker that serves the link (or for its sign-in routes),
-  leave such fields out of Logpush jobs, and give log access to few people. Anyone who
-  can read such a log holds a working link until it expires.
-- **Mail scanners.** Some scanners open every link and some also submit the form of
-  the page, from their own browser. That uses the challenge: the user's link and code
-  then stop working, and the user must ask for a new email. The disabled button stops
-  most scanners. Tell users who report "the link did not work" to ask again.
-- **Clock difference.** `now` comes from the Worker, the redeem claim and the session
-  expiry from the database. The two clocks can differ by a few seconds, so a proof a
-  few seconds before or after the expiry can be refused or accepted. Do not use a
-  lifetime of only a few seconds.
-
-Why it stops login CSRF: an attacker can open his own link and learn `id`, `token`,
-`principal` and his nonce, but a cross-site `POST` from the victim's browser carries no
-`SameSite=Lax` cookie, so `reserve_link` binds a value that never matches. If he first
-sends her browser to his page, her browser holds his new nonce, which he cannot read;
-her own open page keeps its own cookie (one per challenge). Only the newest confirm
-page of a link works.
+The link never signs in on a `GET`: it opens a confirm page whose button posts a form
+with a one-time nonce. How to render it (the neutral page, the disabled button, the
+headers, `Referrer-Policy: strict-origin` on every answer of the sign-in paths, logs,
+mail scanners) and why it stops login CSRF: [docs/confirm-page.md](docs/confirm-page.md).
 
 ## Send limits and bounds
 
 `SendLimits::default()`: per address **and** client 3 an hour and 10 a day; per client
-10 an hour and 50 a day; **R = 3 emails with a code per address and per principal a
+10 an hour and 50 a day; **200 a day per network** (all its clients together); **R = 3 emails with a code per address and per principal a
 day**; **C = 1 000 emails with a code per hour for the whole app**; **50 emails per
 address a day**. With the defaults an attacker of any size takes over at most about
 0.12 accounts a day on average; with `CodePolicy::LinkOnly`, none. The windows, the
@@ -245,9 +221,13 @@ bounds in any 24-hour window and the worked examples are in
   method and the raw query, body and `Cookie` header to the confirm steps, check
   `request_is_same_origin` on every form, and check the CSRF state of the signed-in
   session with `csrf_matches`.
-- Render the confirm page as described above, and log nothing secret.
+- Render the confirm page as [docs/confirm-page.md](docs/confirm-page.md) describes, and
+  log nothing secret.
 - Rate-limit the sign-in route per client in front of the Worker; no limit of the
   crate counts all emails of the app (risk 4).
+- Give the real network of the client (`NetworkKey` of the trusted address). A wrong
+  header makes every request one network, `network:unknown`, with 200 emails a day for
+  the whole app.
 
 ## Risks you accept
 
@@ -265,11 +245,12 @@ These risks remain after the final review (review 12) and its fixes.
 3. **Mail bombing and lockout.** About 50 requests from 5 or more clients block new
    emails to one address for a day, and K clients block K addresses a day. Each of
    those emails holds a working link for its owner.
-4. **No limit counts all emails of the app.** Each client may cause 50 emails a day,
-   so K clients cause up to 50 · K emails a day (3.3 million for one /48), which the
-   application pays for in its mail bill and its sender reputation. Put a rate limit
-   per client in front of the sign-in route (for example a Cloudflare rate limiting
-   rule per IP and per IPv6 /48).
+4. **No limit counts all emails of the app.** Each client may cause 50 emails a day and
+   each network 200, so K networks cause up to 200 · K emails a day (one /48: 200, was
+   3.3 million before 0.3.0; one IPv4 address: 50, its client limit binds first). The
+   application pays for them in its mail bill and its sender reputation. Put a rate
+   limit per client in front of the sign-in route (for example a Cloudflare rate
+   limiting rule per IP and per IPv6 /48).
 5. **A link is a bearer credential** until it expires, after one click on the confirm
    page, in any browser. Logs, mail scanners and forwarding expose it. A user who
    presses "Sign in" on a page for an address that is not theirs, by a trick or by
@@ -291,6 +272,21 @@ These risks remain after the final review (review 12) and its fixes.
     of the site: the browser drops old cookies, or the `Cookie` header grows past
     `MAX_COOKIE_HEADER_BYTES` and the confirm `POST` is refused. Either can sign the
     victim out or stop the sign-in until those challenges end.
+
+11. **One client can stop the sign-in emails of its whole network for a day.** With the
+    defaults (10 an hour and 50 a day per client, 200 a day per network) an attacker
+    with 4 /64 clients of one /48 uses the 200 emails in 5 hours, and with 20 of them
+    in one hour (20 · 10). Then every other user of that /48 gets no sign-in email
+    until the oldest of those sends is 24 hours old, and 200 sends a day keep it so.
+    Where a provider gives each customer a /48 or /56, the attacker blocks only its own
+    network; where many customers share one /48 (some mobile and home providers give
+    each customer only a /64), it blocks all of them. One IPv4 address cannot do it:
+    its client limit (50) binds before the network limit. The refusal is the same
+    neutral reply as for every limit, so it does not say which limit refused, and
+    shows no address. It shows one number: a client of the network that sends until
+    it is refused learns how many sign-in emails the network caused in the last 24
+    hours (200 minus its own), at the cost of up to 200 requests. A host with users
+    on shared /48 networks sets `with_network_per_day` higher.
 
 ## Build, test, size
 

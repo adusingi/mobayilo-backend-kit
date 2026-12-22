@@ -3,7 +3,7 @@ type: Guide
 title: "worker-starter"
 description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
 tags: [rust, cloudflare-workers, d1, auth, mail, example]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:29:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # worker-starter
@@ -16,14 +16,18 @@ integration test of the crates and the start for a new product: copy this folder
   Mailpit in development. The client of the send limits is the `ClientKey` of
   `rate-limit` (`client:<address>`, new in 0.2.0: after an update from 0.1.0, the send
   limit of each client starts again from zero once, as the rows of the current window
-  have the old key). When no provider is configured, sign-in is refused and nothing is
-  stored.
-- D1 for storage. The migration is the crate's `sql::SCHEMA`; the build fails when the
-  migration and the crate differ.
+  have the old key). Its network is the `NetworkKey` (the IPv6 /48, or the IPv4
+  address), for the daily network limit of 0.3.0. When no provider is configured,
+  sign-in is refused and nothing is stored.
+- D1 for storage. Migration 0001 is the crate's `sql::SCHEMA` of 0.2.0 (never edited);
+  migration 0002 is `sql::MIGRATION_0_3`. The build fails when 0002 and the crate
+  differ.
 - A session cookie `__Host-session`, the protected page `/account`, sign-out and sign-out
   everywhere (CSRF state in the form, same-origin check on every `POST`).
 - Server-rendered HTML, no JavaScript framework. The only script is the one that enables
-  the button of the link confirm page.
+  the button of the link confirm page. Every answer has `Referrer-Policy: strict-origin`
+  (header and `<meta>`): with `no-referrer` a browser sends `Origin: null` on a form
+  `POST`, and the same-origin check refuses every form.
 
 ## Files
 
@@ -35,8 +39,11 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
 | `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
 | `src/http.rs`, `src/pages.rs` | Request helpers, security headers, HTML. |
-| `migrations/0001_passwordless_auth.sql` | `sql::SCHEMA` as a D1 migration. |
-| `scripts/e2e.sh` | The end-to-end test. |
+| `migrations/0001_passwordless_auth.sql` | `sql::SCHEMA` of 0.2.0 as a D1 migration. |
+| `migrations/0002_passwordless_auth_0_3.sql` | `sql::MIGRATION_0_3`: the network column of the send log. |
+| `scripts/serve.sh` | Starts Mailpit and `wrangler dev` for the two tests below. |
+| `scripts/e2e.sh` | The end-to-end test (curl). |
+| `scripts/browser.sh`, `scripts/browser.mjs` | The browser test (Chromium, Playwright). |
 
 ## Run it locally
 
@@ -67,7 +74,8 @@ logging of the query or of form bodies: the link token is in them.
 bash scripts/e2e.sh
 ```
 
-The script starts its own Mailpit (port 18025) and `wrangler dev` (port 8790) with a fresh
+The script starts its own Mailpit (port 18025, SMTP 18026) and `wrangler dev` (port
+8790, inspector 9229) with a fresh
 local D1 and a throwaway key under `.wrangler/e2e` (git-ignored); it does not read your
 `.dev.vars`. It drives the Worker with `curl` (one cookie jar per browser) and checks:
 the code flow (also a code from another browser and a used code), the link flow opened in
@@ -76,13 +84,33 @@ link), five wrong codes followed by the right one, sign-out (also a wrong CSRF v
 everywhere (other devices and an open code stop working), the link-only email (the fourth
 email to one address in a day has no code, and its text and HTML never name a code), the
 sender name (`EMAIL_FROM_NAME`), the cron handler, and a Worker without a mail provider
-(sign-in refused with 503, no cookie). Result on 2026-12-22: **43 of 43 checks passed**,
-with Mailpit v1.31.4 over its HTTP API (not a stub).
+(sign-in refused with 503, no cookie), and `Referrer-Policy: strict-origin` on error
+pages. Result on 2026-12-22: **45 of 45 checks passed**, with Mailpit v1.31.4 over its
+HTTP API (not a stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`,
+`E2E_MAILPIT_PORT`, `E2E_SMTP_PORT` (see `scripts/serve.sh`).
+
+## Browser test
+
+```sh
+npx playwright install chromium   # once: the Chromium of the pinned Playwright
+bash scripts/browser.sh
+```
+
+curl sends only the headers that a script gives it, so it cannot find a page header
+that changes what a browser sends. This test drives a real Chromium: the code flow, the
+link flow opened in a second browser profile (the button is enabled by a pointer move,
+as a person does), a refused code, the status of each form `POST`, the `Origin` header
+that Chromium sent, and `Referrer-Policy` on the pages. It uses the same start-up and
+ports as `e2e.sh`, under `.wrangler/browser`. CI runs it. Result on 2026-12-22: **19 of
+19 checks passed** in Chromium 161 (Playwright 1.66.1). With `no-referrer` the email
+form `POST` gets 403, because Chromium sends `Origin: null`.
 
 ## Deploy
 
 1. `npx wrangler d1 create worker-starter`; put the id into `wrangler.jsonc`.
-2. `npx wrangler d1 migrations apply DB --remote`.
+2. `npx wrangler d1 migrations apply DB --remote`. A Worker of 0.2.0 that is already
+   deployed: apply the migrations (0002 is new) **before** you deploy 0.3.0; the Worker
+   of 0.2.0 keeps working on the migrated table.
 3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN` and `EMAIL_FROM` (a sender verified in
    ZeptoMail) in `wrangler.jsonc`. `EMAIL_FROM_NAME` (optional) is the sender name that
    mail clients show.

@@ -1,9 +1,9 @@
 ---
 type: Guide
 title: rate-limit
-description: Rate limits per caller for Rust and Cloudflare Workers — the client key from a trusted address (IPv6 cut to /64), levels for outer, anonymous and token callers, one fixed order of checks, a choice per level for a counter failure, and a refusal with Retry-After; the counter is the host's, for example the Cloudflare rate-limit binding.
+description: Rate limits per caller for Rust and Cloudflare Workers — the client key from a trusted address (IPv6 cut to /64), the network key (IPv6 cut to /48), levels for outer, anonymous and token callers, one fixed order of checks, a choice per level for a counter failure, and a refusal with Retry-After; the counter is the host's, for example the Cloudflare rate-limit binding.
 tags: [rust, rate-limit, cloudflare-workers, d1, security]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:31:43+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # rate-limit
@@ -41,6 +41,14 @@ sign-in emails, stay in SQL (`passwordless-auth`).
   gives the one shared key `client:unknown`, which is stricter.
 - **Kinds never share a counter.** A client key starts with `client:` and a token key
   with `token:`, so the two are never equal.
+- **Network keys.** `NetworkKey::from_address` takes the same address text and gives
+  the network of the client, for a limit of a whole network (for example the network
+  limit of the send limits of `passwordless-auth`). IPv6 is cut to its /48
+  (`network:2001:db8:1::/48`), so the 65 536 /64 clients of one /48 share it. IPv4,
+  also inside IPv6, stays whole (`network:203.0.113.7`): a cut of IPv4 would put the
+  customers of other providers together. A missing or invalid address gives the one
+  shared key `network:unknown`. A network key starts with `network:`, so it is never
+  equal to a client key, also for one IPv4 address.
 - **A counter failure is the host's choice per level.** `Level::new` needs an
   `OnFailure` (`Allow` or `Refuse`); there is no default.
 - **One refusal.** `Refusal` gives the level name and the seconds for `Retry-After`:
@@ -230,7 +238,9 @@ build that order from `check_client` calls.
    are one client and are refused together.
 3. **IPv6 gives many keys.** A /64 is one client, but one /48 holds 65 536 of them, so a
    caller with a large prefix gets the limit many times over. The outer level is a limit
-   per client, not for the whole app.
+   per client, not for the whole app. A limit per `NetworkKey` (/48) bounds such a
+   caller, but it also counts every other user of that /48 (see the network limit of
+   `passwordless-auth`, risk 11).
 4. **A wrong address is one shared counter.** Without a valid address every request
    counts against `client:unknown`: if the host reads the wrong header, all users share
    one limit and are refused together. Under `wrangler dev` a `CF-Connecting-IP` that the

@@ -2,13 +2,27 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # Changelog
 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
+
+## 0.3.0 — unreleased (ticket 20)
+
+### Added
+
+- `is_display_text`: the rule for display text of the subject and the sender name, as
+  a public function (no length limit; an empty text is true).
+- `clean_display_text(text, max_bytes)`: removes what the rule refuses, trims white
+  space and cuts to at most `max_bytes` at a character boundary. A non-empty result
+  with `max_bytes` at most `MAX_SENDER_NAME_BYTES` is a valid sender name and subject.
+
+### Upgrade from 0.2.0
+
+Nothing to change: the API of 0.2.0 is the same.
 
 ## 0.2.0 — 2026-12-22
 

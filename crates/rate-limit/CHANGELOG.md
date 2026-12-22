@@ -3,10 +3,24 @@ type: Changelog
 title: rate-limit changelog
 description: Changes of the rate-limit crate, newest first.
 tags: [rust, rate-limit, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # Changelog
+
+## 0.3.0 — unreleased (ticket 20)
+
+### Added
+
+- `NetworkKey::from_address`: the network of a client, for a limit of a whole network
+  (for example the network limit of the send limits of `passwordless-auth`). IPv6 is
+  cut to its /48 (`network:2001:db8:1::/48`); IPv4, also inside IPv6, stays whole
+  (`network:203.0.113.7`); a missing or invalid address is the one shared key
+  `network:unknown`. The prefix `network:` keeps it different from every `ClientKey`.
+
+### Upgrade from 0.2.0
+
+Nothing to change: the API of 0.2.0 is the same.
 
 ## 0.2.0 — 2026-12-22
 

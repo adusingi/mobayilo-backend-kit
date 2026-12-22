@@ -3,7 +3,7 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:50+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # mobayilo-backend-kit
@@ -15,7 +15,7 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** release `v0.2.0` (the first release was `v0.1.0`). Supported databases:
+**Status:** release `v0.3.0` (earlier: `v0.2.0`, `v0.1.0`). Supported databases:
 Cloudflare D1 and SQLite.
 PostgreSQL support is the next work.
 
@@ -37,11 +37,27 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.2.0" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.3.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
+
+## Upgrade from 0.2.0
+
+These changes can break a build or a deployment; each crate's `CHANGELOG.md` has the
+steps:
+
+- **`passwordless-auth`:** apply the new migration `sql::MIGRATION_0_3` **before** you
+  deploy 0.3.0 (a network column for the new daily limit per network), and give
+  `network_digest` in `SendSubject` (`NetworkKey` of `rate-limit`). Set
+  `Referrer-Policy: strict-origin` on the sign-in pages: `no-referrer` makes browsers
+  send `Origin: null`, and the forms are refused.
+- **`api-tokens`:** `CreateMode::Replace` is `Replace { newest_seen }`, and the `id` is
+  in the first result of the batch.
+
+`rate-limit` (`NetworkKey`) and `mail-delivery` (`is_display_text`,
+`clean_display_text`) only add functions. The other crates have no change.
 
 ## Upgrade from 0.1.0
 
