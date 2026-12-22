@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Review 19a fixed test-first: `admit` takes the parse result of the host, so a malformed key counts at the outer level and the crate never sees the text of a key; the README steps are compiled and tested against `api-tokens`; one display-text rule for sender name, subject and brand; a blank `EMAIL_FROM_NAME` counts as absent; README corrections in `api-tokens`. CTO review: all gates and the starter e2e run again and pass. The second review is still to do.
 - Review 19a (tickets 16 to 18, fresh agent): 1 High, 1 Medium, 5 Low; the High and the Medium are in the README sample and the token parameter of `rate-limit`. No crate is rejected. Fixes come test-first in a branch of their own.
 - Ticket 15 resolved: new crate `agent-surface` (one tool registry; REST, OpenAPI 3.1, MCP in four revisions, UTCP 1.0, A2A 1.0 card, `llms.txt`; `testkit::check`). CTO review: all gates and the conformance scripts run again and pass (official MCP schemas and TypeScript client, `a2a-sdk`, `python-utcp`).
 - Ticket 17 resolved: new crate `rate-limit` (client key from a trusted address with IPv6 cut to /64, levels, one fixed order of checks in `admit`, `check_client` for a route with one limit, a choice per level for a counter failure). The starter takes its client key from it. CTO review: all gates run again and pass.
