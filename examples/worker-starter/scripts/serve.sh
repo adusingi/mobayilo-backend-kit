@@ -20,9 +20,46 @@ command -v mailpit >/dev/null || { echo "Mailpit is not installed (brew install 
 
 rm -rf "$WORK" && mkdir -p "$WORK"
 PIDS=()
-cleanup() { for pid in "${PIDS[@]}"; do kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true; done; }
+set -m # each background job gets its own process group, so a stop reaches its children
+
+# stop_group PID: stops the process group of PID and waits until no process of it is
+# left (at most 15 s, then SIGKILL), so the next run finds its ports free.
+stop_group() {
+  kill -- "-$1" 2>/dev/null || kill "$1" 2>/dev/null || true
+  for _ in $(seq 1 150); do
+    kill -0 -- "-$1" 2>/dev/null || kill -0 "$1" 2>/dev/null || return 0
+    sleep 0.1
+  done
+  echo "process group $1 did not stop in 15 s; sending SIGKILL" >&2
+  kill -9 -- "-$1" 2>/dev/null || kill -9 "$1" 2>/dev/null || true
+}
+cleanup() { for pid in ${PIDS[@]+"${PIDS[@]}"}; do stop_group "$pid"; done; PIDS=(); }
 trap cleanup EXIT
-set -m # each background job gets its own process group, so cleanup stops its children
+
+# port_free PORT: true when nothing listens on 127.0.0.1:PORT or [::1]:PORT.
+port_free() {
+  ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && ! (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null
+}
+# need_free_ports NAME PORT...: stops with a clear message when a port is in use.
+need_free_ports() {
+  local name="$1"; shift
+  for port in "$@"; do
+    port_free "$port" || { echo "$name: port $port is already in use; stop what listens there or set another port (scripts/serve.sh)"; exit 1; }
+  done
+}
+# wait_ready NAME PID LOG COMMAND...: runs COMMAND until it succeeds (at most 120 s);
+# stops with the log when the process PID has ended or the time is over.
+wait_ready() {
+  local name="$1" pid="$2" log="$3"; shift 3
+  for _ in $(seq 1 240); do
+    "$@" && return 0
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo "$name stopped before it answered; the end of $log:"; tail -n 20 "$log"; exit 1
+    fi
+    sleep 0.5
+  done
+  echo "$name did not answer in 120 s; see $log"; exit 1
+}
 
 write_vars() { # $1 = file, $2 = with mail (yes/no)
   {
@@ -38,9 +75,11 @@ write_vars() { # $1 = file, $2 = with mail (yes/no)
 }
 
 start_mailpit() {
+  need_free_ports Mailpit "$MAILPIT_PORT" "$SMTP_PORT"
   mailpit --listen "127.0.0.1:${MAILPIT_PORT}" --smtp "127.0.0.1:${SMTP_PORT}" \
     --database "$WORK/mailpit.db" > "$WORK/mailpit.log" 2>&1 &
   PIDS+=("$!")
+  wait_ready Mailpit "$!" "$WORK/mailpit.log" curl -sf -o /dev/null "$MAILPIT/livez"
 }
 
 migrate() { # every migration of migrations/, as `wrangler d1 migrations apply` runs them
@@ -48,15 +87,18 @@ migrate() { # every migration of migrations/, as `wrangler d1 migrations apply` 
 }
 
 start_worker() { # $1 = vars file; the log is $WORK/wrangler-<vars file name>.log
+  local log
+  log="$WORK/wrangler-$(basename "$1").log"
+  need_free_ports "wrangler dev" "$PORT" "$INSPECTOR_PORT"
   npx wrangler dev --local-protocol https --port "$PORT" --inspector-port "$INSPECTOR_PORT" \
     --env-file "$1" --persist-to "$WORK/state" --test-scheduled \
-    --show-interactive-dev-session=false > "$WORK/wrangler-$(basename "$1").log" 2>&1 &
+    --show-interactive-dev-session=false > "$log" 2>&1 &
   PIDS+=("$!")
-  for _ in $(seq 1 120); do
-    curl -sk -o /dev/null "$ORIGIN/" && return 0
-    sleep 1
-  done
-  echo "wrangler dev did not start; see $WORK/wrangler-$(basename "$1").log"; exit 1
+  wait_ready "wrangler dev" "$!" "$log" curl -sk -o /dev/null "$ORIGIN/"
 }
 
-stop_worker() { local pid="${PIDS[${#PIDS[@]}-1]}"; kill -- "-$pid" 2>/dev/null || true; unset 'PIDS[${#PIDS[@]}-1]'; sleep 2; }
+stop_worker() { # stops the Worker of the last start_worker and waits until it has ended
+  local last=$((${#PIDS[@]} - 1))
+  stop_group "${PIDS[$last]}"
+  unset "PIDS[$last]"
+}
