@@ -7,7 +7,7 @@ use crate::{Error, MAX_BODY_BYTES, Ownership, Request, SessionFact, SupportedVer
 use serde_json::Value;
 
 /// A Checkout Session read from the host's own authenticated API call. It
-/// is a different type from [`VerifiedTopupEvent`], so it cannot be passed
+/// is a different type from [`VerifiedTopupEvent`](crate::VerifiedTopupEvent), so it cannot be passed
 /// where a verified webhook is required; only [`parse_session_from_own_stripe_call`]
 /// makes one, and it is only as trustworthy as the bytes given to that
 /// function (see there). Never build one from the success redirect or from
