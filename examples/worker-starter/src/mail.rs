@@ -2,7 +2,7 @@
 //! `mail-delivery` prepared with the Worker's `fetch`.
 
 use mail_delivery::{DeliveryOutcome, MAX_RESPONSE_BYTES, MailTransport, Message, UnknownReason};
-use passwordless_email::{Branding, SignIn};
+use passwordless_email::{Branding, LinkOnly, SignIn};
 use worker::js_sys::Uint8Array;
 use worker::{Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
 
@@ -33,46 +33,39 @@ pub fn valid_recipient(address: &str) -> bool {
     Message::new("sign-in:check", address, "check", "check", None).is_ok()
 }
 
-/// Builds the message. With a code, `passwordless-email` renders it.
-/// Without one, this Worker renders a short link-only text: the crate has
-/// no link-only template (ticket 05 outcome).
+/// Builds the message with `passwordless-email`: the email with a code, or
+/// the link-only email when the challenge has no code.
 fn message(mail: &SignInMail<'_>) -> Option<Message> {
-    let id = format!("sign-in:{}", mail.identifier);
-    match mail.code {
-        Some(code) => {
-            let email = passwordless_email::render(SignIn {
-                brand: Branding {
-                    name: mail.brand,
-                    accent: ACCENT,
-                },
-                origin: mail.origin,
-                url: mail.link,
-                code,
-                expires_seconds: mail.expires_seconds,
-            })
-            .ok()?;
-            Message::new(
-                id,
-                mail.recipient,
-                email.subject,
-                email.text,
-                Some(email.html),
-            )
-            .ok()
-        }
-        None => {
-            let minutes = mail.expires_seconds / 60;
-            let text = format!(
-                "Sign in to {}\n\nUse this link to sign in. It opens a confirmation page; \
-                 confirm there to finish. This email has no code: use the link.\n\n{}\n\n\
-                 The link works once and expires within {minutes} minutes of your request.\n\n\
-                 If you did not ask to sign in, you can ignore this email.\n",
-                mail.brand, mail.link
-            );
-            let subject = format!("Sign in to {}", mail.brand);
-            Message::new(id, mail.recipient, subject, text, None).ok()
-        }
+    let brand = Branding {
+        name: mail.brand,
+        accent: ACCENT,
+    };
+    let (origin, url, expires_seconds) = (mail.origin, mail.link, mail.expires_seconds);
+    let email = match mail.code {
+        Some(code) => passwordless_email::render(SignIn {
+            brand,
+            origin,
+            url,
+            code,
+            expires_seconds,
+        }),
+        None => passwordless_email::render_link_only(LinkOnly {
+            brand,
+            origin,
+            url,
+            expires_seconds,
+        }),
     }
+    .ok()?;
+    let id = format!("sign-in:{}", mail.identifier);
+    Message::new(
+        id,
+        mail.recipient,
+        email.subject,
+        email.text,
+        Some(email.html),
+    )
+    .ok()
 }
 
 /// Renders and sends one sign-in email. A message that cannot be built is
