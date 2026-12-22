@@ -3,9 +3,9 @@ type: Ticket
 title: "15 — agent-surface: one tool registry, every agent interface"
 description: A crate where each tool is defined once, with REST, OpenAPI, MCP, UTCP, A2A card and llms.txt generated from it.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:21:53+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:26:08+09:00" }
 ---
 
 # 15 — agent-surface: one tool registry, every agent interface
