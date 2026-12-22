@@ -28,6 +28,13 @@
     }
   ],
 
+  // The minute limit of the contact form (src/limits.rs, CONTACT_MINUTE):
+  // 5 posts per client in 60 seconds, before the body is read. It is
+  // required: each post of the form reads D1 rows. Wrangler 4.36.0 or later.
+  "ratelimits": [
+    { "name": "RATE_LIMIT_CONTACT", "namespace_id": "2101", "simple": { "limit": 5, "period": 60 } }
+  ],
+
   // Housekeeping: delete challenges, sends, sessions and contact sends that ended.
   "triggers": { "crons": ["17 3 * * *"] },
 

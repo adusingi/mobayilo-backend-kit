@@ -1,17 +1,19 @@
 //! `GET /contact` and `POST /contact`: a contact form with every layer of
-//! `forms` except Turnstile (forms README, "Use it in a Worker with D1").
-//! Every answer says what happened: "sent" only after the provider
-//! accepted the message, never when nothing was sent.
+//! `forms` except Turnstile (forms README, "Use it in a Worker with D1"),
+//! behind a minute limit of `rate-limit`. Every answer says what
+//! happened: "sent" only after the provider accepted the message, never
+//! when nothing was sent.
 
+use super::contact_mail::message;
 use super::{Ctx, now};
-use crate::config::{encode_hex, random_bytes};
 use crate::http::{header, page};
+use crate::limits::{Bindings, CONTACT_MINUTE};
 use crate::mail::send_message;
 use crate::{contact_store, pages};
 use forms::sql::{self, DailyLimits, SendDecision};
 use forms::{Accepted, Entry, Field, Form, Page, Refusal, RequestHeaders, StampPolicy};
-use mail_delivery::{DeliveryOutcome, Message, clean_display_text};
-use rate_limit::{ClientKey, NetworkKey};
+use mail_delivery::DeliveryOutcome;
+use rate_limit::{ClientKey, NetworkKey, check_client};
 use worker::{Request, Response, Result};
 
 /// The contact form: one definition for the checks and the HTML.
@@ -42,8 +44,11 @@ const REFUSED: &str =
     "Your message was not sent. Write it in this form, then send it from this page.";
 const ALREADY: &str = "This form was already sent once, so it was not sent again. \
 If you did not see \"Your message was sent\", send it again with the form below.";
-const LIMIT: &str = "Your message was not sent: this site has received too many messages \
-from your network today. Try again tomorrow.";
+const LIMIT: &str = "Your message was not sent: this form has received too many messages \
+in the last 24 hours. Try again later.";
+const MINUTE: &str = "Your message was not sent: too many messages came from your connection \
+in the last minute. Go back, wait one minute, then send it again.";
+const NOT_SENT: &str = "Your message was not sent. Check it, then send it again.";
 const UNAVAILABLE: &str = "Your message was not sent. Try again in a few minutes.";
 const UNKNOWN: &str = "We could not confirm that your message was sent. \
 If you send it again, we can get it twice.";
@@ -90,6 +95,27 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     if let Err(refusal) = forms::check_request(&CONTACT, &headers, &config.origin) {
         return refused(ctx, refusal);
     }
+    // The minute limit comes before the body is read and before any D1 row.
+    let address = header(req, "cf-connecting-ip");
+    let client = ClientKey::from_address(address.as_deref());
+    let counter = Bindings::new(&ctx.env);
+    if let Err(refusal) = check_client(&counter, &CONTACT_MINUTE, &client).await {
+        if counter.failed() {
+            return page(
+                503,
+                pages::notice(&config.brand, "Message not sent", UNAVAILABLE),
+                None,
+            );
+        }
+        let mut response = page(
+            429,
+            pages::notice(&config.brand, "Message not sent", MINUTE),
+            None,
+        )?;
+        let wait = refusal.retry_after_secs().to_string();
+        response.headers_mut().set("Retry-After", &wait)?;
+        return Ok(response);
+    }
     let body = req.bytes().await.unwrap_or_default();
     let accepted = match CONTACT.receive(&config.forms, &body, now(), StampPolicy::DEFAULT) {
         Ok(Ok(accepted)) => accepted,
@@ -107,8 +133,6 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     let Some(message) = message else {
         return render(ctx, 503, Some(UNAVAILABLE), &entry);
     };
-    let address = header(req, "cf-connecting-ip");
-    let client = ClientKey::from_address(address.as_deref());
     let network = NetworkKey::from_address(address.as_deref());
     let record = sql::record(
         &config.forms,
@@ -146,11 +170,14 @@ fn refused(ctx: &Ctx, refusal: Refusal) -> Result<Response> {
         Refusal::TooFast(entry) => render(ctx, code, Some(TOO_FAST), &entry),
         Refusal::TooOld(entry) => render(ctx, code, Some(TOO_OLD), &entry),
         Refusal::Invalid(entry) => render(ctx, code, Some(INVALID), &entry),
-        Refusal::CrossSite
-        | Refusal::TooLarge
-        | Refusal::Malformed
-        | Refusal::Trap
-        | Refusal::BadStamp => render(ctx, code, Some(REFUSED), &Entry::new(&CONTACT)),
+        // A password manager can fill the trap, and a page can outlive the
+        // key: the values come back with a new stamp and an empty trap.
+        Refusal::Trap(entry) | Refusal::BadStamp(entry) => {
+            render(ctx, code, Some(NOT_SENT), &entry)
+        }
+        Refusal::CrossSite | Refusal::TooLarge | Refusal::Malformed => {
+            render(ctx, code, Some(REFUSED), &Entry::new(&CONTACT))
+        }
     }
 }
 
@@ -161,26 +188,4 @@ fn entry_of(accepted: &Accepted) -> Entry {
         entry.set(field.name, accepted.values().get(field.name).unwrap_or(""));
     }
     entry
-}
-
-/// The message to `inbox`, with the visitor's address as reply-to. The
-/// name in the subject passes the display rule of `mail-delivery`.
-fn message(accepted: &Accepted, inbox: &str) -> Option<Message> {
-    let values = accepted.values();
-    let (name, email, text) = (
-        values.get("name")?,
-        values.get("email")?,
-        values.get("message")?,
-    );
-    let shown = clean_display_text(name, 80);
-    let shown = if shown.is_empty() {
-        "a visitor"
-    } else {
-        &shown
-    };
-    let id = format!("contact:{}", encode_hex(&random_bytes().ok()?[..16]));
-    let body = format!("Name: {name}\nEmail: {email}\n\n{text}\n");
-    Message::new(id, inbox, format!("Contact form: {shown}"), body, None)
-        .and_then(|message| message.with_reply_to(email))
-        .ok()
 }

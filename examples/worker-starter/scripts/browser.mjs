@@ -30,9 +30,13 @@ async function mailText(to) {
   throw new Error(`no mail to ${to}`);
 }
 
-// A new browser profile that records the `Origin` header of every POST.
-async function profile(browser) {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+// A new browser profile that records the `Origin` header of every POST. Each
+// contact test has its own client address: the form allows 5 posts a minute.
+async function profile(browser, address = "198.18.200.1") {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    extraHTTPHeaders: { "CF-Connecting-IP": address },
+  });
   const page = await context.newPage();
   const origins = [];
   page.on("request", (request) => {
@@ -141,7 +145,7 @@ async function inboxCount() {
 }
 
 async function contactWithScript(browser) {
-  const { context, page, origins } = await profile(browser);
+  const { context, page, origins } = await profile(browser, "198.18.200.2");
   const before = await inboxCount();
   const opened = await page.goto(`${origin}/contact`);
   check("contact page Referrer-Policy", "strict-origin", opened.headers()["referrer-policy"]);
@@ -157,8 +161,44 @@ async function contactWithScript(browser) {
   await context.close();
 }
 
+// A password manager that fills the trap: the form comes back with the values,
+// an empty trap and a new stamp, and the second send arrives once.
+async function contactTrapFilledByScript(browser) {
+  const { context, page } = await profile(browser, "198.18.200.4");
+  const before = await inboxCount();
+  await page.goto(`${origin}/contact`);
+  const firstStamp = await page.locator("[name=form_stamp]").inputValue();
+  await page.fill("#contact-name", "Trap Visitor");
+  await page.fill("#contact-email", "trap.visitor@example.com");
+  await page.fill("#contact-message", "Hello from a browser whose trap field was filled.");
+  await page.evaluate(() => {
+    document.querySelector("[name=extra_details]").value = "Trap Visitor";
+  });
+  await page.waitForTimeout(3_100);
+  check("filled trap: the form comes back", "400", await submit(page, "button[type=submit]"));
+  check("filled trap: the page says not sent", true,
+    (await page.content()).includes("Your message was not sent. Check it, then send it again."));
+  check("filled trap: the name stays", "Trap Visitor", await page.inputValue("#contact-name"));
+  check("filled trap: the message stays",
+    "Hello from a browser whose trap field was filled.", await page.inputValue("#contact-message"));
+  check("filled trap: the trap is empty", "", await page.inputValue("[name=extra_details]"));
+  check("filled trap: a new stamp", false,
+    firstStamp === (await page.locator("[name=form_stamp]").inputValue()));
+  check("filled trap: nothing was sent", before, await inboxCount());
+  await page.waitForTimeout(3_100);
+  check("filled trap: the second send", "200", await submit(page, "button[type=submit]"));
+  check("filled trap: the page says sent", true,
+    (await page.content()).includes("Your message was sent"));
+  check("filled trap: one contact mail more", before + 1, await inboxCount());
+  await context.close();
+}
+
 async function contactKeyboardOnly(browser) {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false });
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    javaScriptEnabled: false,
+    extraHTTPHeaders: { "CF-Connecting-IP": "198.18.200.3" },
+  });
   const page = await context.newPage();
   const before = await inboxCount();
   await page.goto(`${origin}/contact`);
@@ -201,6 +241,7 @@ try {
   await linkFlow(browser);
   await refusedCode(browser);
   await contactWithScript(browser);
+  await contactTrapFilledByScript(browser);
   await contactKeyboardOnly(browser);
   console.log(`All ${passed} browser checks passed (Chromium ${browser.version()}).`);
 } finally {

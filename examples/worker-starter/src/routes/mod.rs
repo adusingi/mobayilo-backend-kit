@@ -13,6 +13,7 @@
 
 mod code;
 mod contact;
+mod contact_mail;
 mod issue;
 mod link;
 mod session;
@@ -20,7 +21,7 @@ mod session;
 use crate::config::Config;
 use crate::http::{method, page};
 use crate::pages;
-use worker::{D1Database, Request, Response, Result};
+use worker::{D1Database, Env, Request, Response, Result};
 
 /// What every handler needs.
 pub struct Ctx {
@@ -28,6 +29,8 @@ pub struct Ctx {
     pub config: Config,
     /// The D1 binding `DB`.
     pub db: D1Database,
+    /// The bindings, for the rate-limit bindings.
+    pub env: Env,
 }
 
 /// Unix seconds from the Worker clock. `Date.now()` is milliseconds; every

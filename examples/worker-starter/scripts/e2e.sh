@@ -95,10 +95,18 @@ else:
     print(message["Text"])
 PY
 }
-# contact JAR STAMP [field=value...]: a same-origin POST of the contact form; the
-# default fields are valid, and a later field=value of the same name replaces one.
-contact() {
-  local jar="$1" stamp="$2"; shift 2
+# next_ip: a new client address for each call (a counter file, so it works in the
+# subshells of $(...)); the minute limit of the contact form counts per client.
+next_ip() {
+  local n=$(( $(cat "$WORK/ipn" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" > "$WORK/ipn"
+  echo "198.18.$n.7"
+}
+# contact_from IP JAR STAMP [field=value...]: a same-origin POST of the contact form
+# from client IP; the default fields are valid, and a later field=value of the same
+# name replaces one.
+contact_from() {
+  local ip="$1" jar="$2" stamp="$3"; shift 3
   local -a fields=("name=Ana Example" "email=Visitor@Example.com" \
     "message=Hello from the end-to-end test of the contact form.")
   for extra in "$@"; do
@@ -106,8 +114,14 @@ contact() {
     for f in "${fields[@]}"; do [ "${f%%=*}" = "$key" ] || kept+=("$f"); done
     fields=("${kept[@]}" "$extra")
   done
-  post "$jar" /contact "form_stamp=$stamp" "${fields[@]}"
+  local args=(-H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" -H "CF-Connecting-IP: $ip" \
+    --data-urlencode "form_stamp=$stamp")
+  for field in "${fields[@]}"; do args+=(--data-urlencode "$field"); done
+  request "$jar" POST /contact "${args[@]}"
 }
+# contact JAR STAMP [field=value...]: contact_from a new client address.
+contact() { contact_from "$(next_ip)" "$@"; }
+retry_after() { tr -d '\r' < "$WORK/headers" | sed -n 's/^retry-after: //Ip'; }
 
 # --- start Mailpit and the Worker -------------------------------------------
 start_mailpit
@@ -236,8 +250,20 @@ check "cross-site contact POST is refused" 403 "$(status "$r")"
 check "cross-site: the page says not sent" yes "$(body_has 'Your message was not sent')"
 r=$(contact c "${stamps[2]}" "extra_details=https://spam.example")
 check "a filled trap is refused" 400 "$(status "$r")"
-r=$(contact c "${stamps[3]}0")
+check "trap: the page says not sent" yes "$(body_has 'Your message was not sent. Check it, then send it again.')"
+check "trap: the values stay" yes "$(body_has 'value="Ana Example"')"
+check "trap: the trap comes back empty" no "$(body_has 'spam.example')"
+check "trap: the page has a new stamp" no "$([ "$(field form_stamp)" = "${stamps[2]}" ] && echo yes || echo no)"
+check "trap: nothing in the inbox" 1 "$(inbox count)"
+again=$(field form_stamp)
+sleep 3
+r=$(contact c "$again")
+check "trap: the send from the shown page is sent" 200 "$(status "$r")"
+check "trap: one more mail" 2 "$(inbox count)"
+r=$(contact c "${stamps[3]}0" "message=A message after a change of the key.")
 check "a changed stamp is refused" 400 "$(status "$r")"
+check "changed stamp: the values stay" yes "$(body_has 'A message after a change of the key.')"
+check "changed stamp: the page says not sent" yes "$(body_has 'Your message was not sent. Check it')"
 r=$(contact c "${stamps[4]}" "email=not an address")
 check "a wrong address shows the form again" 422 "$(status "$r")"
 check "the wrong field has the focus" yes "$(body_has 'aria-describedby="contact-email-hint contact-email-error" aria-invalid="true" autofocus')"
@@ -245,22 +271,36 @@ check "the typed address stays" yes "$(body_has 'value="not an address"')"
 r=$(contact c "${stamps[5]}" "message=Buy at https://a.example, www.b.example and http://c.example")
 check "three links are refused" 422 "$(status "$r")"
 check "the error says how many links" yes "$(body_has 'Use at most 2 links')"
-r=$(post c /contact "form_stamp=${stamps[6]}" "name=Ana Example" "name=Bob" "email=visitor@example.com" \
-  "message=Hello from the end-to-end test of the contact form.")
+r=$(request c POST /contact -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" -H "CF-Connecting-IP: $(next_ip)" \
+  --data-urlencode "form_stamp=${stamps[6]}" --data-urlencode "name=Ana Example" --data-urlencode "name=Bob" \
+  --data-urlencode "email=visitor@example.com" --data-urlencode "message=Hello from the end-to-end test of the contact form.")
 check "a field that comes twice is refused" 400 "$(status "$r")"
-check "nothing sent for the refusals" 1 "$(inbox count)"
-for n in $(seq 7 16); do
-  r=$(request c POST /contact -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" -H "CF-Connecting-IP: 198.51.100.23" \
-    --data-urlencode "form_stamp=${stamps[$n]}" --data-urlencode "name=Limit $n" \
-    --data-urlencode "email=limit@example.com" --data-urlencode "message=Message number $n of one client.")
-  check "send $((n - 6)) of one client" 200 "$(status "$r")"
+check "nothing sent for the refusals" 2 "$(inbox count)"
+# One client, 198.51.100.23: 5 posts a minute (the binding), 10 sends a day (D1).
+limited() { # $1 = stamp index, $2 = number of the send
+  contact_from 198.51.100.23 c "${stamps[$1]}" "name=Limit $2" "email=limit@example.com" \
+    "message=Message number $2 of one client."
+}
+for n in $(seq 7 11); do
+  check "send $((n - 6)) of one client" 200 "$(status "$(limited "$n" $((n - 6)))")"
 done
-r=$(request c POST /contact -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" -H "CF-Connecting-IP: 198.51.100.23" \
-  --data-urlencode "form_stamp=${stamps[17]}" --data-urlencode "name=Limit 11" \
-  --data-urlencode "email=limit@example.com" --data-urlencode "message=Message number 11 of one client.")
+r=$(limited 12 6)
+check "the 6th post of one client in a minute is refused" 429 "$(status "$r")"
+check "minute limit: the page says not sent and why" yes "$(body_has 'Your message was not sent: too many messages came from your connection in the last minute.')"
+check "minute limit: Retry-After" 60 "$(retry_after)"
+check "minute limit: nothing sent" 7 "$(inbox count)"
+sleep 61
+for n in $(seq 12 16); do
+  check "send $((n - 6)) of one client" 200 "$(status "$(limited "$n" $((n - 6)))")"
+done
+sleep 61
+r=$(limited 17 11)
 check "the 11th send of one client in a day is refused" 429 "$(status "$r")"
-check "the page says not sent and why" yes "$(body_has 'Your message was not sent: this site has received too many messages')"
-check "eleven mails in the inbox" 11 "$(inbox count)"
+check "daily limit: the page says not sent and why" yes "$(body_has 'Your message was not sent: this form has received too many messages in the last 24 hours.')"
+check "daily limit: the values stay" yes "$(body_has 'Message number 11 of one client.')"
+check "twelve mails in the inbox" 12 "$(inbox count)"
+text=$(inbox text)
+check "the message comes last, after the separator" yes "$(python3 -I -c 'import sys; t=sys.argv[1]; s="----- The message (the visitor'"'"'s own text) -----\n"; print("yes" if s in t and t.rstrip().endswith("Message number 10 of one client.") and t.index("Name: Limit 10") < t.index(s) else "no")' "$text")"
 
 # --- 6. housekeeping (the cron handler) ----------------------------------------------
 check "housekeeping runs" 200 "$(status "$(request cron GET '/__scheduled?cron=17+3+*+*+*')")"
@@ -278,6 +318,34 @@ check "error page Referrer-Policy" strict-origin "$(referrer_policy)"
 r=$(request n GET /missing)
 check "not-found page Referrer-Policy" strict-origin "$(referrer_policy)"
 check "no mail provider: no pending cookie" no "$(grep -q '__Host-sign-in-pending' "$WORK/jars/n" 2>/dev/null && echo yes || echo no)"
+
+# --- 7b. no rate-limit binding: the contact form is closed, and says so -------------
+# The counter failure choice of the minute limit is Refuse. A copy of the config without
+# the binding and without the build step (the build is done); wrangler resolves `main`
+# and the other paths from the folder of the config, so they are absolute here.
+stop_worker
+python3 -I - "$WORK/nolimit.jsonc" <<'PY'
+import re, sys
+text = open("wrangler.jsonc").read()
+text = re.sub(r'\n  "ratelimits": \[.*?\n  \],\n', "\n", text, flags=re.S)
+text = re.sub(r'\n  "build": \{[^}]*\},', "", text)
+text = text.replace('"main": "build/index.js"', '"main": "../../build/index.js"')
+text = text.replace('"migrations_dir": "migrations"', '"migrations_dir": "../../migrations"')
+assert '"ratelimits"' not in text and '"build"' not in text and "../../build" in text
+open(sys.argv[1], "w").write(text)
+PY
+write_vars "$WORK/vars-nolimit" yes
+start_worker "$PWD/$WORK/vars-nolimit" "$PWD/$WORK/state" "$WORK/nolimit.jsonc"
+before=$(inbox count)
+request nl GET /contact > /dev/null
+nl_stamp=$(field form_stamp)
+sleep 3
+r=$(contact nl "$nl_stamp")
+check "no rate-limit binding: the form is not sent" 503 "$(status "$r")"
+check "no rate-limit binding: the page says try again later" yes "$(body_has 'Your message was not sent. Try again in a few minutes.')"
+check "no rate-limit binding: nothing sent" "$before" "$(inbox count)"
+sleep 1
+check "no rate-limit binding: one log line" 1 "$(grep -c 'rate limit: no binding RATE_LIMIT_CONTACT' "$WORK/wrangler-vars-nolimit.log" || true)"
 
 # --- 8. a database without migration 0002: the send limit fails, loudly -------------
 # Review 20, M1: a Worker of 0.3.0 on the schema of 0.2.0 (migration forgotten, or the

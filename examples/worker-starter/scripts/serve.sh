@@ -86,11 +86,12 @@ migrate() { # every migration of migrations/, as `wrangler d1 migrations apply` 
   CI=true npx wrangler d1 migrations apply DB --local --persist-to "$WORK/state" > "$WORK/migrate.log" 2>&1
 }
 
-start_worker() { # $1 = vars file, $2 = D1 state (default $WORK/state); log $WORK/wrangler-<vars>.log
-  local log state="${2:-$WORK/state}"
+start_worker() { # $1 = vars file, $2 = D1 state (default $WORK/state), $3 = config
+  # (default wrangler.jsonc); log $WORK/wrangler-<vars>.log
+  local log state="${2:-$WORK/state}" config="${3:-wrangler.jsonc}"
   log="$WORK/wrangler-$(basename "$1").log"
   need_free_ports "wrangler dev" "$PORT" "$INSPECTOR_PORT"
-  npx wrangler dev --local-protocol https --port "$PORT" --inspector-port "$INSPECTOR_PORT" \
+  npx wrangler dev --config "$config" --local-protocol https --port "$PORT" --inspector-port "$INSPECTOR_PORT" \
     --env-file "$1" --persist-to "$state" --test-scheduled \
     --show-interactive-dev-session=false > "$log" 2>&1 &
   PIDS+=("$!")

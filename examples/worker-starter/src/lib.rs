@@ -5,12 +5,14 @@
 //!
 //! Modules: `config` reads and checks the settings, `routes` holds the
 //! handlers, `store` is the D1 adapter for the statements of
-//! `passwordless_auth::sql`, `contact_store` the one for `forms::sql`, `mail` renders the email and sends it with
+//! `passwordless_auth::sql`, `contact_store` the one for `forms::sql`, `limits` the counter of
+//! `rate-limit` over the rate-limit bindings, `mail` renders the email and sends it with
 //! `fetch`, `http` reads requests and builds responses, `pages` is the HTML.
 
 mod config;
 mod contact_store;
 mod http;
+mod limits;
 mod mail;
 mod pages;
 mod routes;
@@ -42,6 +44,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
     let ctx = Ctx {
         config,
         db: env.d1("DB")?,
+        env,
     };
     match routes::handle(&ctx, req).await {
         Ok(response) => Ok(response),
@@ -54,7 +57,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
 
 /// Housekeeping from the cron trigger: one D1 batch deletes challenges,
 /// sends and sessions that ended more than a day ago, and the contact sends
-/// that no longer count.
+/// older than 7 days (the longest stamp policy, so no replay comes back).
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let Ok(db) = env.d1("DB") else {
@@ -67,7 +70,7 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     if store::batch(&db, &statements).await.is_err() {
         worker::console_error!("prune: batch failed");
     }
-    let contact = forms::sql::prune(now(), forms::StampPolicy::DEFAULT)
+    let contact = forms::sql::prune(now())
         .map_err(|e| worker::Error::from(e.to_string()))
         .and_then(|statement| contact_store::prune(&db, &statement));
     let pruned = match contact {

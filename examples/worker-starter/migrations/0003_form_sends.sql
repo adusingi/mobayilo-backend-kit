@@ -10,8 +10,7 @@ CREATE TABLE IF NOT EXISTS form_sends (
         CHECK(typeof(client_digest) = 'blob' AND length(client_digest) = 32),
     network_digest BLOB NOT NULL
         CHECK(typeof(network_digest) = 'blob' AND length(network_digest) = 32),
-    sent_at INTEGER NOT NULL CHECK(typeof(sent_at) = 'integer' AND sent_at >= 0),
-    replays INTEGER NOT NULL DEFAULT 0 CHECK(typeof(replays) = 'integer' AND replays >= 0)
+    sent_at INTEGER NOT NULL CHECK(typeof(sent_at) = 'integer' AND sent_at >= 0)
 );
 CREATE INDEX IF NOT EXISTS form_sends_client ON form_sends(client_digest, sent_at);
 CREATE INDEX IF NOT EXISTS form_sends_network ON form_sends(network_digest, sent_at);
