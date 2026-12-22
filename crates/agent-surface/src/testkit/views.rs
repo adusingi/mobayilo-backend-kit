@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value, json};
 
 use super::schemas::{dangling, resolve};
-use crate::binding::{Access, ParamKind, RestInput};
+use crate::binding::{Access, Param, RestInput};
 use crate::registry::Registry;
 
 /// The views of one registry, as the crate serves them.
@@ -117,14 +117,11 @@ fn tool<B: ?Sized>(registry: &Registry<B>, d: &Documents, i: usize, problems: &m
                 "{n}: the UTCP argument {name} differs from OpenAPI"
             ));
         }
-        let field = |f: &str| input["properties"].get(f).is_some();
-        let kind = t
-            .rest
-            .path_params
-            .iter()
+        let mut declared = t.rest.path_params.iter().chain(query_params(t.rest.input));
+        let keys = declared
             .find(|x| x.name == name)
-            .map(|x| x.kind);
-        if !(field(name) || kind == Some(ParamKind::IdOrSlug) && (field("id") || field("slug"))) {
+            .map_or(&[][..], Param::keys);
+        if !keys.iter().any(|k| input["properties"].get(*k).is_some()) {
             problems.push(format!("{n}: the parameter {name} is not an input field"));
         }
     }
@@ -135,26 +132,31 @@ fn tool<B: ?Sized>(registry: &Registry<B>, d: &Documents, i: usize, problems: &m
             if resolve(props.get("body").unwrap_or(&Value::Null), inputs) != body {
                 problems.push(format!("{n}: the UTCP body differs from the OpenAPI body"));
             }
-            let mut fields: BTreeSet<&String> = body["properties"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .map(|(k, _)| k)
-                .collect();
-            let path: Vec<String> = t
+            // The body holds every input field that no path parameter fills.
+            let filled: BTreeSet<&str> = t
                 .rest
                 .path_params
                 .iter()
-                .map(|p| p.name.to_owned())
+                .flat_map(Param::keys)
+                .copied()
                 .collect();
-            fields.extend(path.iter());
-            let all: BTreeSet<&String> = input["properties"]
+            let fields = |schema: &Value| -> BTreeSet<String> {
+                schema["properties"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, _)| k.clone())
+                    .filter(|k| !filled.contains(k.as_str()))
+                    .collect()
+            };
+            let in_body: BTreeSet<&String> = body["properties"]
                 .as_object()
                 .into_iter()
                 .flatten()
                 .map(|(k, _)| k)
                 .collect();
-            if fields != all || props.len() != params.len() + 1 {
+            let want = fields(&input);
+            if in_body != want.iter().collect() || props.len() != params.len() + 1 {
                 problems.push(format!("{n}: body and path parameters are not the input"));
             }
         }
@@ -168,10 +170,10 @@ fn tool<B: ?Sized>(registry: &Registry<B>, d: &Documents, i: usize, problems: &m
                 .flatten()
                 .map(|(k, _)| k)
             {
-                let reached = query.iter().chain(t.rest.path_params).any(|p| {
-                    p.name == field
-                        || p.kind == ParamKind::IdOrSlug && (field == "id" || field == "slug")
-                });
+                let reached = query
+                    .iter()
+                    .chain(t.rest.path_params)
+                    .any(|p| p.keys().contains(&field.as_str()));
                 if !reached {
                     problems.push(format!(
                         "{n}: the input field {field} has no REST parameter"
@@ -198,5 +200,13 @@ fn tool<B: ?Sized>(registry: &Registry<B>, d: &Documents, i: usize, problems: &m
         if has != token {
             problems.push(format!("{n}: {view} does not declare the token rule"));
         }
+    }
+}
+
+/// The query parameters of a query tool; none for a body tool.
+fn query_params(input: RestInput) -> &'static [Param] {
+    match input {
+        RestInput::Query(params) => params,
+        RestInput::JsonBody => &[],
     }
 }

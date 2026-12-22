@@ -7,6 +7,7 @@
 //! }
 //! ```
 
+mod llms;
 mod outputs;
 mod schemas;
 mod views;
@@ -16,11 +17,7 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
-
-use crate::binding::{ParamKind, RestInput};
 use crate::registry::Registry;
-use crate::rest::{Route, build_input, route};
 use crate::tool::ToolDef;
 use views::Documents;
 
@@ -29,7 +26,8 @@ use views::Documents;
 /// - Names are unique, 1 to 64 characters of `a-z`, `0-9` and `_`; every
 ///   method and path pair is unique; every path is under the API prefix.
 /// - Every example is a JSON object that parses as the tool input, and the
-///   REST router turns it back into the same input.
+///   REST router turns the `curl` line of `llms.txt` back into the same
+///   input.
 /// - Every input and output schema is a self-contained object schema.
 /// - No drift between the views: OpenAPI, MCP `tools/list`, the UTCP
 ///   manual, the A2A card and `llms.txt` list the same tools in the same
@@ -41,11 +39,13 @@ use views::Documents;
 pub fn check<B: ?Sized>(registry: &Registry<B>) -> Result<(), Vec<String>> {
     let mut problems = Vec::new();
     rules(registry, &mut problems);
+    let docs = Documents::of(registry, "https://registry.test");
     for tool in registry.tools {
-        example(registry, tool, &mut problems);
+        if example(tool, &mut problems) {
+            llms::check(registry, tool, &docs, &mut problems);
+        }
         schemas::check_tool(tool, &mut problems);
     }
-    let docs = Documents::of(registry, "https://registry.test");
     views::check(registry, &docs, &mut problems);
     if problems.is_empty() {
         Ok(())
@@ -100,63 +100,15 @@ fn rules<B: ?Sized>(registry: &Registry<B>, problems: &mut Vec<String>) {
     }
 }
 
-/// The example parses as the input, and the router maps it back to itself.
-fn example<B: ?Sized>(registry: &Registry<B>, t: &'static ToolDef<B>, problems: &mut Vec<String>) {
+/// The example parses as the input; false when it is not a JSON object.
+fn example<B: ?Sized>(t: &ToolDef<B>, problems: &mut Vec<String>) -> bool {
     let example = t.example_input();
     if !example.is_object() {
         problems.push(format!("{}: the example is not a JSON object", t.name));
-        return;
+        return false;
     }
-    if let Err(e) = t.parse(example.clone()) {
+    if let Err(e) = t.parse(example) {
         problems.push(format!("{}: the example is not a valid input: {e}", t.name));
     }
-    let mut path = t.rest.path.to_owned();
-    let mut body = example.clone();
-    for p in t.rest.path_params {
-        let keys: &[&str] = match p.kind {
-            ParamKind::IdOrSlug => &["id", "slug"],
-            _ => std::slice::from_ref(&p.name),
-        };
-        let value = keys
-            .iter()
-            .find_map(|k| example.get(*k).map(|v| (*k, plain(v))));
-        let (key, value) = value.unwrap_or((p.name, p.example.to_owned()));
-        let segment = crate::text::path_segment(&value);
-        path = path.replace(&format!("{{{}}}", p.name), &segment);
-        if let Some(obj) = body.as_object_mut() {
-            obj.remove(key);
-        }
-    }
-    let Route::Tool(found, params) = route(registry.tools, t.rest.method.as_str(), &path) else {
-        problems.push(format!(
-            "{}: {} {path} reaches no tool",
-            t.name,
-            t.rest.method.as_str()
-        ));
-        return;
-    };
-    if found.name != t.name {
-        problems.push(format!("{}: {path} reaches {}", t.name, found.name));
-        return;
-    }
-    let query: Vec<(String, String)> = match t.rest.input {
-        RestInput::Query(ps) => ps
-            .iter()
-            .filter_map(|p| example.get(p.name).map(|v| (p.name.to_owned(), plain(v))))
-            .collect(),
-        RestInput::JsonBody => Vec::new(),
-    };
-    match build_input(found, &params, &query, body.to_string().as_bytes()) {
-        Ok(input) if input == example => {}
-        Ok(input) => problems.push(format!("{}: REST builds {input}, not the example", t.name)),
-        Err(e) => problems.push(format!(
-            "{}: REST refuses the example: {}",
-            t.name, e.message
-        )),
-    }
-}
-
-/// A JSON scalar as plain text (strings without quotes).
-fn plain(v: &Value) -> String {
-    v.as_str().map_or_else(|| v.to_string(), str::to_owned)
+    true
 }

@@ -203,3 +203,72 @@ fn a_utcp_template_off_the_rest_binding_fails() {
         ]
     );
 }
+
+fn llms_problems(d: &Documents) -> Vec<String> {
+    let mut out = Vec::new();
+    for t in REGISTRY.tools {
+        super::llms::check(&REGISTRY, t, d, &mut out);
+    }
+    out
+}
+
+/// Review 19c L1: the request that `llms.txt` shows goes through the router.
+#[test]
+fn an_llms_request_that_the_router_refuses_fails() {
+    assert_eq!(llms_problems(&docs()), Vec::<String>::new());
+    let changed = |from: &str, to: &str| {
+        let mut d = docs();
+        assert!(d.llms.contains(from), "{from}");
+        d.llms = d.llms.replace(from, to);
+        llms_problems(&d)
+    };
+    assert_eq!(
+        changed("api/v1/items/1'", "api/v1/items/2'"),
+        [
+            r#"get_item: the llms.txt request builds {"id":2}, not the example {"id":1}"#,
+            r#"rename_item: the llms.txt request builds {"id":2,"title":"Big hammer"}, not the example {"id":1,"title":"Big hammer"}"#
+        ]
+    );
+    assert_eq!(
+        changed(
+            r#"-d '{"title":"Big hammer"}'"#,
+            r#"-d '{"title":"Big hammer","slug":"x"}'"#
+        ),
+        [
+            r#"rename_item: the llms.txt request builds {"id":1,"slug":"x","title":"Big hammer"}, not the example {"id":1,"title":"Big hammer"}"#
+        ]
+    );
+    assert_eq!(
+        changed("api/v1/tags'", "api/v1/tag'"),
+        ["list_tags: llms.txt shows GET /api/v1/tag, which reaches no tool"]
+    );
+    assert_eq!(
+        changed(
+            "'https://registry.test/api/v1/tags'",
+            "https://registry.test/api/v1/tags;"
+        ),
+        ["list_tags: llms.txt has no curl line that the shell reads"]
+    );
+    assert_eq!(
+        changed(
+            "'https://registry.test/api/v1/tags'",
+            "'https://other.test/api/v1/tags'"
+        ),
+        ["list_tags: the llms.txt curl line is not a call on the origin"]
+    );
+}
+
+#[test]
+fn shell_words_reads_quotes_and_refuses_operators() {
+    let words = super::llms::shell_words(r#"curl 'it'\''s' "a \"b\" ${X}" c\ d ''"#);
+    assert_eq!(words.unwrap(), ["curl", "it's", r#"a "b" ${X}"#, "c d", ""]);
+    for line in [
+        "curl $(x)",
+        "curl a;b",
+        "curl 'open",
+        "curl a|b",
+        "curl `x`",
+    ] {
+        assert_eq!(super::llms::shell_words(line), None, "{line}");
+    }
+}

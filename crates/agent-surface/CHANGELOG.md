@@ -3,7 +3,7 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:02:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:26:40+09:00" }
 ---
 
 # Changelog
@@ -51,6 +51,15 @@ surface and made generic over the product backend.
   and percent-encodes path values (unreserved characters stay).
 - `testkit::check` also compares the output schema of OpenAPI, MCP and UTCP with the
   registry, and the UTCP method and URL with the REST binding.
+
+### Fixed (review 19c)
+
+- The OpenAPI and UTCP body of an `IdOrSlug` route has neither `id` nor `slug`, also
+  when the input requires one; the `llms.txt` example takes the `id` or `slug` of the
+  example into the path only. One rule (`Param::keys`) serves the views, the router
+  and `testkit`.
+- `testkit::check` sends the `curl` line of `llms.txt` through the router: it must
+  give back the example input.
 
 ### Documented (review 19b)
 
