@@ -3,9 +3,9 @@ type: Ticket
 title: "17 — rate-limit: limits per caller with a pluggable counter"
 description: A small crate with the rules for anonymous and token callers, the client address and one refusal, with the counter outside the crate.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:06:58+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:14:25+09:00" }
 ---
 
 # 17 — rate-limit: limits per caller with a pluggable counter
