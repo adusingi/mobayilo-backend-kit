@@ -1,6 +1,7 @@
 //! Settings from Worker variables and secrets. Every setting is checked
 //! here, once per request, and a bad one stops the request (fail closed).
 
+use forms::FormKeys;
 use mail_delivery::{Deployment, MailTransport};
 use passwordless_auth::ChallengeKeys;
 use worker::Env;
@@ -22,6 +23,12 @@ pub struct Config {
     pub keys: ChallengeKeys,
     /// The mail provider: ZeptoMail, Mailpit (development) or none.
     pub mail: MailTransport,
+    /// The keys of the contact form, derived from the same master key with
+    /// their own salt and labels.
+    pub forms: FormKeys,
+    /// Where the contact form sends its messages (`CONTACT_INBOX`), or
+    /// `None`: the form then sends nothing and says so.
+    pub contact_inbox: Option<String>,
 }
 
 /// Why the Worker cannot serve sign-in. It names the setting, never a value.
@@ -67,6 +74,12 @@ impl Config {
             .and_then(|hex| decode_hex::<32>(hex.trim()))
             .ok_or(ConfigError("AUTH_MASTER_KEY"))?;
         let keys = ChallengeKeys::new(&master).map_err(|_| ConfigError("AUTH_MASTER_KEY"))?;
+        let forms = FormKeys::new(&master).map_err(|_| ConfigError("AUTH_MASTER_KEY"))?;
+        let contact_inbox = match setting(env, "CONTACT_INBOX").filter(|v| !v.is_empty()) {
+            Some(inbox) if crate::mail::valid_recipient(&inbox) => Some(inbox),
+            Some(_) => return Err(ConfigError("CONTACT_INBOX")),
+            None => None,
+        };
         let deployment = deployment(setting(env, "APP_DEPLOYMENT").as_deref());
         let mail = MailTransport::from_vars(|name| setting(env, name), &app, deployment)
             .map_err(|_| ConfigError("mail settings"))?;
@@ -76,6 +89,8 @@ impl Config {
             origin,
             keys,
             mail,
+            forms,
+            contact_inbox,
         })
     }
 }

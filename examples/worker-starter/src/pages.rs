@@ -32,9 +32,14 @@ fn layout(brand: &str, title: &str, body: &str, script: &str) -> String {
          <title>{title} · {brand}</title><style>\
          body{{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;\
          color:#142139;line-height:1.5}}\
-         input,button{{font:inherit;padding:.5rem .75rem}}button{{cursor:pointer}}\
+         input,button,select,textarea{{font:inherit;padding:.5rem .75rem}}button{{cursor:pointer}}\
          .big{{font-size:1.5rem;font-weight:600;overflow-wrap:anywhere}}\
-         .note{{color:#53657c}}form{{margin:1rem 0}}\
+         .note{{color:#53657c}}form{{margin:1rem 0}}[hidden]{{display:none!important}}\
+         .contact-field{{margin:0 0 1rem}}.contact-label{{display:block;font-weight:600}}\
+         .contact-optional,.contact-hint{{color:#53657c;font-weight:400}}.contact-hint{{margin:.25rem 0}}\
+         .contact-error{{color:#a3121b;font-weight:600;margin:.25rem 0}}\
+         .contact-control{{box-sizing:border-box;width:100%}}\
+         [aria-invalid=true]{{outline:2px solid #a3121b}}.status{{padding:.75rem 1rem;border-left:4px solid #1f5fbf;background:#eef3fb}}\
          </style></head>\n<body><main><h1>{title}</h1>\n{body}\n</main>{script}</body></html>\n",
         brand = escape(brand),
         title = escape(title),
@@ -46,7 +51,8 @@ pub fn sign_in(brand: &str) -> String {
     let body = "<form method=\"post\" action=\"/sign-in\">\
         <label for=\"email\">Email address</label><br>\
         <input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email\" required> \
-        <button type=\"submit\">Send me a sign-in email</button></form>";
+        <button type=\"submit\">Send me a sign-in email</button></form>\
+        <p class=\"note\"><a href=\"/contact\">Contact us</a></p>";
     layout(brand, "Sign in", body, "")
 }
 
@@ -138,6 +144,16 @@ pub fn account(brand: &str, principal: &str, csrf: &str) -> String {
         escape(principal)
     );
     layout(brand, "Your account", &body, "")
+}
+
+/// The contact page: an optional status text above the form. `form` is
+/// the HTML of `forms::Form::html`, which escapes every value itself.
+pub fn contact(brand: &str, status: Option<&str>, form: &str) -> String {
+    let status = status.map_or(String::new(), |text| {
+        format!("<p class=\"status\" role=\"status\">{}</p>", escape(text))
+    });
+    let body = format!("{status}{form}<p class=\"note\"><a href=\"/\">Home</a></p>");
+    layout(brand, "Contact us", &body, "")
 }
 
 /// A short page with one message and a link home.

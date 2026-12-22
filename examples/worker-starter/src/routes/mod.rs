@@ -9,8 +9,10 @@
 //! | GET, POST | `/sign-in/link` | [`link`]: the confirm page and its `POST` |
 //! | GET | `/account` | [`session::account`]: the protected page |
 //! | POST | `/sign-out`, `/sign-out/everywhere` | [`session`] |
+//! | GET, POST | `/contact` | [`contact`]: the contact form and its send |
 
 mod code;
+mod contact;
 mod issue;
 mod link;
 mod session;
@@ -51,6 +53,8 @@ pub async fn handle(ctx: &Ctx, mut req: Request) -> Result<Response> {
         ("GET", "/account") => session::account(ctx, &req).await,
         ("POST", "/sign-out") => session::sign_out(ctx, &mut req, false).await,
         ("POST", "/sign-out/everywhere") => session::sign_out(ctx, &mut req, true).await,
+        ("GET", "/contact") => contact::get(ctx),
+        ("POST", "/contact") => contact::post(ctx, &mut req).await,
         _ => page(
             404,
             pages::notice(brand, "Not found", "This page does not exist."),

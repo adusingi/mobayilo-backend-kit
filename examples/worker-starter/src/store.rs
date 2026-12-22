@@ -21,7 +21,8 @@ const MIGRATION: &str = include_str!("../migrations/0002_passwordless_auth_0_3.s
 const MIGRATION_MATCHES_CRATE: () = assert!(ends_with(MIGRATION, sql::MIGRATION_0_3));
 const _: () = MIGRATION_MATCHES_CRATE;
 
-const fn ends_with(text: &str, suffix: &str) -> bool {
+/// Whether `text` ends with `suffix`, at build time.
+pub const fn ends_with(text: &str, suffix: &str) -> bool {
     let (text, suffix) = (text.as_bytes(), suffix.as_bytes());
     if suffix.len() > text.len() {
         return false;

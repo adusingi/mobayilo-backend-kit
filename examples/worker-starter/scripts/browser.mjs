@@ -1,4 +1,5 @@
-// The code flow and the link flow of the Worker in Chromium (Playwright).
+// The code flow, the link flow and the contact form of the Worker in Chromium
+// (Playwright); the contact form also with JavaScript off and the keyboard only.
 // Run by scripts/browser.sh, which starts the Worker and Mailpit and sets
 // ORIGIN and MAILPIT. Each check prints one line; the first failure stops.
 import { chromium } from "playwright";
@@ -109,11 +110,98 @@ async function refusedCode(browser) {
   await context.close();
 }
 
+// The ids of the elements that Tab reaches, from the top of the page, until `last`.
+async function tabOrder(page, last) {
+  const order = [];
+  for (let presses = 0; presses < 20; presses += 1) {
+    await page.keyboard.press("Tab");
+    const focused = await page.locator(":focus").first();
+    const id = (await focused.getAttribute("id")) ?? (await focused.getAttribute("name")) ?? (await focused.textContent());
+    order.push(id);
+    if (id === last) return order;
+  }
+  return order;
+}
+
+// Presses Enter on the focused button and waits until the answer page has loaded.
+async function pressEnter(page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === "POST"),
+    page.waitForNavigation({ waitUntil: "load" }),
+    page.keyboard.press("Enter"),
+  ]);
+  return response;
+}
+
+// The number of contact mails in Mailpit.
+async function inboxCount() {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const found = await (await fetch(`${mailpit}/api/v1/search?query=to:inbox@example.com`)).json();
+  return found.messages?.length ?? 0;
+}
+
+async function contactWithScript(browser) {
+  const { context, page, origins } = await profile(browser);
+  const before = await inboxCount();
+  const opened = await page.goto(`${origin}/contact`);
+  check("contact page Referrer-Policy", "strict-origin", opened.headers()["referrer-policy"]);
+  check("trap field is not visible", false, await page.locator("[name=extra_details]").isVisible());
+  await page.fill("#contact-name", "Browser Visitor");
+  await page.fill("#contact-email", "browser.visitor@example.com");
+  await page.fill("#contact-message", "Hello from the browser test, with JavaScript.");
+  await page.waitForTimeout(3_100);
+  check("contact POST", "200", await submit(page, "button[type=submit]"));
+  check("contact page says sent", true, (await page.content()).includes("Your message was sent"));
+  check("contact POST carries the origin", origin, origins.join(" "));
+  check("one contact mail more", before + 1, await inboxCount());
+  await context.close();
+}
+
+async function contactKeyboardOnly(browser) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false });
+  const page = await context.newPage();
+  const before = await inboxCount();
+  await page.goto(`${origin}/contact`);
+  const order = await tabOrder(page, "Send the message");
+  check("Tab reaches each field once and never the trap",
+    "contact-name contact-email contact-message Send the message", order.join(" "));
+  // Back to the first field, then type every value with the keyboard.
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Keyboard Visitor");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("keyboard.visitor@example.com");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Links: https://a.example, www.b.example and http://c.example.");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(3_100);
+  const refusal = await pressEnter(page);
+  check("three links: the form comes back", 422, refusal.status());
+  check("the focus is on the message without a script", "contact-message",
+    await page.locator(":focus").first().getAttribute("id"));
+  check("the error is tied to the field", "contact-message-hint contact-message-error",
+    await page.locator("#contact-message").getAttribute("aria-describedby"));
+  check("the error is shown", true, (await page.content()).includes("Use at most 2 links"));
+  check("nothing was sent", before, await inboxCount());
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Hello again, now without links.");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(3_100);
+  const sent = await pressEnter(page);
+  check("corrected message is sent", 200, sent.status());
+  check("the page says sent", true, (await page.content()).includes("Your message was sent"));
+  check("one contact mail more", before + 1, await inboxCount());
+  await context.close();
+}
+
 const browser = await chromium.launch();
 try {
   await codeFlow(browser);
   await linkFlow(browser);
   await refusedCode(browser);
+  await contactWithScript(browser);
+  await contactKeyboardOnly(browser);
   console.log(`All ${passed} browser checks passed (Chromium ${browser.version()}).`);
 } finally {
   await browser.close();
