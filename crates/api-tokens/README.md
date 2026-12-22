@@ -3,7 +3,7 @@ type: Guide
 title: api-tokens
 description: API keys for Rust and Cloudflare Workers — a readable prefix and 192 random bits, stored only as a SHA-256 digest, read from Authorization Bearer or X-API-Key, with the D1 and SQLite storage contract for create, find, touch, list, revoke and import.
 tags: [rust, auth, api-keys, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:03:06+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:33:15+09:00" }
 ---
 
 # api-tokens
@@ -45,8 +45,10 @@ no C compiler: the crypto is RustCrypto (`sha2`, `subtle`), and the random sourc
   when requests run at the same time.
 - **Import.** A digest that another system made with the same rule (SHA-256 of the full
   token text, stored as lower-case hex) is imported with `TokenDigest::from_hex`. A
-  second run changes nothing. The old tokens keep working when their prefix is the
-  prefix of the `TokenFormat`.
+  second run changes nothing. An old token keeps working only when it has exactly the
+  shape of the `TokenFormat`: its prefix, then exactly 32 base64url characters
+  (`A`–`Z`, `a`–`z`, `0`–`9`, `-`, `_`). Any other length or alphabet is refused before
+  the lookup, so such a token never signs in, even when its digest is imported.
 - **`now` must be Unix seconds**; milliseconds are refused (`LATEST_UNIX_SECONDS`).
 
 ## Use it in a Worker with D1
@@ -70,10 +72,20 @@ string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of number
    `let token = format.generate()?;` then
    `let batch = sql::create(app, principal, &token, name, CreateMode::AtMost(10), now)?;`
    (or `CreateMode::Replace` for one key per principal) and run `db.batch(batch)` as
-   **one** batch. Take `principal` from the session, never from the form. The last
-   result has one row (`id`): show `token.reveal()` once, with "Copy it now; it is not
-   shown again" and `Cache-Control: no-store`. No row: the limit is reached; show that,
-   and never show the token.
+   **one** batch. Take `principal` from the session, never from the form, as its
+   canonical value (see "What the host must do itself"). The last result has one row
+   (`id`): show `token.reveal()` once, with "Copy it now; it is not shown again" and
+   `Cache-Control: no-store`. No row: the limit is reached; show that, and never show
+   the token.
+
+   **An unknown outcome** (the batch failed, timed out, or its reply was lost): never
+   show the token, and do not retry with a new token. The batch can have been stored:
+   then the token is active, holds a slot of the limit, and nobody holds its text; each
+   automatic retry can add one more. Tell the owner that the key was maybe created,
+   and show the list (step 7): the owner revokes the key with that name and hint, then
+   creates a new one. A retry of the **same** batch does not help: if the first one was
+   stored, the unique digest makes the retry fail, so its error says "maybe stored, not
+   shown" too.
 5. **Check a request.** `let presented = format.from_headers(authorization, x_api_key)?;`
    with the raw header values. `Err`: 401. `Ok(None)`: no token (use the session, or
    401). `Ok(Some(p))`: `let find = sql::find_active(app, &p)?;` run `find.statement()`
@@ -88,11 +100,19 @@ string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of number
    now)?` with the `id` of the form and the `principal` of the session; one changed row
    means revoked. `sql::revoke_all(app, principal, now)?` revokes every token, for
    example when the account is closed or "sign out everywhere".
-9. **Import** (a one-time job). For each old row:
-   `sql::import(app, principal, &TokenDigest::from_hex(hex)?, &format.hint(shown)?,
-   name, created_at)?`, one statement each. `format.hint` takes the prefix and at most 4
-   characters, as the old system showed them (the prefix alone if it kept none). The job
-   can run again: a stored digest changes nothing.
+9. **Import** (a one-time job). Import only the rows that are **active** in the old
+   system: the import has no revoked state, so a revoked row would become active. Map
+   each old principal to the canonical principal of the session (the user id, or the
+   trimmed lower-case email address); a row with another spelling is a token that its
+   owner cannot list, revoke or end with "sign out everywhere". Import only tokens of
+   the exact shape of "Import" above; give the owners of other tokens new ones. For
+   each row: `sql::import(app, principal, &TokenDigest::from_hex(hex)?,
+   &format.hint(shown)?, name, created_at)?`, one statement each. `format.hint` takes
+   the prefix and at most 4 characters, as the old system showed them (the prefix alone
+   if it kept none). The job can run again: a stored digest changes nothing. A token
+   that the old system revokes after the import stays active here: stop revokes in the
+   old system during the switch, or revoke the row here with `sql::revoke` and the `id`
+   that the import returned.
 
 Every refusal of step 5 gives one reply: 401 with `WWW-Authenticate: Bearer
 error="invalid_token"` (RFC 6750) and one neutral message.
@@ -106,12 +126,19 @@ revoke against use, touches at the same time, and import twice.
 - Authenticate the owner (for example with `passwordless-auth`) before create, list and
   revoke; check the origin and the CSRF state of each form; take the principal from the
   session.
+- Use one canonical principal for each person, the same value in the session, the
+  create, the list, the revoke and the import. The crate compares it byte for byte:
+  `Person@Example.com` and `person@example.com` are two principals, and a revoke of one
+  leaves the tokens of the other active. Best is an opaque user id that never changes;
+  else the email address, trimmed and in lower case.
 - Run each statement as one unit and each batch as one D1 `batch` (or one SQLite
   transaction); never split the `Replace` batch.
 - Decide what a token may do (scopes, read or write) and check it on each route. The
   crate stores no scope.
 - Rate-limit requests per client and per token in front of the Worker. A wrong token
-  costs one lookup.
+  costs one lookup. With the `rate-limit` crate, give the result of `from_headers` to
+  `admit` as it is (its README, step 4): one parser then decides "token or not" for the
+  limit and for the authentication.
 - Log no token, no `Authorization` or `X-API-Key` header and no digest.
 - Delete old revoked rows if the table must stay small; the crate never deletes.
 
