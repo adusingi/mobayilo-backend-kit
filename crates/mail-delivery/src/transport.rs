@@ -6,6 +6,9 @@ use crate::{InvalidInput, MailConfig, MailpitConfig, Message, PreparedRequest};
 pub const ZEPTOMAIL_TOKEN_VAR: &str = "ZEPTOMAIL_SEND_MAIL_TOKEN";
 /// Settings name of the sender mailbox.
 pub const EMAIL_FROM_VAR: &str = "EMAIL_FROM";
+/// Settings name of the optional sender display name. When it is set, it
+/// must pass [`crate::MailConfig::with_sender_name`].
+pub const EMAIL_FROM_NAME_VAR: &str = "EMAIL_FROM_NAME";
 /// Settings name of the Mailpit base URL.
 pub const MAILPIT_URL_VAR: &str = "MAILPIT_URL";
 /// Settings name of the Mailpit switch: exactly `true` enables Mailpit,
@@ -54,6 +57,10 @@ impl MailTransport {
     ///    deployment that lost its token fails loudly.
     /// 4. Else [`MailTransport::NotConfigured`].
     ///
+    /// With a provider, `EMAIL_FROM_NAME` (optional) is the sender display
+    /// name; a value that is present but blank or invalid is
+    /// [`InvalidInput::SenderName`].
+    ///
     /// A setting that is present but invalid is an error, never a
     /// fall-through to the next provider.
     pub fn from_vars(
@@ -71,19 +78,30 @@ impl MailTransport {
             return Err(InvalidInput::MailpitInProduction);
         }
         let sender = present(EMAIL_FROM_VAR).filter(|value| !value.is_empty());
+        let name = present(EMAIL_FROM_NAME_VAR);
         if let Some(token) = present(ZEPTOMAIL_TOKEN_VAR) {
             let token = strip_prefix(&token);
             if token.is_empty() {
                 return Err(InvalidInput::Credential);
             }
             let sender = sender.ok_or(InvalidInput::Sender)?;
-            return MailConfig::new(token, sender, application_namespace).map(Self::ZeptoMail);
+            let config = MailConfig::new(token, sender, application_namespace)?;
+            return match name {
+                Some(name) => config.with_sender_name(name),
+                None => Ok(config),
+            }
+            .map(Self::ZeptoMail);
         }
         match (present(MAILPIT_URL_VAR), enabled) {
             (Some(url), _) if url.is_empty() => Err(InvalidInput::MailpitUrl),
             (Some(url), true) => {
                 let sender = sender.ok_or(InvalidInput::Sender)?;
-                MailpitConfig::new(&url, sender, application_namespace).map(Self::Mailpit)
+                let config = MailpitConfig::new(&url, sender, application_namespace)?;
+                match name {
+                    Some(name) => config.with_sender_name(name),
+                    None => Ok(config),
+                }
+                .map(Self::Mailpit)
             }
             (Some(_), false) => Err(InvalidInput::MailpitDisabled),
             (None, true) => Err(InvalidInput::MailpitUrl),

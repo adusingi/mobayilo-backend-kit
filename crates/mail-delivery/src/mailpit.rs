@@ -1,17 +1,20 @@
 //! Mailpit configuration and request body (development and tests only).
 
 use crate::endpoint::mailpit_send_url;
-use crate::request::{bounded_json, check_message, check_sender_namespace, client_reference};
+use crate::request::{
+    bounded_json, check_message, check_sender_name, check_sender_namespace, client_reference,
+};
 use crate::{InvalidInput, Message, PreparedRequest, Provider};
 use serde::Serialize;
 use std::fmt;
 
 /// A local Mailpit, reached over its HTTP send API (never SMTP). Only a
-/// loopback base URL is accepted. Its `Debug` hides the sender mailbox.
+/// loopback base URL is accepted. Its `Debug` hides the sender.
 #[derive(Clone)]
 pub struct MailpitConfig {
     send_url: String,
     sender: String,
+    sender_name: Option<String>,
     application_namespace: String,
 }
 
@@ -41,8 +44,16 @@ impl MailpitConfig {
         Ok(Self {
             send_url,
             sender,
+            sender_name: None,
             application_namespace,
         })
+    }
+
+    /// Sets the sender display name (`From.Name`). The error is
+    /// [`InvalidInput::SenderName`].
+    pub fn with_sender_name(mut self, name: impl Into<String>) -> Result<Self, InvalidInput> {
+        self.sender_name = Some(check_sender_name(name.into())?);
+        Ok(self)
     }
 
     /// Returns the send URL, `<base>/api/v1/send`.
@@ -52,14 +63,15 @@ impl MailpitConfig {
 
     /// Validates and serializes exactly one Mailpit request without I/O.
     pub fn prepare(&self, message: &Message) -> Result<PreparedRequest, InvalidInput> {
-        check_message(&self.sender, message)?;
+        let sender_name = self.sender_name.as_deref();
+        check_message(&self.sender, sender_name, message)?;
         let body = bounded_json(&RequestBody {
-            from: Address {
-                email: &self.sender,
-            },
-            to: [Address {
-                email: &message.recipient,
-            }],
+            from: Address::new(&self.sender, sender_name),
+            to: [Address::new(&message.recipient, None)],
+            reply_to: message
+                .reply_to
+                .as_deref()
+                .map(|mailbox| [Address::new(mailbox, None)]),
             subject: &message.subject,
             text: &message.text,
             html: message.html.as_deref(),
@@ -78,6 +90,14 @@ impl MailpitConfig {
 struct Address<'a> {
     #[serde(rename = "Email")]
     email: &'a str,
+    #[serde(rename = "Name", skip_serializing_if = "Option::is_none")]
+    name: Option<&'a str>,
+}
+
+impl<'a> Address<'a> {
+    fn new(email: &'a str, name: Option<&'a str>) -> Self {
+        Self { email, name }
+    }
 }
 
 #[derive(Serialize)]
@@ -86,6 +106,8 @@ struct RequestBody<'a> {
     from: Address<'a>,
     #[serde(rename = "To")]
     to: [Address<'a>; 1],
+    #[serde(rename = "ReplyTo", skip_serializing_if = "Option::is_none")]
+    reply_to: Option<[Address<'a>; 1]>,
     #[serde(rename = "Subject")]
     subject: &'a str,
     #[serde(rename = "Text")]
