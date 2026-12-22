@@ -111,18 +111,26 @@ pub(crate) fn check_field(field: &Field, typed: &str) -> Result<String, Problem>
     Ok(value)
 }
 
-/// The value as the HTML value sanitization does it: a text of many lines
-/// has its line breaks as `\n`; every other kind loses its line breaks.
-/// Then white space at both ends goes, and NUL characters go everywhere.
+/// The value as the HTML value sanitization does it, and stricter: a text
+/// of many lines has its line breaks as `\n` and loses NUL characters;
+/// every other kind loses every control character (also U+0085) and the
+/// line and paragraph separators U+2028 and U+2029, so a value of one line
+/// cannot start a new line where it is shown. Then white space at both
+/// ends goes.
 fn normalize(kind: Kind, typed: &str) -> String {
     let value: String = match kind {
-        Kind::Text => typed.replace("\r\n", "\n").replace('\r', "\n"),
-        _ => typed
-            .chars()
-            .filter(|c| !matches!(c, '\r' | '\n'))
-            .collect(),
+        Kind::Text => typed
+            .replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .replace('\0', ""),
+        _ => typed.chars().filter(|c| !one_line_break(*c)).collect(),
     };
-    value.replace('\0', "").trim().to_owned()
+    value.trim().to_owned()
+}
+
+/// A character that a field of one line never keeps.
+fn one_line_break(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
 }
 
 /// The address in lowercase, when `mail-delivery` accepts it as reply-to.

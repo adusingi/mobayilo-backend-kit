@@ -141,3 +141,37 @@ fn an_entry_can_be_filled_by_the_app() {
     let small = SMALL;
     assert_eq!(forms::Entry::new(&small).value("a"), Some(""));
 }
+
+#[test]
+fn one_line_fields_lose_every_control_and_line_separator() {
+    // A name that imitates a header line of the email.
+    let posted = post(NOW - 10, |f| {
+        set(
+            f,
+            "name",
+            "Uwase\u{2028}Subject: x\u{2029}\u{85}\u{1b}[2J\u{7f}\t\r\nBcc: y\u{0}",
+        );
+    });
+    let accepted = receive(&posted, NOW).unwrap_or_else(|r| panic!("{r:?}"));
+    assert_eq!(
+        accepted.values().get("name"),
+        Some("UwaseSubject: x[2JBcc: y")
+    );
+}
+
+#[test]
+fn a_text_keeps_its_line_breaks_and_loses_nul() {
+    let posted = body(&{
+        let mut fields = valid();
+        fields.push((STAMP_FIELD, stamp(&CONTACT, NOW - 10)));
+        fields
+    });
+    // A raw %00 in the urlencoded body, as a script sends it.
+    let mut text = String::from_utf8(posted).unwrap_or_default();
+    text = text.replace("Hello%2C", "Hel%00lo%2C%0D%0Atwo%0Dthree");
+    let accepted = receive(text.as_bytes(), NOW).unwrap_or_else(|r| panic!("{r:?}"));
+    assert_eq!(
+        accepted.values().get("message"),
+        Some("Hello,\ntwo\nthree I have a question about the kit.")
+    );
+}
