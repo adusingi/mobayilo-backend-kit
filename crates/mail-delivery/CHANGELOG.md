@@ -2,13 +2,24 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T23:04:25+09:00" }
 ---
 
 # Changelog
 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
+
+## 0.3.1 — 2026-12-22
+
+### Fixed
+
+- **A "Send Mail" token with Base64 padding is accepted.** `MailConfig::new` and
+  `MailTransport::from_vars` refused a token that ends with `=` or `==` with
+  `InvalidInput::Credential`, so a deployment with such a token sent no mail. Now one
+  or two `=` at the end are accepted, and the `Authorization` value holds the token
+  unchanged. `=` in any other place, three or more `=`, and every other byte that
+  0.3.0 refused stay refused. The README section "The token" gives the format.
 
 ## 0.3.0 — 2026-12-22
 

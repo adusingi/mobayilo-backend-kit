@@ -2,10 +2,11 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # mail-delivery
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 `mail-delivery` sends one transactional email over HTTP. It never uses SMTP.
 
@@ -66,11 +67,30 @@ the next provider.
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `ZEPTOMAIL_SEND_MAIL_TOKEN` | for ZeptoMail | The "Send Mail" token. A leading `Zoho-enczapikey ` is removed. Keep it in a secret store. |
+| `ZEPTOMAIL_SEND_MAIL_TOKEN` | for ZeptoMail | The "Send Mail" token. A leading `Zoho-enczapikey ` is removed. Format: see "The token" below. Keep it in a secret store. |
 | `EMAIL_FROM` | yes, for both | Sender mailbox, verified in the ZeptoMail account. Canonical lowercase. |
 | `EMAIL_FROM_NAME` | no | Sender display name, for example the product name. 1 to 80 bytes, no space at either end, and the rule for display text (see "Security notes"). Empty or only white space counts as absent (Compose files pass empty values); any other invalid value is an error (`InvalidInput::SenderName`). |
 | `MAILPIT_URL` | for Mailpit | Mailpit base URL, for example `http://127.0.0.1:8025`. Host must be `127.0.0.1`, `[::1]` or `localhost`. |
 | `MAILPIT_ENABLED` | for Mailpit | Exactly `true` enables Mailpit (development only); `false` or unset disables it. Any other value is an error. |
+
+### The token
+
+Paste the "Send Mail" token as ZeptoMail shows it, with or without the
+leading `Zoho-enczapikey `. Spaces and line breaks at either end are removed.
+The token itself can have:
+
+- 16 to 512 bytes in total;
+- ASCII letters, digits and `_ - . + /`;
+- at the end, one or two `=` (Base64 padding).
+
+`InvalidInput::Credential` means that `ZEPTOMAIL_SEND_MAIL_TOKEN` is present
+but does not have this format: it is empty or blank, too short or too long,
+it has `=` that is not padding at the end (in the middle, or three or more),
+or it has another character, for example a space or a line break inside it,
+quotes around it, a control character or a non-ASCII character. The check
+runs before any request, so ZeptoMail gets nothing. Copy the token again from
+the ZeptoMail account, without quotes, and redeploy. The error names the
+setting only; it never shows the token.
 
 ## Reply-to and sender name
 

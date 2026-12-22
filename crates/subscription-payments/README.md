@@ -3,10 +3,11 @@ type: Guide
 title: subscription-payments
 description: Monthly Stripe subscriptions for Rust and Cloudflare Workers — verify first, decide on a fresh lookup, store one guarded row per subscription in D1 or SQLite, and one access rule.
 tags: [rust, payments, stripe, subscriptions, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:08+09:00" }
 ---
 
 # subscription-payments
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 Checkout for one monthly price, the customer and billing-portal requests, and the
 webhook lifecycle. It is pure (no HTTP, no database dependency) and builds for

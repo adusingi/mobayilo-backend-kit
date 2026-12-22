@@ -3,10 +3,11 @@ type: Guide
 title: topup-payments
 description: One-time Stripe Checkout top-ups for Rust and Cloudflare Workers, with the D1 and SQLite storage contract that credits a payment at most once and takes the credit back on a refund or dispute.
 tags: [rust, payments, stripe, credits, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:47:28+09:00" }
 ---
 
 # topup-payments
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 A customer buys a pack of credits with Stripe Checkout. This crate prepares the
 purchase row and the exact Checkout request, chooses the only safe next step, and

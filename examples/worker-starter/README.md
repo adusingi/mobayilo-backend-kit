@@ -3,10 +3,11 @@ type: Guide
 title: "worker-starter"
 description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
 tags: [rust, cloudflare-workers, d1, auth, mail, example]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:08:24+09:00" }
 ---
 
 # worker-starter
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 A Cloudflare Worker in Rust that uses the crates of this repository together. It is the
 integration test of the crates and the start for a new product: copy this folder.

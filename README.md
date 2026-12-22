@@ -3,10 +3,11 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # mobayilo-backend-kit
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 Open-source Rust building blocks from Mobayilo: sign-in, email and payments. The same
 code runs on Cloudflare Workers and on any Rust server.
@@ -15,7 +16,7 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** release `v0.3.0` (earlier: `v0.2.0`, `v0.1.0`). Supported databases:
+**Status:** release `v0.3.1` (earlier: `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
 Cloudflare D1 and SQLite.
 PostgreSQL support is the next work.
 
@@ -37,13 +38,16 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.3.0" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.3.1" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
 
 ## Upgrade from 0.2.0
+
+Use 0.3.1, not 0.3.0: 0.3.1 also accepts a ZeptoMail token that ends with `=`. From
+0.3.0 to 0.3.1 nothing else changes.
 
 These changes can break a build or a deployment; each crate's `CHANGELOG.md` has the
 steps:
