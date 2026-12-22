@@ -139,3 +139,28 @@ fn unicode_brand_is_text_not_markup() {
     assert!(email.text.starts_with("Sign in to Café \"Example\"\n"));
     assert!(email.html.contains("Café &quot;Example&quot;"));
 }
+
+#[test]
+fn a_brand_with_bidi_zero_width_or_separator_characters_is_refused() {
+    let refused = [
+        '\u{2028}', '\u{2029}', '\u{200B}', '\u{FEFF}', '\u{202A}', '\u{202B}', '\u{202C}',
+        '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
+    ];
+    for c in refused {
+        let name = format!("A{c}B");
+        let mut value = input("https://example.test/login");
+        value.brand.name = &name;
+        assert!(both_refuse(value), "U+{:04X}", u32::from(c));
+    }
+    // Joiners, direction marks and emoji sequences are real text.
+    for name in [
+        "می\u{200C}خواهم",
+        "Acme \u{200E}(EN)",
+        "שלום \u{200F}Acme",
+        "Team \u{1F469}\u{200D}\u{1F4BB}",
+    ] {
+        let mut value = input("https://example.test/login");
+        value.brand.name = name;
+        assert!(render(value).is_ok(), "{name}");
+    }
+}

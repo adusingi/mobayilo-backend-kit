@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-email
 description: The text and HTML of the passwordless sign-in email, with the link and a six-digit code or with the link only; bounded input checks and HTML escaping, no I/O.
 tags: [rust, auth, email, passwordless, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:05+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:35:37+09:00" }
 ---
 
 # passwordless-email
@@ -21,8 +21,10 @@ Both renderers have the same checks, the same look and the same escaping:
 - The origin is `https`, with no path or query. The link is `https` on that origin,
   with no user info and no fragment. Both are at most 2 048 bytes
   (`MAX_URL_BYTES`), with no space, control character or backslash.
-- The brand name is not blank, at most 80 bytes (`MAX_BRAND_BYTES`), with no control
-  character. The accent colour is six hexadecimal digits.
+- The brand name is not blank, at most 80 bytes (`MAX_BRAND_BYTES`), and it follows the
+  one rule for display text: no control character, no line or paragraph separator (U+2028, U+2029), no zero-width space (U+200B), no byte order mark (U+FEFF), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069). The joiners U+200C and U+200D and the marks
+  U+200E and U+200F stay, because real languages and emoji sequences need them. The
+  accent colour is six hexadecimal digits.
 - The lifetime is 1 to 3 600 seconds (`MAX_EXPIRES_SECONDS`). The code is six ASCII
   digits; leading zeros count.
 - Every caller value in the HTML is escaped (`& < > " '`). The HTML has no script,
@@ -79,8 +81,10 @@ The crate builds for `wasm32-unknown-unknown`. Its only dependency is `url`.
 
 1. **The email is a bearer credential.** Anyone who can read the mailbox (forwarding,
    a shared inbox, a mail scanner) can use the link and the code until they expire.
-2. **The brand name is shown as it is given.** Control characters are refused, but
-   look-alike characters are not. Do not take the brand from user input.
+2. **The brand name is shown as it is given.** The characters of the display-text rule
+   are refused, but look-alike characters are not, and `<`, `@` and quotes are not
+   either: the brand is escaped in the HTML, and the subject goes in a JSON field of
+   the mail API. Do not take the brand from user input.
 3. **Mail clients differ.** The HTML uses inline styles only. It was not checked in
    every mail client; the plain-text body has the same content.
 4. **English only**, one look. A different text or look needs a change of the crate.
