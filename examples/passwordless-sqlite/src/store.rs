@@ -141,7 +141,7 @@ pub async fn issue_challenge(
 /// Runs the issue batch as a D1 `batch` does (one transaction, no branch)
 /// and returns the `with_code` values of step 1. A challenge count that
 /// does not follow step 1 is an error.
-async fn issue_batch(
+pub(crate) async fn issue_batch(
     pool: &SqlitePool,
     batch: &[Statement<'_>; 3],
 ) -> Result<Vec<i64>, StorageError> {

@@ -127,3 +127,60 @@ async fn the_send_log_holds_no_network_text() {
     .unwrap();
     assert_eq!(found, 1, "one row, with a 32-byte digest and no text");
 }
+
+/// Review 20, L3: a host with no network passes the client digest as the
+/// network digest. The network count then equals the client count, so with
+/// the defaults (50 a day per client, 200 per network) the client limit
+/// always refuses first, and other clients are not touched.
+#[tokio::test]
+async fn l3_the_client_digest_as_network_never_binds_before_the_client_limit() {
+    use passwordless_auth::sql::{self, SendSubject};
+    use passwordless_auth::{SendDecision, issue};
+    let fixture = Fixture::new("network-none").await;
+    let send = |client: &str, address: &str, index: i64| {
+        let (pool, key) = (fixture.first.clone(), keys());
+        let (client, address) = (client.to_owned(), format!("{address}@example.com"));
+        async move {
+            let at = 1_000_000 + (index / 10) * 3_601;
+            let new = issue(
+                &key,
+                ChallengePolicy::default(),
+                "app-a",
+                &address,
+                "sign-in",
+                at,
+            );
+            let new = new.unwrap();
+            let address = key.limit_subject("app-a", "address", &address);
+            let client = key.limit_subject("app-a", "client", &client);
+            let subject = SendSubject {
+                limits: SendLimits::default(),
+                address_digest: &address,
+                client_digest: &client,
+                network_digest: &client,
+            };
+            let rows =
+                crate::store::issue_batch(&pool, &sql::issue(new.record(), &subject, None)).await;
+            match new.decide(rows.as_deref()) {
+                SendDecision::Send(_) => None,
+                SendDecision::Refuse(refusal) => Some(refusal),
+            }
+        }
+    };
+    // Five clients, 51 requests each over six hours: each sends its 50, and
+    // together 250, above the 200 of one network (a constant would stop at 200).
+    for client in 0..5 {
+        let mut sent = 0;
+        for index in 0..51 {
+            let address = format!("c{client}-{index}");
+            match send(&format!("client:203.0.113.{client}"), &address, index).await {
+                None => sent += 1,
+                Some(refusal) => assert_eq!(refusal, SendRefusal::LimitReached),
+            }
+        }
+        assert_eq!(
+            sent, 50,
+            "client {client}: the client limit of a day refuses the 51st"
+        );
+    }
+}
