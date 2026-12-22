@@ -3,9 +3,9 @@ type: Ticket
 title: "19 — Independent review and release 0.2.0"
 description: A fresh agent attacks the new crates, the fixes get a second review, and the owner approves the tag.
 x-wayfinder-type: task
-x-wayfinder-status: open
+x-wayfinder-status: claimed
 x-wayfinder-blocked-by: ["15", "16", "17", "18"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T09:51:50+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T11:37:47+09:00" }
 ---
 
 # 19 — Independent review and release 0.2.0
@@ -20,7 +20,15 @@ Part of [the map](../map.md).
 
 ## Done when
 
-- [ ] The reviews are in `reviews/`, each with a verdict
-- [ ] No open finding above Low; the open Low findings are in "Risks you accept"
+- [x] The reviews are in `reviews/`, each with a verdict
+- [x] No open finding above Low; the open Low findings are in "Risks you accept"
 - [ ] CI is green on GitHub for the release commit
 - [ ] The owner accepted each new crate
+
+## Outcome
+
+- Reviews 19a and 19b, their fixes, recheck 19c by another agent (verdict: release all crates) and the fixes of its three Low findings are in `reviews/`.
+- Version 0.2.0 is prepared: versions, CHANGELOGs, README with "Upgrade from 0.1.0".
+- CTO review of the release commit: all gates (435 tests), both conformance scripts and the starter end-to-end test (43 of 43) pass locally.
+- Open: the push, CI on GitHub, the acceptance of the owner and the tag `v0.2.0`.
+- Not verified: a deployed Worker, D1 in the cloud, a real email.

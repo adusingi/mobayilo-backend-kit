@@ -2,7 +2,7 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:35:37+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
@@ -10,7 +10,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:35:37+09:00" 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
 
-## Unreleased
+## 0.2.0 — 2026-12-22
 
 ### Added
 
@@ -23,8 +23,9 @@ Semantic Versioning; releases are git tags of this repository.
   below.
 - One rule for display text, the sender name and the subject (review 19a, L4): no
   control character, U+2028, U+2029, U+200B, U+FEFF, and no bidi embedding, override
-  or isolate (U+202A to U+202E, U+2066 to U+2069). U+200C, U+200D, U+200E and U+200F
-  stay.
+  or isolate (U+202A to U+202E, U+2066 to U+2069); review 19c L3 added U+00AD, U+061C,
+  U+180E and U+2060 to U+2064. U+200C, U+200D, U+200E and U+200F stay. The rule is a
+  list, not a look-alike check.
 - `InvalidInput::ReplyTo` and `InvalidInput::SenderName`. A `match` on `InvalidInput`
   without a wildcard arm must add them.
 - README sections "Reply-to and sender name", "What the host must do itself" and
@@ -39,9 +40,10 @@ Semantic Versioning; releases are git tags of this repository.
   invalid value (for example a line break, or more than 80 bytes) is now
   `InvalidInput::SenderName`, so a deployment that already set such a value gets no
   mail transport after the update. Check the value before you update.
-- `Message::new` refuses a subject with U+2028, U+2029, U+200B, U+FEFF or a bidi
-  embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069); before, it
-  refused only control characters (review 19a, L4).
+- `Message::new` refuses a subject with U+2028, U+2029, U+00AD, U+061C, U+180E,
+  U+200B, U+2060 to U+2064, U+FEFF or a bidi embedding, override or isolate (U+202A to
+  U+202E, U+2066 to U+2069); before, it refused only control characters (reviews 19a
+  L4 and 19c L3).
 
 ## 0.1.0 — 2026-12-22
 

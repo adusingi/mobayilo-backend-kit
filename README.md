@@ -3,7 +3,7 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:26:24+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:50+09:00" }
 ---
 
 # mobayilo-backend-kit
@@ -15,7 +15,8 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** first release, tag `v0.1.0`. Supported databases: Cloudflare D1 and SQLite.
+**Status:** release `v0.2.0` (the first release was `v0.1.0`). Supported databases:
+Cloudflare D1 and SQLite.
 PostgreSQL support is the next work.
 
 ## Crates
@@ -36,11 +37,34 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.1.0" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.2.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
+
+## Upgrade from 0.1.0
+
+`api-tokens`, `rate-limit` and `agent-surface` are new. `passwordless-auth`,
+`stripe-protocol`, `topup-payments` and `subscription-payments` have no code change.
+These changes can break a build or a deployment:
+
+- **`mail-delivery`:** `InvalidInput` has two new variants, `ReplyTo` and
+  `SenderName`. A `match` on it without a wildcard arm does not compile until you add
+  them.
+- **`mail-delivery`:** `MailTransport::from_vars` now reads `EMAIL_FROM_NAME`. An empty
+  value counts as absent, but an invalid one (a line break, more than 80 bytes, or a
+  character that the display rule refuses) gives `InvalidInput::SenderName`, so the
+  deployment has no mail transport. Check the value before you deploy.
+- **`mail-delivery`:** `Message::new` refuses a subject that 0.1.0 accepted: one with a
+  line or paragraph separator, an invisible character (for example U+200B or U+00AD),
+  or a bidi control. **`passwordless-email`** refuses a brand name with the same
+  characters. See the rule in the README of each crate.
+- **`examples/worker-starter`:** the client key of the send limits is now
+  `client:<address>`, so the send limit of each client starts again from zero once
+  after the update.
+
+Each crate's `CHANGELOG.md` has the full list.
 
 ## Databases
 

@@ -113,6 +113,18 @@ pub struct Param {
     pub example: &'static str,
 }
 
+impl Param {
+    /// The input fields that this parameter fills: `id` and `slug` for
+    /// [`ParamKind::IdOrSlug`], else its name. Every view and the router
+    /// read this one rule.
+    pub(crate) fn keys(&self) -> &[&'static str] {
+        match self.kind {
+            ParamKind::IdOrSlug => &["id", "slug"],
+            ParamKind::Text | ParamKind::Integer => std::slice::from_ref(&self.name),
+        }
+    }
+}
+
 /// Where the tool input of a REST call comes from, besides the path parameters.
 #[derive(Debug, Clone, Copy)]
 pub enum RestInput {

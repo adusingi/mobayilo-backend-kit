@@ -3,12 +3,12 @@ type: Changelog
 title: api-tokens changelog
 description: Changes of the api-tokens crate, newest first.
 tags: [rust, auth, api-keys, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:33:26+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
 
-## Unreleased (planned for 0.2.0)
+## 0.2.0 — 2026-12-22
 
 First version (ticket 16).
 

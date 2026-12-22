@@ -3,10 +3,14 @@ type: Changelog
 title: topup-payments changelog
 description: Changes of the topup-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
+
+## 0.2.0 — 2026-12-22
+
+No change; the same code as 0.1.0, released with the workspace.
 
 ## 0.1.0 — 2026-12-22
 

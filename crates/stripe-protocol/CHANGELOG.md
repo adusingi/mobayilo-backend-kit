@@ -3,10 +3,15 @@ type: Changelog
 title: stripe-protocol changelog
 description: Changes of the stripe-protocol crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
+
+## 0.2.0 — 2026-12-22
+
+No code change; the same API as 0.1.0. One intra-doc link in the documentation of
+`lookup` now names `crate::VerifiedTopupEvent`.
 
 ## 0.1.0 — 2026-12-22
 

@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-email
 description: The text and HTML of the passwordless sign-in email, with the link and a six-digit code or with the link only; bounded input checks and HTML escaping, no I/O.
 tags: [rust, auth, email, passwordless, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:35:37+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:28:59+09:00" }
 ---
 
 # passwordless-email
@@ -22,9 +22,11 @@ Both renderers have the same checks, the same look and the same escaping:
   with no user info and no fragment. Both are at most 2 048 bytes
   (`MAX_URL_BYTES`), with no space, control character or backslash.
 - The brand name is not blank, at most 80 bytes (`MAX_BRAND_BYTES`), and it follows the
-  one rule for display text: no control character, no line or paragraph separator (U+2028, U+2029), no zero-width space (U+200B), no byte order mark (U+FEFF), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069). The joiners U+200C and U+200D and the marks
+  one rule for display text: no control character, no line or paragraph separator (U+2028, U+2029), no invisible character (the soft hyphen U+00AD, U+180E, the zero-width space U+200B, the word joiner and invisible operators U+2060 to U+2064, the byte order mark U+FEFF), no Arabic letter mark (U+061C), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069). The joiners U+200C and U+200D and the marks
   U+200E and U+200F stay, because real languages and emoji sequences need them. The
-  accent colour is six hexadecimal digits.
+  rule is a list, not a look-alike check: it does not catch every character that looks
+  like another one (a Cyrillic letter for a Latin one, another space). The accent
+  colour is six hexadecimal digits.
 - The lifetime is 1 to 3 600 seconds (`MAX_EXPIRES_SECONDS`). The code is six ASCII
   digits; leading zeros count.
 - Every caller value in the HTML is escaped (`& < > " '`). The HTML has no script,

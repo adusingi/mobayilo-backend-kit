@@ -86,7 +86,7 @@ fn insert(input: &mut Map<String, Value>, param: &Param, raw: &str) -> Result<()
         ParamKind::IdOrSlug => {
             // The path names the record: an `id` or `slug` from the body
             // could name another one.
-            if let Some(key) = ["id", "slug"].into_iter().find(|k| input.contains_key(*k)) {
+            if let Some(key) = param.keys().iter().find(|k| input.contains_key(**k)) {
                 return Err(ToolError::invalid(format!(
                     "{key} comes from the path; leave id and slug out of the body"
                 )));

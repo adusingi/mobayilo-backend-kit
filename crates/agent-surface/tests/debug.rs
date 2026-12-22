@@ -15,12 +15,13 @@ fn a_request_shows_header_and_query_names_only() {
     let req = Request::new(
         "POST",
         ORIGIN,
-        &format!("/api/v1/items?limit=2&access_token={SECRET}"),
+        &format!("/api/v1/items?{SECRET}&limit=2&access_token={SECRET}&a=1&{SECRET}"),
     )
     .with_header("Authorization", &format!("Bearer {SECRET}"))
     .with_header("X-API-Key", SECRET)
     .with_header("Cookie", &format!("session={SECRET}"))
     .with_body(format!(r#"{{"token":"{SECRET}"}}"#));
+    // A query part without `=` can be a bare token (review 19c L2).
     let text = format!("{req:?}");
     assert!(!text.contains("SECRET"), "{text}");
     for shown in [

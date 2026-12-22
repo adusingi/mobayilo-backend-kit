@@ -20,9 +20,10 @@ pub struct TokenHelp {
     /// Where and how to get a token, in one or two sentences.
     pub how: &'static str,
     /// The variable that holds the token in a UTCP client and in the
-    /// `curl` examples of `llms.txt`, for example `EXAMPLE_TOKEN`. Use a
-    /// shell variable name (`A-Z`, `0-9`, `_`): the `curl` lines read it
-    /// as `${EXAMPLE_TOKEN}` inside double quotes.
+    /// `curl` examples of `llms.txt`, for example `EXAMPLE_TOKEN`. A shell
+    /// variable name (ASCII letters, digits and `_`, not a digit first), as
+    /// the `curl` lines read it as `${EXAMPLE_TOKEN}` inside double quotes;
+    /// `testkit::check` refuses another one.
     pub variable: &'static str,
     /// The `WWW-Authenticate` value of a 401 for a token tool that was
     /// called without a credential, for example `Bearer realm="example"`.

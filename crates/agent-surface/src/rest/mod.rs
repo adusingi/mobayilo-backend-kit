@@ -6,7 +6,10 @@
 //! tool's responses carry no CORS header, so a page on another origin cannot
 //! read them.
 
+mod example;
 mod route;
+
+pub(crate) use example::example_request;
 
 pub(crate) use route::too_large;
 pub use route::{Route, build_input, route};
