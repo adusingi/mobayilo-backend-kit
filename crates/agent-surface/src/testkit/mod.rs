@@ -120,9 +120,8 @@ fn example<B: ?Sized>(registry: &Registry<B>, t: &'static ToolDef<B>, problems: 
             .iter()
             .find_map(|k| example.get(*k).map(|v| (*k, plain(v))));
         let (key, value) = value.unwrap_or((p.name, p.example.to_owned()));
-        let segment =
-            percent_encoding::utf8_percent_encode(&value, percent_encoding::NON_ALPHANUMERIC);
-        path = path.replace(&format!("{{{}}}", p.name), &segment.to_string());
+        let segment = crate::text::path_segment(&value);
+        path = path.replace(&format!("{{{}}}", p.name), &segment);
         if let Some(obj) = body.as_object_mut() {
             obj.remove(key);
         }

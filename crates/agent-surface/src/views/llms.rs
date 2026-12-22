@@ -1,6 +1,11 @@
 //! `llms.txt`: a plain-text guide for agents (llmstxt.org layout: H1,
 //! blockquote summary, details, H2 link lists), generated from the
 //! registry so that a new tool appears by itself.
+//!
+//! Every command line is safe shell: each word that holds registry text or
+//! the origin is single-quoted ([`shell_word`]), and path values are
+//! percent-encoded ([`path_segment`]). The token header stays in double
+//! quotes, so that the shell reads the token variable.
 
 use std::fmt::Write;
 
@@ -10,6 +15,7 @@ use crate::binding::{Access, Method, RestInput};
 use crate::http::MAX_BODY_BYTES;
 use crate::mcp::PROTOCOL_VERSIONS;
 use crate::registry::Registry;
+use crate::text::{path_segment, shell_word};
 use crate::tool::ToolDef;
 
 pub(super) fn guide<B: ?Sized>(registry: &Registry<B>, origin: &str) -> String {
@@ -34,11 +40,11 @@ fn write_guide<B: ?Sized>(
         out,
         "- [MCP server]({origin}{}): Streamable HTTP, stateless, JSON responses. \
          Protocol versions {}. Add it to Claude Code with \
-         `claude mcp add --transport http {} {origin}{}`.",
+         `claude mcp add --transport http {} {}`.",
         p.mcp,
         PROTOCOL_VERSIONS.join(", "),
-        s.name,
-        p.mcp
+        shell_word(s.name),
+        shell_word(&format!("{origin}{}", p.mcp))
     )?;
     writeln!(
         out,
@@ -104,7 +110,7 @@ fn write_tool<B: ?Sized>(
         let value = example
             .get(p.name)
             .map_or_else(|| p.example.to_owned(), plain);
-        path = path.replace(&format!("{{{}}}", p.name), &value);
+        path = path.replace(&format!("{{{}}}", p.name), &path_segment(&value));
         if let Some(obj) = body.as_object_mut() {
             obj.remove(p.name);
         }
@@ -125,7 +131,12 @@ fn write_tool<B: ?Sized>(
     };
     let curl = match tool.rest.input {
         RestInput::JsonBody => {
-            format!("curl -s{method} '{url}'{auth} -H 'content-type: application/json' -d '{body}'")
+            format!(
+                "curl -s{method} {}{auth} -H {} -d {}",
+                shell_word(&url),
+                shell_word("content-type: application/json"),
+                shell_word(&body.to_string())
+            )
         }
         RestInput::Query(params) => {
             let pairs: Vec<(&str, String)> = params
@@ -136,7 +147,10 @@ fn write_tool<B: ?Sized>(
                 .extend_pairs(pairs)
                 .finish();
             let sep = if query.is_empty() { "" } else { "?" };
-            format!("curl -s{method} '{url}{sep}{query}'{auth}")
+            format!(
+                "curl -s{method} {}{auth}",
+                shell_word(&format!("{url}{sep}{query}"))
+            )
         }
     };
     let access = if token { "needs a token" } else { "public" };
