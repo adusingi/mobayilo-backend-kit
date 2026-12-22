@@ -26,6 +26,11 @@ jobs:
       - name: Install ikarita
         if: steps.cache.outputs.cache-hit != 'true'
         run: cargo install ikarita --locked --version "$IKARITA_VERSION"
+      # `ikarita check` runs `cargo metadata` with the version of rust-toolchain.toml,
+      # which the runner does not have. RUSTUP_TOOLCHAIN (stable, for the install of
+      # ikarita) must not win here.
+      - name: Install the Rust toolchain of the repository
+        run: env -u RUSTUP_TOOLCHAIN rustup toolchain install
       - name: Check the map and the descriptions
         env:
           IKARITA_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
