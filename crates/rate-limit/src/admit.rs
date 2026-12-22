@@ -1,0 +1,134 @@
+//! The order of the checks of one request, the counter port and the
+//! outcomes.
+
+use crate::key::{ClientKey, Key, TokenKey};
+use crate::level::{Level, Levels, OnFailure};
+
+/// What a counter answers for one call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Count {
+    /// The key is within the limit of the level; the call was counted.
+    Within,
+    /// The key is over the limit of the level.
+    Over,
+    /// The counter did not answer (a missing binding, a runtime error).
+    /// The adapter logs the cause; the level decides ([`OnFailure`]).
+    Failed,
+}
+
+/// Counts one key at one level: the port to the host's counter, for
+/// example the Cloudflare rate-limit binding (see the README).
+#[expect(
+    async_fn_in_trait,
+    reason = "Workers futures are not Send; a host with a Send counter keeps Send, \
+              because `admit` is generic over the concrete counter"
+)]
+pub trait Counter {
+    /// Counts `key` at `level` and tells whether it is within the limit.
+    async fn count(&self, level: &Level, key: Key<'_>) -> Count;
+}
+
+/// A request that may continue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Admitted<T> {
+    /// No token was presented.
+    Anonymous,
+    /// The token was found; the value that the lookup gave with it.
+    Token(T),
+}
+
+/// A request that must stop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Denied<E> {
+    /// Over a limit, or a counter failure at a level that refuses: answer
+    /// `429 Too Many Requests` with `Retry-After`.
+    Limited(Refusal),
+    /// A token was presented and the host did not find it: answer
+    /// `401 Unauthorized`.
+    UnknownToken,
+    /// The token lookup failed; the host's own error.
+    Lookup(E),
+}
+
+/// A refusal for a limit.
+///
+/// The counter tells only "within" or "over", so there is no "remaining"
+/// number and no exact reset time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Refusal {
+    level: &'static str,
+    retry_after: u32,
+}
+
+impl Refusal {
+    /// The name of the level that refused.
+    #[must_use]
+    pub const fn level(&self) -> &'static str {
+        self.level
+    }
+
+    /// The seconds for the `Retry-After` header: the period of the level,
+    /// the longest wait until a new period starts.
+    #[must_use]
+    pub const fn retry_after_secs(&self) -> u32 {
+        self.retry_after
+    }
+}
+
+/// Runs the checks of one request in this order:
+///
+/// 1. `client` at `levels.outer`. A refusal stops here: `lookup` does not
+///    run, so a refused request costs no database read.
+/// 2. `token` is `None`: `client` at `levels.anonymous`.
+/// 3. `token` is `Some(text)`: `lookup(text)`. `Ok(Some((key, value)))`:
+///    `key` at `levels.token`, then [`Admitted::Token`] with `value`.
+///    `Ok(None)`: [`Denied::UnknownToken`]; the anonymous level is never
+///    used for a presented token. `Err(e)`: [`Denied::Lookup`].
+///
+/// A [`Count::Failed`] continues or refuses as the level says
+/// ([`OnFailure`]).
+///
+/// # Errors
+///
+/// [`Denied`] when the request must stop.
+pub async fn admit<C, T, E, L>(
+    counter: &C,
+    levels: &Levels,
+    client: &ClientKey,
+    token: Option<&str>,
+    lookup: L,
+) -> Result<Admitted<T>, Denied<E>>
+where
+    C: Counter + ?Sized,
+    L: AsyncFnOnce(&str) -> Result<Option<(TokenKey, T)>, E>,
+{
+    check(counter, &levels.outer, Key::Client(client)).await?;
+    let Some(text) = token else {
+        check(counter, &levels.anonymous, Key::Client(client)).await?;
+        return Ok(Admitted::Anonymous);
+    };
+    let Some((key, value)) = lookup(text).await.map_err(Denied::Lookup)? else {
+        return Err(Denied::UnknownToken);
+    };
+    check(counter, &levels.token, Key::Token(&key)).await?;
+    Ok(Admitted::Token(value))
+}
+
+/// Counts `key` at `level`; `Err` when the request must stop.
+async fn check<C, E>(counter: &C, level: &Level, key: Key<'_>) -> Result<(), Denied<E>>
+where
+    C: Counter + ?Sized,
+{
+    let refused = match counter.count(level, key).await {
+        Count::Within => false,
+        Count::Over => true,
+        Count::Failed => level.on_failure() == OnFailure::Refuse,
+    };
+    if refused {
+        return Err(Denied::Limited(Refusal {
+            level: level.name(),
+            retry_after: level.period().seconds(),
+        }));
+    }
+    Ok(())
+}
