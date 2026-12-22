@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Site prepared for `v0.2.0` (not deployed): `api-tokens`, `rate-limit` and `agent-surface` released with their own pages; `passwordless-email` and `mail-delivery` pages describe the 0.2.0 changes. Deploy only after the tag `v0.2.0` exists.
 - Site for `kit.mobayilo.com` in `site/`: home and one page per released crate, built by `site/build.py` (Python standard library) from the READMEs, the CHANGELOGs, the reviews and the starter README; a Worker with static assets only. CI job `site` builds it, checks every internal link and runs the wrangler dry run. Not deployed yet.
 - The Low findings of recheck 19c are fixed and version 0.2.0 is prepared. CTO review: all gates, conformance scripts and the starter end-to-end test pass. The push and the tag wait for the owner.
 - Recheck 19c (fresh agent, all fixes and the crates together): every old finding is closed or accepted as decided; no Critical, High or Medium; 3 Low. Verdict: release all crates. The Low findings are fixed before the tag.

@@ -13,7 +13,7 @@ AREAS = [
          "line": "Sign-in by email with a 6-digit code and a link, sessions and sign-out."},
         {"name": "passwordless-email", "status": "released",
          "line": "The sign-in email, with the code and the link or with the link only."},
-        {"name": "api-tokens", "status": "progress",
+        {"name": "api-tokens", "status": "released",
          "line": "API keys with a readable prefix, stored only as a digest."},
     ]},
     {"name": "Messaging", "key": "@", "note": "Mail out.", "crates": [
@@ -29,11 +29,11 @@ AREAS = [
          "line": "Monthly subscriptions: decide on a fresh lookup, one access rule."},
     ]},
     {"name": "Traffic", "key": "≤", "note": "How much, how often.", "crates": [
-        {"name": "rate-limit", "status": "progress",
+        {"name": "rate-limit", "status": "released",
          "line": "Rate limits per caller; the counter is the host's, for example the Cloudflare binding."},
     ]},
     {"name": "Agents", "key": ">_", "note": "Tools for AI agents.", "crates": [
-        {"name": "agent-surface", "status": "progress",
+        {"name": "agent-surface", "status": "released",
          "line": "One tool registry for REST, OpenAPI, MCP, UTCP, an A2A card and llms.txt."},
     ]},
     {"name": "Forms", "key": "[ ]", "note": "Input from people.", "crates": [
