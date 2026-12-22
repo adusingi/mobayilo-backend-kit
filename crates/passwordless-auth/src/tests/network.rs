@@ -51,3 +51,17 @@ fn the_network_count_is_in_the_where_of_the_insert_and_records_the_network() {
             .contains("ALTER TABLE passwordless_sends ADD COLUMN network_digest BLOB")
     );
 }
+
+#[test]
+fn h1_the_two_code_counts_cannot_use_the_app_wide_code_index() {
+    // Review 20, H1: the unary `+` keeps SQLite from `passwordless_sends_codes`
+    // in the counts per address and per principal; the app-wide count keeps it.
+    for count in [
+        "WHERE app = ?1 AND address_digest = ?2 AND +with_code = 1 AND sent_at > ?4 - 86400",
+        "WHERE app = ?1 AND principal_digest = ?6 AND +with_code = 1 AND sent_at > ?4 - 86400",
+        "WHERE app = ?1 AND with_code = 1 AND sent_at > ?4 - 3600",
+    ] {
+        assert!(sql::RECORD_SEND.contains(count), "{count}");
+    }
+    assert_eq!(sql::RECORD_SEND.matches("+with_code").count(), 2);
+}

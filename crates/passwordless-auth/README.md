@@ -101,7 +101,9 @@ D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `se
    0.1.0 or 0.2.0: keep its migration as it is and add `sql::MIGRATION_0_3` as the next
    migration; apply it before the Worker of 0.3.0 serves requests (`SCHEMA` on an old
    table fails, and the send statement then fails closed). The migration keeps every
-   row; old sends count for no network.
+   row; old sends count for no network. After the migrations a host may run `PRAGMA optimize` (the D1
+   documentation advises it after a new index); the send statement does not need the
+   statistics: each of its counts has its own index also without them.
 2. **Keys.** A random 32-byte master key as a Worker secret, one per app. Build
    `ChallengeKeys::new(&master)` per request.
 3. **Time.** Every `now` is Unix **seconds**: on a Worker
@@ -237,9 +239,11 @@ These risks remain after the final review (review 12) and its fixes.
    most about 0.12 accounts a day on average (see the bounds). Use
    `CodePolicy::LinkOnly` if that is too much.
 2. **An attack turns codes off for everyone, for as long as it runs.** About 1 000
-   code mails in an hour use the app ration (about 100 clients and 334 addresses);
-   about 480 clients and 8 000 addresses a day keep it used up. One IPv6 /48 gives
-   65 536 clients, and a sign-up form gives the addresses for free. Meanwhile every
+   code mails in an hour use the app ration (about 100 clients and 334 addresses, in
+   at least 5 networks); about 480 clients and 8 000 addresses a day, in at least 120
+   networks, keep it used up. Since 0.3.0 one network (an IPv6 /48, or one IPv4
+   address) causes at most 200 emails a day, so the attack needs 120 networks a day,
+   not one /48 with its 65 536 clients. A sign-up form gives the addresses for free. Meanwhile every
    user gets a link-only email. The link still signs them in, but users whose mail
    scanner submits the confirm form cannot sign in until the attack stops.
 3. **Mail bombing and lockout.** About 50 requests from 5 or more clients block new
@@ -273,7 +277,8 @@ These risks remain after the final review (review 12) and its fixes.
     `MAX_COOKIE_HEADER_BYTES` and the confirm `POST` is refused. Either can sign the
     victim out or stop the sign-in until those challenges end.
 
-11. **One client can stop the sign-in emails of its whole network for a day.** With the
+11. **An attacker with four /64 clients of one /48 can stop the sign-in emails of that
+    whole /48 for a day.** One client cannot: it sends at most 50 a day. With the
     defaults (10 an hour and 50 a day per client, 200 a day per network) an attacker
     with 4 /64 clients of one /48 uses the 200 emails in 5 hours, and with 20 of them
     in one hour (20 · 10). Then every other user of that /48 gets no sign-in email
@@ -285,8 +290,9 @@ These risks remain after the final review (review 12) and its fixes.
     neutral reply as for every limit, so it does not say which limit refused, and
     shows no address. It shows one number: a client of the network that sends until
     it is refused learns how many sign-in emails the network caused in the last 24
-    hours (200 minus its own), at the cost of up to 200 requests. A host with users
-    on shared /48 networks sets `with_network_per_day` higher.
+    hours, but only when that count is 150 to 200 (one client sends at most 50 a day;
+    k clients learn any count of at least 200 − 50 · k). A host with users on shared
+    /48 networks sets `with_network_per_day` higher.
 
 ## Build, test, size
 

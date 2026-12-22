@@ -1,6 +1,9 @@
-//! The query plan of the send limit (`RECORD_SEND`, the statement that
-//! changed in 0.3.0) uses an index for every count, also with 1 000 000
-//! rows of other networks and the statistics of `ANALYZE`.
+//! The query plan of the send limit (`RECORD_SEND`) gives each of its nine
+//! counts its own index, with 1 000 000 rows of other networks of which
+//! about 24 000 carry a code (the app ration, full for a day), with and
+//! without the statistics of `ANALYZE` (D1 runs no `ANALYZE` by itself).
+//! Review 20, H1: without statistics the two code counts per address and per
+//! principal used the app-wide code index and read all its rows.
 
 use super::limits::Sent;
 use super::network::from_network;
@@ -29,8 +32,64 @@ async fn plan(pool: &SqlitePool, statement: &Statement<'_>) -> Vec<String> {
         .collect()
 }
 
+/// The index of each count: subquery number (SQLite numbers the three of
+/// the `with_code` value 1 to 3, then the six of the `WHERE` 4 to 9) and
+/// the indexes that may serve it.
+const EXPECTED: [(u32, &[&str]); 9] = [
+    (1, &["passwordless_sends_address"]),
+    (2, &["passwordless_sends_principal"]),
+    (3, &["passwordless_sends_codes"]),
+    (
+        4,
+        &["passwordless_sends_address", "passwordless_sends_client"],
+    ),
+    (
+        5,
+        &["passwordless_sends_address", "passwordless_sends_client"],
+    ),
+    (6, &["passwordless_sends_client"]),
+    (7, &["passwordless_sends_client"]),
+    (8, &["passwordless_sends_address"]),
+    (9, &["passwordless_sends_network"]),
+];
+
+/// (subquery number, index name) for each `SCALAR SUBQUERY n` of the plan.
+fn indexes(lines: &[String]) -> Vec<(u32, String)> {
+    let mut found = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let Some(number) = line.strip_prefix("SCALAR SUBQUERY ") else {
+            continue;
+        };
+        let search = lines.get(index + 1).map_or("", String::as_str);
+        let name = search
+            .split(" INDEX ")
+            .nth(1)
+            .and_then(|rest| rest.split(' ').next())
+            .unwrap_or(search);
+        found.push((number.parse().unwrap(), name.to_owned()));
+    }
+    found.sort();
+    found
+}
+
+fn assert_each_count_has_its_index(lines: &[String], when: &str) {
+    let found = indexes(lines);
+    assert_eq!(found.len(), 9, "{when}: {lines:?}");
+    for ((number, allowed), (seen, name)) in EXPECTED.iter().zip(&found) {
+        assert_eq!(number, seen, "{when}: {lines:?}");
+        assert!(
+            allowed.contains(&name.as_str()),
+            "{when}, count {number}: {name}"
+        );
+    }
+    for line in lines {
+        let scans = line.starts_with("SCAN") && line != "SCAN CONSTANT ROW";
+        assert!(!scans, "{when}: {lines:?}");
+    }
+}
+
 #[tokio::test]
-async fn every_count_of_the_send_limit_uses_an_index_with_a_million_other_rows() {
+async fn every_count_of_the_send_limit_uses_its_own_index_with_a_million_other_rows() {
     let fixture = Fixture::new("plans").await;
     let pool = &fixture.first;
     // A bulk insert is faster without the indexes; SCHEMA makes them again.
@@ -48,19 +107,19 @@ async fn every_count_of_the_send_limit_uses_an_index_with_a_million_other_rows()
             .await
             .unwrap();
     }
+    // One row in 41 carries a code: about 24 400 in the day, 1 000 an hour.
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000000) \
          INSERT INTO passwordless_sends (app, address_digest, client_digest, principal_digest, \
          sent_at, challenge_id, with_code, network_digest) \
          SELECT 'app-a', randomblob(32), randomblob(32), randomblob(32), ?1 - (i % 86400), \
-         'other-' || i, 0, randomblob(32) FROM n",
+         'other-' || i, i % 41 = 0, randomblob(32) FROM n",
     )
     .bind(NOW)
     .execute(pool)
     .await
     .unwrap();
     sqlx::raw_sql(sql::SCHEMA).execute(pool).await.unwrap();
-    sqlx::query("ANALYZE").execute(pool).await.unwrap();
     let key = keys();
     let new = issue(
         &key,
@@ -79,23 +138,10 @@ async fn every_count_of_the_send_limit_uses_an_index_with_a_million_other_rows()
         client_digest: &client,
         network_digest: &network,
     };
-    let lines = plan(pool, &sql::issue(new.record(), &send, None)[0]).await;
-    let searches = lines
-        .iter()
-        .filter(|line| line.starts_with("SEARCH passwordless_sends USING"));
-    assert_eq!(searches.count(), 9, "one per count: {lines:?}");
-    assert!(
-        lines.iter().any(|line| line.contains(
-            "INDEX passwordless_sends_network (app=? AND network_digest=? AND sent_at>?)"
-        )),
-        "{lines:?}"
-    );
-    for line in &lines {
-        assert!(
-            !line.starts_with("SCAN") || line == "SCAN CONSTANT ROW",
-            "{lines:?}"
-        );
-    }
+    let record_send = &sql::issue(new.record(), &send, None)[0];
+    assert_each_count_has_its_index(&plan(pool, record_send).await, "no statistics");
+    sqlx::query("ANALYZE").execute(pool).await.unwrap();
+    assert_each_count_has_its_index(&plan(pool, record_send).await, "ANALYZE");
     let started = std::time::Instant::now();
     let sent = from_network(
         pool,
@@ -105,7 +151,7 @@ async fn every_count_of_the_send_limit_uses_an_index_with_a_million_other_rows()
         NOW,
     )
     .await;
-    assert_eq!(sent, Sent::Code);
+    assert!(!matches!(sent, Sent::Refused(_)), "{sent:?}");
     assert!(
         started.elapsed() < Duration::from_secs(1),
         "{:?}",

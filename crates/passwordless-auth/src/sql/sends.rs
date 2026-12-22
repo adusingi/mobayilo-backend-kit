@@ -17,14 +17,21 @@ use crate::{ChallengeRecord, Error, SendLimits};
 /// network per day. With [`crate::CodePolicy::LinkOnly`]
 /// the builder binds 0 for `?11` and `?13`, so no send carries a code.
 /// Returns `with_code`: no row means "refuse"; see [`crate::IssuedChallenge::decide`].
+///
+/// The unary `+` in `+with_code = 1` of the two code counts per address and
+/// per principal keeps SQLite from the index `passwordless_sends_codes`
+/// there (review 20, H1): without statistics (D1 runs no `ANALYZE` by
+/// itself) it ties with the address and principal indexes, and SQLite took
+/// it, so each send read every code mail of the app in the last day. The
+/// app-wide count keeps that index.
 pub const RECORD_SEND: &str = "INSERT INTO passwordless_sends \
 (app, address_digest, client_digest, principal_digest, sent_at, challenge_id, with_code, \
 network_digest) \
 SELECT ?1, ?2, ?3, ?6, ?4, ?5, \
 (SELECT count(*) FROM passwordless_sends WHERE app = ?1 AND address_digest = ?2 \
-AND with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
+AND +with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
 AND (SELECT count(*) FROM passwordless_sends WHERE app = ?1 AND principal_digest = ?6 \
-AND with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
+AND +with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
 AND (SELECT count(*) FROM passwordless_sends WHERE app = ?1 \
 AND with_code = 1 AND sent_at > ?4 - 3600) < ?13, ?14 \
 WHERE (SELECT count(*) FROM passwordless_sends \
