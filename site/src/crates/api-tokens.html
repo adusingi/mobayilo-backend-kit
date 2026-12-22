@@ -1,35 +1,35 @@
 <!-- title: api-tokens: API keys for Rust and Cloudflare Workers
-description: API keys with a readable prefix and 192 random bits, stored only as a SHA-256 digest, read from Authorization Bearer or X-API-Key, with the D1 and SQLite contract to create, find, touch, list, revoke and import. -->
+description: Give your users API keys, stored safely. Each key has a readable prefix and 192 random bits, and only its SHA-256 digest is stored. The crate gives your app the SQL to create, check, list, revoke and import keys on D1 and SQLite. -->
 <p class="d-crumb"><a href="/#areas">Crates</a> › Identity</p>
 <h1>api-tokens <span class="badge badge-rel">{{tag}}</span></h1>
-<p class="d-lede">API keys for scripts, agents and other programs that call an API for a user. A token looks like <code>app_live_</code> and 32 base64url characters. The crate makes and checks tokens, reads them from the request headers, and gives the exact SQL; your app runs the SQL.</p>
+<p class="d-lede">Give your users API keys, stored safely. Scripts, AI agents and other programs use a key to call your API for a user. A key (a token) looks like <code>app_live_</code> and 32 base64url characters. The crate makes and checks tokens, reads them from the request headers and writes the SQL. Your app runs the SQL.</p>
 
 <h2 id="what"><a href="#what">1. What it does</a></h2>
 <ul class="d-list">
-<li><strong>192 random bits.</strong> A new token is the prefix and 24 random bytes in base64url, no padding: exactly 32 characters.</li>
-<li><strong>Only the digest is stored:</strong> SHA-256 of the full token text, as a 32-byte BLOB. This is safe only because the token is random. Never store a password this way.</li>
-<li><strong>Shape first.</strong> Anything that is not the prefix and exactly 32 base64url characters is refused before a hash or a lookup. The digest of the found row is compared again with <code>subtle</code>.</li>
-<li><strong>One token per request.</strong> <code>Authorization: Bearer</code> and <code>X-API-Key</code> are read; two different tokens in one request are refused.</li>
-<li><strong>Shown once.</strong> <code>NewToken</code> has no <code>Debug</code>, <code>Display</code>, <code>Clone</code> or serialization; only <code>reveal</code> gives the text. No error holds a token, a digest, a principal or a bound value.</li>
-<li><strong>Limits that hold under load.</strong> The limit of active tokens is counted inside the insert. <code>Replace</code> inserts the new token and revokes the older ones in one batch, only while the newest active token is the one that the owner saw.</li>
-<li><strong>Revoke is scoped</strong> to the id and the principal. A revoked token is never found.</li>
+<li><strong>192 random bits.</strong> A new token is the prefix and 24 random bytes in base64url, with no padding: exactly 32 characters.</li>
+<li><strong>Only the digest is stored:</strong> the SHA-256 of the full token text, as a 32-byte BLOB. This is safe only because the token is random. Never store a password this way.</li>
+<li><strong>The shape is checked first.</strong> Anything that is not the prefix and exactly 32 base64url characters is refused before any hash or lookup. The digest of the row that is found is compared again with <code>subtle</code>.</li>
+<li><strong>One token per request.</strong> The crate reads <code>Authorization: Bearer</code> and <code>X-API-Key</code>. It refuses two different tokens in one request.</li>
+<li><strong>Shown once.</strong> <code>NewToken</code> has no <code>Debug</code>, <code>Display</code>, <code>Clone</code> or serialization. Only <code>reveal</code> gives the text. No error contains a token, a digest, a user id or a SQL value.</li>
+<li><strong>Limits that hold under load.</strong> The insert itself counts the active tokens against the limit. <code>Replace</code> adds the new token and revokes the older ones in one batch. It does this only if the newest active token is still the one that the owner saw.</li>
+<li><strong>Revoke needs the id and the user.</strong> A revoked token is never found again.</li>
 <li><strong>"Last used"</strong> costs at most one write an hour (<code>TouchInterval</code>).</li>
-<li><strong>Import</strong> of digests from another system with the same rule (<code>TokenDigest::from_hex</code>). A second run changes nothing.</li>
+<li><strong>Import</strong> digests from another system that uses the same rule (<code>TokenDigest::from_hex</code>). A second run changes nothing.</li>
 </ul>
-<p>The crate is pure and builds for <code>wasm32-unknown-unknown</code>: RustCrypto (<code>sha2</code>, <code>subtle</code>) and <code>getrandom</code>.</p>
+<p>The crate does not call the network or the database. It builds for <code>wasm32-unknown-unknown</code>, with RustCrypto (<code>sha2</code>, <code>subtle</code>) and <code>getrandom</code>.</p>
 <!-- install -->
 <h2 id="use"><a href="#use">3. Use it</a></h2>
-<p>D1 has no interactive transaction: each statement or <code>batch</code> is one atomic unit. The <code>sql</code> module has every statement as a constant and a builder that returns it with its parameters. The D1 adapter is the one of <a href="/crates/passwordless-auth/">passwordless-auth</a>. The steps of the README, in short:</p>
+<p>D1 has no interactive transaction. Each statement or <code>batch</code> runs as one unit. The <code>sql</code> module has each statement as a constant, and a builder that returns it with its values. On D1, use the same function as for <a href="/crates/passwordless-auth/">passwordless-auth</a>. The steps of the README, in short:</p>
 <ol class="d-steps">
 <li><strong>Schema.</strong> Put <code>sql::SCHEMA</code> in a D1 migration.</li>
-<li><strong>Format.</strong> <code>TokenFormat::new("app_live_")?</code> once per app. Never change the prefix.</li>
-<li><strong>Time.</strong> Every <code>now</code> is Unix seconds; milliseconds are refused.</li>
-<li><strong>Create.</strong> <code>format.generate()?</code>, then <code>sql::create(..)</code> as one batch. Show <code>token.reveal()</code> once, with <code>Cache-Control: no-store</code>. On an unknown outcome never show the token and never retry with a new one.</li>
-<li><strong>Check a request.</strong> <code>format.from_headers(authorization, x_api_key)?</code>, then <code>sql::find_active</code> as one statement, then <code>find.accepted(row)?</code>.</li>
-<li><strong>Touch</strong> after the reply, with <code>ctx.wait_until</code>.</li>
-<li><strong>List</strong> shows the hint, never a digest.</li>
-<li><strong>Revoke</strong> with the id of the form and the principal of the session; <code>revoke_all</code> for "sign out everywhere".</li>
-<li><strong>Import</strong> only the active rows of the old system, mapped to the canonical principal.</li>
+<li><strong>Format.</strong> Call <code>TokenFormat::new("app_live_")?</code> once per app. Never change the prefix.</li>
+<li><strong>Time.</strong> Give every <code>now</code> in Unix seconds. A time in milliseconds is refused.</li>
+<li><strong>Create.</strong> Call <code>format.generate()?</code>, then run <code>sql::create(..)</code> as one batch. Show <code>token.reveal()</code> once, with <code>Cache-Control: no-store</code>. If you do not know whether the batch succeeded, never show the token and never try again with a new one.</li>
+<li><strong>Check a request.</strong> Call <code>format.from_headers(authorization, x_api_key)?</code>, run <code>sql::find_active</code> as one statement, then call <code>find.accepted(row)?</code>.</li>
+<li><strong>Update "last used"</strong> after the reply, with <code>ctx.wait_until</code>.</li>
+<li><strong>List</strong> the tokens with their hint. Never show a digest.</li>
+<li><strong>Revoke</strong> with the id from the form and the user of the session. Use <code>revoke_all</code> for "sign out everywhere".</li>
+<li><strong>Import</strong> only the active rows of the old system, each with the one user id that your app uses.</li>
 </ol>
 <figure class="code" aria-label="Check a request">
 <div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">check a request, abridged from the README</span></div>
@@ -40,19 +40,19 @@ description: API keys with a readable prefix and 192 random bits, stored only as
 <span class="k">let</span> active = find.accepted(row)?;
 <span class="c">// act for active.principal()</span></code></pre>
 </figure>
-<div class="callout"><strong>One canonical principal.</strong><p>The crate compares the principal byte for byte. Use one value per person in the session, the create, the list, the revoke and the import: an opaque user id, or the email address trimmed and in lower case.</p></div>
-<p>Every refusal answers 401 with <code>WWW-Authenticate: Bearer error="invalid_token"</code>. With <a href="/crates/rate-limit/">rate-limit</a>, give the result of <code>from_headers</code> to <code>admit</code> as it is. The full steps are in the <a href="{{repo}}/blob/main/crates/api-tokens/README.md">README</a>.</p>
+<div class="callout"><strong>One user id for each person.</strong><p>The crate compares the user id (the principal) byte for byte. Use the same value for a person in the session, the create, the list, the revoke and the import: an opaque user id, or the email address trimmed and in lower case.</p></div>
+<p>Answer every refusal with 401 and <code>WWW-Authenticate: Bearer error="invalid_token"</code>. With <a href="/crates/rate-limit/">rate-limit</a>, give the result of <code>from_headers</code> to <code>admit</code> as it is. The full steps are in the <a href="{{repo}}/blob/main/crates/api-tokens/README.md">README</a>.</p>
 
 <h2 id="measure"><a href="#measure">4. Measurements</a></h2>
-<p>A <code>cdylib</code> that calls every builder is 64 KB raw, 23 KB gzip as Wasm, against 0.3 KB for an empty one (local, release with LTO, 2026-12-22). Most of it is <code>std</code> code that a Worker build already has. The size inside a Worker and the CPU time on a deployed Worker are not measured yet.</p>
+<p>A <code>cdylib</code> that calls every builder is 64 KB raw, 23 KB gzip as Wasm. An empty one is 0.3 KB (local machine, release build with LTO, 2026-12-22). Most of the size is <code>std</code> code that a Worker build already has. We have not measured the size inside a Worker or the CPU time on a deployed Worker yet.</p>
 
 <h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
 <ol class="d-steps d-risks">
-<li><strong>A request that found its token just before a revoke finishes.</strong> A revoke protects the requests that start after it commits.</li>
-<li><strong>A token is a bearer credential</strong> until it is revoked. It has no expiry.</li>
-<li><strong>A plain SHA-256 is safe only for random tokens.</strong> An imported digest is as strong as the token that the other system made.</li>
-<li><strong>An import can pass the limit</strong> of active tokens.</li>
-<li><strong>A digest is unique in the whole table.</strong> An import of a stored digest changes nothing; the job must report it.</li>
+<li><strong>A request that found its token just before a revoke still finishes.</strong> A revoke protects the requests that start after it is saved.</li>
+<li><strong>Anyone who has a token can use it</strong> until it is revoked. A token does not expire.</li>
+<li><strong>A plain SHA-256 is safe only for random tokens.</strong> An imported digest is only as strong as the token that the other system made.</li>
+<li><strong>An import can go over the limit</strong> of active tokens.</li>
+<li><strong>A digest is unique in the whole table.</strong> An import of a digest that is already stored changes nothing. Your import job must report it.</li>
 <li><strong>The hint shows 24 of the 192 bits.</strong> The other 168 bits still cannot be guessed.</li>
-<li><strong>"Last used" is approximate:</strong> within one <code>TouchInterval</code>, from the Worker's clock.</li>
+<li><strong>"Last used" is approximate:</strong> it is correct to within one <code>TouchInterval</code>, and it uses the clock of the Worker.</li>
 </ol>

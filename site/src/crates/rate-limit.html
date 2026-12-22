@@ -1,29 +1,29 @@
-<!-- title: rate-limit: rate limits per caller for Rust and Cloudflare Workers
-description: Decides which key is counted at which level and in which order; the host counts, for example with the Cloudflare rate-limit binding. IPv6 cut to /64, one 429 answer, no token text in the crate. -->
+<!-- title: rate-limit: limit the requests of each user or app, for Rust and Cloudflare Workers
+description: Limit how many requests each user or app can make. The crate decides what to count and in which order. Your app counts, for example with the Cloudflare rate-limit binding. -->
 <p class="d-crumb"><a href="/#areas">Crates</a> › Traffic</p>
 <h1>rate-limit <span class="badge badge-rel">{{tag}}</span></h1>
-<p class="d-lede">Rate limits per caller. The crate decides which key is counted at which level, and in which order. The count itself is outside the crate: your app gives a <code>Counter</code>, for example a few lines over the Cloudflare rate-limit binding.</p>
+<p class="d-lede">Limit how many requests each user or app can make. The crate decides which key to count at which level, and in which order. Your app does the counting: it gives a <code>Counter</code>, for example a few lines of code over the Cloudflare rate-limit binding.</p>
 
 <h2 id="what"><a href="#what">1. What it does</a></h2>
 <ul class="d-list">
-<li><strong>One order, in one function.</strong> <code>admit</code> counts the client at the outer level first, so a refused request costs no database read. Without a token it counts the anonymous level. With a token it runs your lookup: a found token counts at the token level; a token that is not found, or is malformed, is <code>Denied::UnknownToken</code> (401), never the anonymous level.</li>
-<li><strong>No token text in the crate.</strong> <code>admit</code> takes the result of your parser, for example <code>TokenFormat::from_headers</code> of <a href="/crates/api-tokens/">api-tokens</a>.</li>
-<li><strong>Client keys.</strong> IPv4 stays as it is; IPv6 is cut to its /64 in canonical text; IPv4 inside IPv6 is the IPv4 key. A missing or invalid address gives the one shared key <code>client:unknown</code>.</li>
-<li><strong>Network keys.</strong> <code>NetworkKey</code> cuts IPv6 to its /48 and keeps IPv4 whole, for a limit of a whole network.</li>
-<li><strong>Kinds never share a counter:</strong> <code>client:</code> and <code>token:</code> keys.</li>
-<li><strong>A counter failure is your choice per level:</strong> <code>OnFailure::Allow</code> or <code>Refuse</code>, with no default.</li>
-<li><strong>One refusal:</strong> the level name and the seconds for <code>Retry-After</code>.</li>
+<li><strong>One order, in one function.</strong> <code>admit</code> first counts the client at the outer level, so a refused request costs no database read. Without a token, it counts at the anonymous level. With a token, it runs your lookup. A token that is found counts at the token level. A token that is not found, or is malformed, gets <code>Denied::UnknownToken</code> (401). It never falls back to the anonymous level.</li>
+<li><strong>The crate never sees the token text.</strong> <code>admit</code> takes the result of your parser, for example <code>TokenFormat::from_headers</code> of <a href="/crates/api-tokens/">api-tokens</a>.</li>
+<li><strong>Client keys.</strong> An IPv4 address stays as it is. An IPv6 address is cut to its /64, in canonical text. An IPv4 address inside IPv6 gives the IPv4 key. A missing or invalid address gives the one shared key <code>client:unknown</code>.</li>
+<li><strong>Network keys.</strong> For a limit on a whole network, <code>NetworkKey</code> cuts IPv6 to its /48 and keeps IPv4 whole.</li>
+<li><strong>Clients and tokens never share a counter:</strong> their keys start with <code>client:</code> and <code>token:</code>.</li>
+<li><strong>You choose what happens when the counter fails,</strong> for each level: <code>OnFailure::Allow</code> or <code>Refuse</code>. There is no default.</li>
+<li><strong>One refusal:</strong> the name of the level and the seconds for <code>Retry-After</code>.</li>
 </ul>
-<p>Why the binding: no database write and no extra network call per request. A D1 write per request uses the daily row writes of the Workers Free plan. The cost: the count is approximate and separate per Cloudflare location. Exact limits, such as sign-in emails, stay in SQL in <a href="/crates/passwordless-auth/">passwordless-auth</a>. The crate is pure, has no dependency, and builds for <code>wasm32-unknown-unknown</code>.</p>
+<p>Why the binding: it needs no database write and no extra network call for each request. A D1 write for each request uses up the daily row writes of the Workers Free plan. The cost: the count is approximate, and each Cloudflare location counts on its own. Exact limits, such as the limits on sign-in emails, stay in SQL in <a href="/crates/passwordless-auth/">passwordless-auth</a>. The crate does not call the network or a database, has no dependency, and builds for <code>wasm32-unknown-unknown</code>.</p>
 <!-- install -->
 <h2 id="use"><a href="#use">3. Use it</a></h2>
 <ol class="d-steps">
-<li><strong>Bindings.</strong> One rate-limit binding per level in <code>wrangler.jsonc</code>, each with its own <code>namespace_id</code>.</li>
-<li><strong>Levels.</strong> The same names, limits and periods as a <code>const</code>, with <code>OnFailure</code> for each level.</li>
-<li><strong>Adapter.</strong> A <code>Counter</code> over the bindings that logs the level name only, never the key.</li>
-<li><strong>Each request.</strong> Give the parse result of <code>from_headers</code> to <code>admit</code> as it is, and run the token lookup only inside its closure.</li>
+<li><strong>Bindings.</strong> Add one rate-limit binding for each level in <code>wrangler.jsonc</code>, each with its own <code>namespace_id</code>.</li>
+<li><strong>Levels.</strong> Write the same names, limits and periods as a <code>const</code>, with <code>OnFailure</code> for each level.</li>
+<li><strong>Counter.</strong> Write a <code>Counter</code> over the bindings. It logs only the name of the level, never the key.</li>
+<li><strong>Each request.</strong> Give the result of <code>from_headers</code> to <code>admit</code> as it is. Run the token lookup only inside its closure.</li>
 <li><strong>Answer.</strong> <code>Limited</code>: 429 with <code>Retry-After</code>. <code>UnknownToken</code>: 401. <code>Lookup</code>: 503.</li>
-<li><strong>Exact limits stay in SQL.</strong></li>
+<li><strong>Keep exact limits in SQL.</strong></li>
 </ol>
 <figure class="code" aria-label="Levels">
 <div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">levels, from the README</span></div>
@@ -33,19 +33,19 @@ description: Decides which key is counted at which level and in which order; the
     token: Level::new(<span class="s">"RATE_LIMIT_TOKEN"</span>, <span class="s">100</span>, Period::Sixty, OnFailure::Refuse),
 };</code></pre>
 </figure>
-<div class="callout"><strong>Never write <code>format.from_headers(..)?</code> before <code>admit</code>.</strong><p>A malformed token then returns before the outer level, and a flood of them is never limited. Give the <code>Result</code> itself.</p></div>
-<p>A route with one limit and no token, such as the sign-in form, uses <code>check_client</code> with a level of its own. The README code of step 4 is compiled and run by the tests against <code>api-tokens</code> with a fake store. The full steps are in the <a href="{{repo}}/blob/main/crates/rate-limit/README.md">README</a>.</p>
+<div class="callout"><strong>Never write <code>format.from_headers(..)?</code> before <code>admit</code>.</strong><p>If you do, a malformed token returns before the outer level, and a flood of them is never limited. Give the <code>Result</code> itself.</p></div>
+<p>A route with one limit and no token, such as the sign-in form, uses <code>check_client</code> with its own level. The tests compile and run the README code of step 4 against <code>api-tokens</code>, with a fake store. The full steps are in the <a href="{{repo}}/blob/main/crates/rate-limit/README.md">README</a>.</p>
 
 <h2 id="measure"><a href="#measure">4. Measurements</a></h2>
-<p>Under <code>wrangler dev</code> (local, 2026-12-22) the bindings refused at each limit, with <code>Retry-After</code> 10 and 60, an unknown token gave 401, and a level without a binding refused. A check Worker with the crate is 24 KB raw, 6.6 KB gzip larger than the same Worker with one binding call and no crate. CPU time on a deployed Worker is not measured yet.</p>
+<p>Under <code>wrangler dev</code> (on a local machine, 2026-12-22), the bindings refused at each limit, with <code>Retry-After</code> 10 and 60. An unknown token got 401, and a level without a binding refused. A test Worker with the crate is 24 KB raw, 6.6 KB gzip larger than the same Worker with one binding call and no crate. We have not measured the CPU time on a deployed Worker yet.</p>
 
 <h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
 <ol class="d-steps d-risks">
-<li><strong>The limits are approximate and per location.</strong> A caller served by N locations gets about N times the limit.</li>
+<li><strong>The limits are approximate, and each location counts on its own.</strong> A caller served by N locations gets about N times the limit.</li>
 <li><strong>IPv4 clients share keys.</strong> Users behind one NAT are refused together.</li>
 <li><strong>IPv6 gives many keys.</strong> One /48 holds 65&nbsp;536 /64 clients.</li>
-<li><strong>A wrong address is one shared counter.</strong> If the host reads the wrong header, all users share <code>client:unknown</code>.</li>
-<li><strong>Token guessing is bounded only by the outer level.</strong> Tokens must be long random values.</li>
-<li><strong><code>Allow</code> turns the limit off</strong> while the counter fails; <code>Refuse</code> turns the route off.</li>
-<li><strong><code>Retry-After</code> is the period</strong>, not the exact reset time.</li>
+<li><strong>A wrong address means one shared counter.</strong> If your app reads the wrong header, all users share <code>client:unknown</code>.</li>
+<li><strong>Only the outer level limits token guessing.</strong> Tokens must be long random values.</li>
+<li><strong>While the counter fails, <code>Allow</code> turns the limit off</strong> and <code>Refuse</code> turns the route off.</li>
+<li><strong><code>Retry-After</code> is the period</strong>, not the exact time when the count resets.</li>
 </ol>
