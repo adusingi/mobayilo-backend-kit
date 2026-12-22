@@ -104,17 +104,21 @@ def crate_href(crate):
     return None
 
 
-def area_cards():
-    out = []
+def areas():
+    """The areas of the start page: one card per area, one line per crate."""
+    cards = []
     for area in AREAS:
-        items = []
+        crates = []
         for crate in area["crates"]:
             href = crate_href(crate)
-            name = f'<a href="{href}">{esc(crate["name"])}</a>' if href else f'<span class="plain">{esc(crate["name"])}</span>'
-            items.append(f'<li>{name} {badge(crate["status"])}<span class="line">{esc(crate["line"])}</span></li>')
-        out.append(f'<article class="area"><h3><span class="area-key" aria-hidden="true">{esc(area["key"])}</span>{esc(area["name"])}</h3>'
-                   f'<p class="area-note">{esc(area["note"])}</p><ul>{"".join(items)}</ul></article>')
-    return "\n".join(out)
+            label = esc(crate["name"])
+            name = f'<a class="crate-name" href="{href}">{label}</a>' if href else f'<span class="crate-name">{label}</span>'
+            planned = " crate-planned" if crate["status"] == "planned" else ""
+            crates.append(f'<li class="crate{planned}">{name} {badge(crate["status"])}'
+                          f'<span class="crate-summary">{esc(crate["line"])}</span></li>')
+        cards.append(f'<article class="area"><h3 class="area-title"><span class="area-icon" aria-hidden="true">{esc(area["key"])}</span>'
+                     f'{esc(area["name"])}</h3><ul class="crate-list">{"".join(crates)}</ul></article>')
+    return f'<div class="areas">\n' + "\n".join(cards) + "\n</div>"
 
 
 def sidebar(current):
@@ -224,7 +228,7 @@ def build():
     facts, all_reviews = starter_facts(), reviews()
     values = {
         "repo": REPO, "tag": TAG, "e2e": facts["e2e"], "review_count": str(len(all_reviews)),
-        "area_cards": area_cards(), "review_list": review_list(all_reviews), "route_table": route_table(facts),
+        "areas": areas(), "review_list": review_list(all_reviews), "route_table": route_table(facts),
         "us_sign_in": next(w for r, _, _, w in facts["routes"] if r == "POST /sign-in"),
         "released_count": str(sum(c["status"] == "released" for a in AREAS for c in a["crates"])),
     }

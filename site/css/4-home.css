@@ -68,19 +68,18 @@
 .legend .badge { margin-right: 4px; }
 .legend code { background: none; padding: 0; color: var(--muted); }
 
-/* Area cards: one card per area, one line per crate. A new area is one card more. */
+/* Areas: one card per area, one line per crate. A new area is one card more. */
 .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--s-3); margin-top: var(--s-4); }
 .area { padding: 26px 24px 24px; border: 1px solid var(--line-bright); border-radius: 10px; background: var(--bg); }
-.area h3 { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
-.area-key { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 8px; background: var(--accent-wash); color: var(--accent-strong); font-family: var(--mono); font-size: 15px; font-weight: 700; }
-.area-note { margin-top: 6px; color: var(--muted); font-size: 15px; }
-.area ul { display: grid; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3) 0 0; border-top: 1px solid var(--line); list-style: none; }
-.area li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.area li > a, .area .plain { font-family: var(--mono); font-size: 17px; font-weight: 600; }
-.area li > a { color: var(--strong); text-decoration-color: var(--line-bright); }
-.area li > a:hover { color: var(--accent-strong); text-decoration-color: currentColor; }
-.area .plain { color: var(--muted); }
-.area .line { flex-basis: 100%; color: var(--soft); font-size: 15px; line-height: 1.5; }
+.area-title { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+.area-icon { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 8px; background: var(--accent-wash); color: var(--accent-strong); font-family: var(--mono); font-size: 15px; font-weight: 700; }
+.crate-list { display: grid; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3) 0 0; border-top: 1px solid var(--line); list-style: none; }
+.crate { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.crate-name { font-family: var(--mono); font-size: 17px; font-weight: 600; }
+a.crate-name { color: var(--strong); text-decoration-color: var(--line-bright); }
+a.crate-name:hover { color: var(--accent-strong); text-decoration-color: currentColor; }
+.crate-planned .crate-name { color: var(--muted); }
+.crate-summary { flex-basis: 100%; color: var(--soft); font-size: 15px; line-height: 1.5; }
 
 /* The deck: text and pager at the left, a code window at the right. */
 .deck { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); margin-top: var(--s-4); overflow: hidden; border: 1px solid var(--line-bright); border-radius: 16px; background: var(--chrome); }

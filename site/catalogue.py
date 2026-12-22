@@ -8,7 +8,7 @@ A new area or crate is one more entry here; the layout does not change.
 """
 
 AREAS = [
-    {"name": "Identity", "key": "id", "note": "Who is calling.", "crates": [
+    {"name": "Identity", "key": "id", "crates": [
         {"name": "passwordless-auth", "status": "released",
          "line": "Sign-in by email with a 6-digit code and a link, sessions and sign-out."},
         {"name": "passwordless-email", "status": "released",
@@ -16,11 +16,11 @@ AREAS = [
         {"name": "api-tokens", "status": "released",
          "line": "API keys with a readable prefix, stored only as a digest."},
     ]},
-    {"name": "Messaging", "key": "@", "note": "Mail out.", "crates": [
+    {"name": "Messaging", "key": "@", "crates": [
         {"name": "mail-delivery", "status": "released",
          "line": "One request for the ZeptoMail HTTP API, or Mailpit in development. Never SMTP."},
     ]},
-    {"name": "Payments", "key": "$", "note": "Stripe, verified first.", "crates": [
+    {"name": "Payments", "key": "$", "crates": [
         {"name": "stripe-protocol", "status": "released",
          "line": "Webhook signature check on the raw body, before anything is parsed."},
         {"name": "topup-payments", "status": "released",
@@ -28,15 +28,15 @@ AREAS = [
         {"name": "subscription-payments", "status": "released",
          "line": "Monthly subscriptions: decide on a fresh lookup, one access rule."},
     ]},
-    {"name": "Traffic", "key": "≤", "note": "How much, how often.", "crates": [
+    {"name": "Traffic", "key": "≤", "crates": [
         {"name": "rate-limit", "status": "released",
          "line": "Rate limits per caller; the counter is the host's, for example the Cloudflare binding."},
     ]},
-    {"name": "Agents", "key": ">_", "note": "Tools for AI agents.", "crates": [
+    {"name": "Agents", "key": ">_", "crates": [
         {"name": "agent-surface", "status": "released",
          "line": "One tool registry for REST, OpenAPI, MCP, UTCP, an A2A card and llms.txt."},
     ]},
-    {"name": "Forms", "key": "[ ]", "note": "Input from people.", "crates": [
+    {"name": "Forms", "key": "[ ]", "crates": [
         {"name": "forms", "status": "planned", "line": "Not started."},
     ]},
 ]
