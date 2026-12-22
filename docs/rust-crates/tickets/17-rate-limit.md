@@ -5,7 +5,7 @@ description: A small crate with the rules for anonymous and token callers, the c
 x-wayfinder-type: task
 x-wayfinder-status: claimed
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:03:30+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:06:58+09:00" }
 ---
 
 # 17 — rate-limit: limits per caller with a pluggable counter
@@ -45,25 +45,29 @@ The counters are in the rate-limit binding of Cloudflare. Reason: no database wr
 port `Counter` (one async method that gives `Count::Within`, `Over` or `Failed`) and the
 function `admit` with `Admitted`, `Denied` and `Refusal` (`src/admit.rs`). `admit` takes
 the token lookup as a closure and runs it only after the outer level passed, so a host
-cannot look the token up before step 1. The starter now takes its client from
+cannot look the token up before step 1. `check_client` (added after the CTO review)
+counts the client at one level for a route with one limit and no token; it and `admit`
+share one internal check, so there is one failure rule. The starter now takes its client from
 `ClientKey` (its function `client` is gone). README, CHANGELOG, the root README, the CI
 list for wasm32 and `crates/PROVENANCE.md` name the crate.
 
 **Measured (2026-12-22, local).**
 
-- 26 tests of the crate (13 for the order with a fake counter that records its calls,
-  9 for addresses, 4 for levels). Ten mutations of the order, the failure choice,
-  `Retry-After`, the /64 cut, the IPv4 inside IPv6 and the key prefixes each fail a test.
+- 31 tests of the crate (13 for the order and 5 for `check_client`, with a fake counter
+  that records its calls; 9 for addresses, 4 for levels). Ten mutations of the order, the failure choice,
+  `Retry-After`, the /64 cut, the IPv4 inside IPv6 and the key prefixes each fail a test;
+  three mutations of the failure rule also fail a test of `check_client`.
 - Under `wrangler dev` (4.176.2, port 8793) a check Worker with the adapter of the README,
   copied as it is: 3 anonymous requests 200, the 4th 429 `Retry-After: 10`; an unknown
   token 401; 2 token requests 200, the 3rd 429 `Retry-After: 60`; a level without a
   binding 429 (`OnFailure::Refuse`); the 11th request 429 at the outer level; another
-  client (an IPv6 /64) 200. The code of README steps 2 and 4 compiles for wasm32. The
+  client (an IPv6 /64) 200. The code of README steps 2 and 4 and of `check_client` compiles for wasm32;
+  `check_client` did not run under `wrangler dev`. The
   check Worker was a throwaway outside the repository.
 - Wasm: the check Worker is 24 KB raw, 6.6 KB gzip larger than the same Worker with one
   binding call and no crate (crate and check code together).
 - Gates: fmt, clippy native (all features) and wasm32 (CI list with `rate-limit`),
-  `cargo test --workspace --all-features` (275 passed), `cargo audit`, `cargo deny check`
+  `cargo test --workspace --all-features` (280 passed), `cargo audit`, `cargo deny check`
   (root and starter) pass. Every file is under 300 lines.
 
 **Open.**
