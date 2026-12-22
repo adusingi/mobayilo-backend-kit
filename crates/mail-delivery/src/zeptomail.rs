@@ -42,7 +42,10 @@ impl fmt::Debug for MailConfig {
 impl MailConfig {
     /// Constructs one application-specific configuration for the default
     /// endpoint ([`crate::ZEPTOMAIL_ENDPOINT`]). `send_key` is the raw token
-    /// without the `Zoho-enczapikey` prefix. The error names the field only.
+    /// without the `Zoho-enczapikey` prefix: 16 to 512 bytes of ASCII
+    /// letters, digits and `_ - . + /`, then at most two `=` of Base64
+    /// padding. Any other token is [`InvalidInput::Credential`]; the error
+    /// names the field only.
     pub fn new(
         send_key: impl Into<String>,
         sender: impl Into<String>,
@@ -51,11 +54,7 @@ impl MailConfig {
         let send_key = send_key.into();
         let sender = sender.into();
         let application_namespace = application_namespace.into();
-        if !(16..=512).contains(&send_key.len())
-            || !send_key.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b'+' | b'/')
-            })
-        {
+        if !is_send_key(&send_key) {
             return Err(InvalidInput::Credential);
         }
         check_sender_namespace(&sender, &application_namespace)?;
@@ -117,6 +116,18 @@ impl MailConfig {
             client_reference,
         })
     }
+}
+
+/// True when `token` has the format of a "Send Mail" token: 16 to 512
+/// bytes of ASCII letters, digits and `_ - . + /`, then at most two `=`
+/// (Base64 padding, only at the end).
+fn is_send_key(token: &str) -> bool {
+    let text = token.trim_end_matches('=');
+    token.len() - text.len() <= 2
+        && (16..=512).contains(&token.len())
+        && text.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b'+' | b'/')
+        })
 }
 
 #[derive(Serialize)]

@@ -119,12 +119,14 @@ async fn mailpit_rejection_and_redirect_are_classified() {
 
 #[tokio::test]
 async fn zeptomail_endpoint_override_sends_the_token_header() {
+    // A token with Base64 padding reaches the wire unchanged.
+    let token = format!("{TOKEN}==");
     let (port, seen) = peer(
         "200 OK",
         r#"{"data":[{"code":"EM_104"}],"message":"OK","request_id":"req-loop-1"}"#,
     );
     let endpoint = ZeptoMailEndpoint::parse(&format!("http://127.0.0.1:{port}/v1.1/email"));
-    let config = MailConfig::new(TOKEN, SENDER, NAMESPACE)
+    let config = MailConfig::new(token.as_str(), SENDER, NAMESPACE)
         .unwrap()
         .with_endpoint(endpoint.unwrap());
     let outcome = send(&NativeTransport::new(config).unwrap()).await.unwrap();
@@ -133,7 +135,7 @@ async fn zeptomail_endpoint_override_sends_the_token_header() {
     assert_eq!(seen.request_line, "POST /v1.1/email HTTP/1.1");
     assert_eq!(
         seen.headers["authorization"],
-        format!("Zoho-enczapikey {TOKEN}")
+        format!("Zoho-enczapikey {token}")
     );
     assert_eq!(seen.body["to"][0]["email_address"]["address"], RECIPIENT);
 }

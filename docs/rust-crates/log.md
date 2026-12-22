@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Version 0.3.1 prepared: `mail-delivery` accepts a ZeptoMail token with Base64 padding (`=` or `==` at the end). 0.3.0 and earlier refused such a token, so a deployment sent no email; found in the first test with a real token. With the correction, ZeptoMail accepted a message of a deployed Worker. No second review: the change is one character rule with its tests. Each README names the maintainer and has no `generated` line (decision of the owner). Open: the ZeptoMail documents now name the host `cpaas.zoho.com`; `api.zeptomail.com` still works.
+- Released: tag `v0.3.0` on `2156875` with green CI, and the site for it deployed to `kit.mobayilo.com`. The site names the new tag only after the tag exists; the CI refuses the other order.
 - Ticket 20 resolved and version 0.3.0 prepared: a daily limit of sign-in emails for one network with a D1 migration, a guarded replace of an API key with a reader for its results, `NetworkKey`, `Referrer-Policy: strict-origin` on the sign-in pages (with `no-referrer` no form worked in Chromium), a wider display-text rule, and an old index fault of the send statement (51 607 rows read before, 3 609 after). Review 20 by a fresh agent: 1 High, 3 Medium, 5 Low, all corrected. By decision of the owner no second review; the CTO ran all gates again.
 - Site for `v0.2.0` deployed to `kit.mobayilo.com` from `a208226`: every page checked live at 390, 768 and 1440 pixels. Cloudflare adds its Web Analytics script and its agent-search tags to the HTML; the content security policy of the site blocks the script.
 - Released: tag `v0.2.0` on `961ba2c`, with green CI and the acceptance of the owner. Ticket 19 is resolved.

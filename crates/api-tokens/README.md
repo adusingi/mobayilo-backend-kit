@@ -3,10 +3,11 @@ type: Guide
 title: api-tokens
 description: API keys for Rust and Cloudflare Workers — a readable prefix and 192 random bits, stored only as a SHA-256 digest, read from Authorization Bearer or X-API-Key, with the D1 and SQLite storage contract for create, find, touch, list, revoke and import.
 tags: [rust, auth, api-keys, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # api-tokens
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 API keys for scripts, agents and other programs that call an API for a user. A token
 looks like `app_live_` and 32 base64url characters. The crate is pure (no I/O, no

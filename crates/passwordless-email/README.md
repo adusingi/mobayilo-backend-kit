@@ -3,10 +3,11 @@ type: Guide
 title: passwordless-email
 description: The text and HTML of the passwordless sign-in email, with the link and a six-digit code or with the link only; bounded input checks and HTML escaping, no I/O.
 tags: [rust, auth, email, passwordless, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # passwordless-email
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 `passwordless-email` writes the sign-in email: a subject, a plain-text body and an
 HTML body with the same content. It does no I/O. It neither creates nor checks a

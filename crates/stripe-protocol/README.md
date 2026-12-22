@@ -3,10 +3,11 @@ type: Guide
 title: stripe-protocol
 description: Stripe webhook signature verification, typed top-up, refund and dispute facts, canonical request encoding and the shared SQL statement type, for Rust and Cloudflare Workers.
 tags: [rust, payments, stripe, webhooks, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T06:59:28+09:00" }
 ---
 
 # stripe-protocol
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 The protocol layer of the payment crates. It verifies Stripe webhooks, reads the
 facts of one-time top-ups (Checkout Sessions, refunds, failed refunds, disputes),
