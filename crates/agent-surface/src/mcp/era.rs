@@ -1,5 +1,6 @@
-//! Which protocol generation a request follows, and the 2026-07-28 rules
-//! for the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers.
+//! Which protocol generation a request follows, and the rules for the
+//! `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers: required
+//! in 2026-07-28, checked against the body whenever they are present.
 
 use base64::Engine;
 use serde_json::{Map, Value};
@@ -12,18 +13,51 @@ use crate::text::cut;
 pub(super) const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 
-/// Pick the era from the body and check the modern header rules.
+/// The headers that mirror the body. Each may appear once.
+const MIRRORED: [&str; 3] = ["MCP-Protocol-Version", "Mcp-Method", "Mcp-Name"];
+
+/// Pick the era from the body and check the header rules.
 ///
+/// - A header of [`MIRRORED`] that appears more than once is refused in
+///   every era: a gateway may read another copy than this server.
 /// - `_meta` names a version: it must be 2026-07-28, with client
-///   capabilities and headers that match the body.
+///   capabilities and the headers that this revision requires.
 /// - No `_meta` version: legacy (`initialize`, a legacy header, or no
 ///   header, which the spec lets a server treat as 2025-03-26). A modern
 ///   header without `_meta` is a malformed modern request.
+/// - `Mcp-Method` and `Mcp-Name` must match the body when present, in
+///   every era, so that a gateway that routes on them sees the call
+///   that runs. `Mcp-Name` mirrors `params.name` (or `params.uri`).
 pub(super) fn select_era(
     req: &Request,
     method: &str,
     params: &Map<String, Value>,
 ) -> Result<Era, RpcError> {
+    for name in MIRRORED {
+        let count = req
+            .headers
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+            .count();
+        if count > 1 {
+            return Err(RpcError::new(
+                HEADER_MISMATCH,
+                format!("Header {name} must appear once"),
+            ));
+        }
+    }
+    let era = pick(req, method, params)?;
+    let modern = era == Era::Modern;
+    mirror(req, "Mcp-Method", Some(method), modern)?;
+    let name = params
+        .get("name")
+        .or_else(|| params.get("uri"))
+        .and_then(Value::as_str);
+    mirror(req, "Mcp-Name", name, modern && method == "tools/call")?;
+    Ok(era)
+}
+
+fn pick(req: &Request, method: &str, params: &Map<String, Value>) -> Result<Era, RpcError> {
     let header = req.header("mcp-protocol-version");
     let meta = params.get("_meta").and_then(Value::as_object);
     let Some(version) = meta.and_then(|m| m.get(META_VERSION)) else {
@@ -53,29 +87,28 @@ pub(super) fn select_era(
             format!("params._meta[\"{META_CAPABILITIES}\"] must be an object"),
         ));
     }
-    let check = |name: &str, body: Option<&str>| -> Result<(), RpcError> {
-        match req.header(name).map(decode_header) {
-            None => Err(RpcError::new(
-                HEADER_MISMATCH,
-                format!("Header {name} is required"),
-            )),
-            Some(h) if Some(h.as_str()) == body => Ok(()),
-            Some(h) => Err(RpcError::new(
-                HEADER_MISMATCH,
-                format!(
-                    "Header mismatch: {name} header value {:?} does not match body value {:?}",
-                    cut(&h),
-                    cut(body.unwrap_or_default())
-                ),
-            )),
-        }
-    };
-    check("MCP-Protocol-Version", Some(version))?;
-    check("Mcp-Method", Some(method))?;
-    if method == "tools/call" {
-        check("Mcp-Name", params.get("name").and_then(Value::as_str))?;
-    }
+    mirror(req, "MCP-Protocol-Version", Some(version), true)?;
     Ok(Era::Modern)
+}
+
+/// Header `name` against its body value: required or not, equal when present.
+fn mirror(req: &Request, name: &str, body: Option<&str>, required: bool) -> Result<(), RpcError> {
+    match req.header(name).map(decode_header) {
+        None if required => Err(RpcError::new(
+            HEADER_MISMATCH,
+            format!("Header {name} is required"),
+        )),
+        None => Ok(()),
+        Some(h) if Some(h.as_str()) == body => Ok(()),
+        Some(h) => Err(RpcError::new(
+            HEADER_MISMATCH,
+            format!(
+                "Header mismatch: {name} header value {:?} does not match body value {:?}",
+                cut(&h),
+                cut(body.unwrap_or_default())
+            ),
+        )),
+    }
 }
 
 /// Decode the `=?base64?…?=` header form of the spec; other values as they are.
