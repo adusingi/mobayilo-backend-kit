@@ -47,8 +47,9 @@ pub struct Email {
 pub struct Branding<'a> {
     /// The product name shown in the subject and heading. Not empty, at most
     /// [`MAX_BRAND_BYTES`] bytes, no control character, no U+2028, U+2029,
-    /// U+200B or U+FEFF, and no bidi embedding, override or isolate (U+202A
-    /// to U+202E, U+2066 to U+2069).
+    /// U+00AD, U+061C, U+180E, U+200B, U+2060 to U+2064 or U+FEFF, and no
+    /// bidi embedding, override or isolate (U+202A to U+202E, U+2066 to
+    /// U+2069).
     pub name: &'a str,
     /// Six hexadecimal digits, without a leading '#'.
     pub accent: &'a str,

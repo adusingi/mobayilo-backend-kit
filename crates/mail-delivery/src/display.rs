@@ -2,11 +2,16 @@
 //!
 //! The text goes in a JSON field, so `<`, `@` and quotes are allowed. What
 //! is refused are the characters that break a header line or hide what a
-//! reader sees: control characters, U+2028 and U+2029, the zero-width
-//! space U+200B, the byte order mark U+FEFF, and the bidi embeddings,
-//! overrides and isolates (U+202A to U+202E, U+2066 to U+2069). The
-//! joiners U+200C and U+200D and the marks U+200E and U+200F stay: real
-//! languages and emoji sequences need them.
+//! reader sees: control characters, U+2028 and U+2029, the invisible
+//! characters (soft hyphen U+00AD, Mongolian vowel separator U+180E,
+//! zero-width space U+200B, word joiner and invisible operators U+2060 to
+//! U+2064, byte order mark U+FEFF), the Arabic letter mark U+061C, and the
+//! bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to
+//! U+2069). The joiners U+200C and U+200D and the marks U+200E and U+200F
+//! stay: real languages and emoji sequences need them.
+//!
+//! The rule is a list, not a look-alike check: a name can still look like
+//! another one (a Cyrillic letter for a Latin one, another space).
 
 /// True when `value` has no character that the rule refuses.
 pub(crate) fn display_text(value: &str) -> bool {
@@ -25,7 +30,11 @@ fn refused(c: char) -> bool {
             c,
             '\u{2028}'
                 | '\u{2029}'
+                | '\u{00AD}'
+                | '\u{061C}'
+                | '\u{180E}'
                 | '\u{200B}'
+                | '\u{2060}'..='\u{2064}'
                 | '\u{FEFF}'
                 | '\u{202A}'..='\u{202E}'
                 | '\u{2066}'..='\u{2069}'

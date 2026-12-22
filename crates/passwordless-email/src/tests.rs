@@ -145,6 +145,9 @@ fn a_brand_with_bidi_zero_width_or_separator_characters_is_refused() {
     let refused = [
         '\u{2028}', '\u{2029}', '\u{200B}', '\u{FEFF}', '\u{202A}', '\u{202B}', '\u{202C}',
         '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
+        // Review 19c L3.
+        '\u{00AD}', '\u{061C}', '\u{180E}', '\u{2060}', '\u{2061}', '\u{2062}', '\u{2063}',
+        '\u{2064}',
     ];
     for c in refused {
         let name = format!("A{c}B");

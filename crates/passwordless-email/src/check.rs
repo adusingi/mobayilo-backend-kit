@@ -32,11 +32,13 @@ fn valid_brand(brand: &Branding<'_>) -> bool {
 }
 
 /// The one rule for host display text (the brand, which is also in the
-/// subject): no control character, no U+2028 or U+2029, no zero-width
-/// space U+200B, no byte order mark U+FEFF, and no bidi embedding,
-/// override or isolate (U+202A to U+202E, U+2066 to U+2069). The joiners
-/// U+200C and U+200D and the marks U+200E and U+200F stay: real languages
-/// and emoji sequences need them. The HTML escapes the rest.
+/// subject): no control character, no U+2028 or U+2029, no invisible
+/// character (U+00AD, U+180E, U+200B, U+2060 to U+2064, U+FEFF), no Arabic
+/// letter mark U+061C, and no bidi embedding, override or isolate (U+202A
+/// to U+202E, U+2066 to U+2069). The joiners U+200C and U+200D and the
+/// marks U+200E and U+200F stay: real languages and emoji sequences need
+/// them. The HTML escapes the rest. The rule is a list, not a look-alike
+/// check.
 fn display_text(value: &str) -> bool {
     !value.chars().any(|c| {
         c.is_control()
@@ -44,7 +46,11 @@ fn display_text(value: &str) -> bool {
                 c,
                 '\u{2028}'
                     | '\u{2029}'
+                    | '\u{00AD}'
+                    | '\u{061C}'
+                    | '\u{180E}'
                     | '\u{200B}'
+                    | '\u{2060}'..='\u{2064}'
                     | '\u{FEFF}'
                     | '\u{202A}'..='\u{202E}'
                     | '\u{2066}'..='\u{2069}'
