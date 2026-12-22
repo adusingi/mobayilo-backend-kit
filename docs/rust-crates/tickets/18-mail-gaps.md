@@ -3,9 +3,9 @@ type: Ticket
 title: "18 — Link-only email, reply-to and sender name"
 description: Close the known gaps of v0.1.0 in passwordless-email and mail-delivery.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:04:47+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:06:45+09:00" }
 ---
 
 # 18 — Link-only email, reply-to and sender name
