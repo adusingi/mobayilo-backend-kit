@@ -141,3 +141,63 @@ fn a_cleaned_name_is_a_valid_sender_name_and_subject() {
         assert!(subject(&cleaned).is_ok(), "{cleaned:?}");
     }
 }
+
+/// Review 20, L4: characters that show as nothing (the Hangul fillers, the
+/// deprecated format characters U+206A to U+206F, the interlinear
+/// annotations U+FFF9 to U+FFFB, the Braille blank U+2800) and the tag
+/// characters U+E0000 to U+E007F.
+const INVISIBLE: [char; 17] = [
+    '\u{115F}',
+    '\u{1160}',
+    '\u{3164}',
+    '\u{FFA0}',
+    '\u{206A}',
+    '\u{206B}',
+    '\u{206C}',
+    '\u{206D}',
+    '\u{206E}',
+    '\u{206F}',
+    '\u{FFF9}',
+    '\u{FFFA}',
+    '\u{FFFB}',
+    '\u{2800}',
+    '\u{E0000}',
+    '\u{E0041}',
+    '\u{E007F}',
+];
+
+#[test]
+fn l4_blank_looking_and_tag_characters_are_refused_and_removed() {
+    for c in INVISIBLE {
+        let text = format!("Ac{c}me");
+        let code = u32::from(c);
+        assert!(!mail_delivery::is_display_text(&text), "U+{code:04X}");
+        assert_eq!(sender_name_ok(&text), [false, false], "U+{code:04X}");
+        assert_eq!(
+            subject(&text).err(),
+            Some(InvalidInput::Subject),
+            "U+{code:04X}"
+        );
+        assert_eq!(
+            mail_delivery::clean_display_text(&text, 80),
+            "Acme",
+            "U+{code:04X}"
+        );
+    }
+    // A name of only fillers is empty after the cleaning, so it is no sender name.
+    assert_eq!(
+        mail_delivery::clean_display_text("\u{3164}\u{3164}", 80),
+        ""
+    );
+}
+
+#[test]
+fn l4_the_flags_of_england_scotland_and_wales_are_refused() {
+    // U+1F3F4 and tag letters: the tags are what the rule refuses; the
+    // black flag stays after the cleaning.
+    let england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+    assert!(!mail_delivery::is_display_text(england));
+    assert_eq!(mail_delivery::clean_display_text(england, 80), "\u{1F3F4}");
+    // Other flags are regional indicator pairs, without tags: they stay.
+    assert!(mail_delivery::is_display_text("Team \u{1F1EF}\u{1F1F5}"));
+}

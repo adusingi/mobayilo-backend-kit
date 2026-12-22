@@ -7,8 +7,13 @@
 //! zero-width space U+200B, word joiner and invisible operators U+2060 to
 //! U+2064, byte order mark U+FEFF), the Arabic letter mark U+061C, and the
 //! bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to
-//! U+2069). The joiners U+200C and U+200D and the marks U+200E and U+200F
-//! stay: real languages and emoji sequences need them.
+//! U+2069). Since review 20 (L4) also the characters that show as nothing:
+//! the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0), the deprecated
+//! format characters U+206A to U+206F, the interlinear annotations U+FFF9 to
+//! U+FFFB and the Braille blank U+2800; and the tag characters U+E0000 to
+//! U+E007F (so the flags of England, Scotland and Wales, which use tags, are
+//! refused too; other flags are not). The joiners U+200C and U+200D and the
+//! marks U+200E and U+200F stay: real languages and emoji sequences need them.
 //!
 //! The rule is a list, not a look-alike check: a name can still look like
 //! another one (a Cyrillic letter for a Latin one, another space).
@@ -66,5 +71,13 @@ fn refused(c: char) -> bool {
                 | '\u{FEFF}'
                 | '\u{202A}'..='\u{202E}'
                 | '\u{2066}'..='\u{2069}'
+                | '\u{115F}'
+                | '\u{1160}'
+                | '\u{3164}'
+                | '\u{FFA0}'
+                | '\u{206A}'..='\u{206F}'
+                | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{2800}'
+                | '\u{E0000}'..='\u{E007F}'
         )
 }
