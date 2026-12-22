@@ -5,7 +5,7 @@ description: What the first product that uses 0.2.0 found missing — a daily ma
 x-wayfinder-type: task
 x-wayfinder-status: claimed
 x-wayfinder-blocked-by: ["19"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:24:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T22:24:32+09:00" }
 ---
 
 # 20 — Network limits, a guarded key replace and the confirm page policy (0.3.0)
@@ -29,7 +29,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:24:03+09:00" 
 
 ## Outcome
 
-Worker, branch `feat/kit-0.3`, six commits.
+Worker, branch `feat/kit-0.3`. Round 1: six commits; the fix round: see "Review 20".
 
 - **`rate-limit`:** `NetworkKey::from_address`: IPv6 /48 (`network:2001:db8:1::/48`), IPv4
   and IPv4 inside IPv6 whole, `network:unknown` for an unknown address. The prefix
@@ -61,7 +61,63 @@ Worker, branch `feat/kit-0.3`, six commits.
   old allowed warning RUSTSEC-2026-0543 for `chrono`); wrangler dry-run; e2e 45 of 45;
   browser 19 of 19 (Chromium 161); `site/build.py`; actionlint.
 
-**Not done:** the review by a fresh agent (the worker may not start agents). **Not
-verified:** CI on GitHub, a deployed Worker, D1 in the cloud (the plan of `RECORD_SEND`
-was checked on local D1 only), Firefox and Safari.
+### Review 20
+
+A fresh agent reviewed round 1 (`docs/rust-crates/reviews/20-network-limit-and-replace.md`).
+The fixes have tests and a check by the CTO. **The owner decided that no second review
+looks at this version**, so the last box stays open: the fixes had no review by an agent.
+
+- **A1 / L5 (`serve.sh`):** `stop_group` waits at most 15 s until each process group has
+  ended (then `SIGKILL` with a message); `start_mailpit` and `start_worker` refuse a busy
+  port and wait until their own process answers, and stop with the log tail when it ends.
+  e2e then browser directly after each other, three times: 49/49 and 19/19 each time.
+  With port 18028 in use: "port 18028 is already in use", exit 1, no process left.
+- **A2:** the title of risk 11 no longer says "One client"; four /64 clients of one /48
+  can stop the emails of that /48 for a day, one client sends at most 50.
+- **A3:** the link routes of `sign-in-bench` are in `src/link.rs`; `main.rs` has 230 lines.
+- **H1:** a unary `+` on `with_code` in the two code counts (address, principal) only. The
+  plan test (1 000 000 rows, every 41st with a code) checks the index of each of the nine
+  counts with no statistics and after `ANALYZE`; it failed before with
+  `passwordless_sends_codes`. Local D1, bound values, the data of the review (100 000
+  rows, 24 000 with a code): rows_read 51 607 before, 3 609 after (3 617 after
+  `PRAGMA optimize`). Survey of every other statement of `passwordless-auth` and
+  `api-tokens` (SQLite 3.54, no statistics): no other tie between two indexes. Scans that
+  are not ties and were there before: `PRUNE_CHALLENGES`, `PRUNE_SENDS`,
+  `PRUNE_AUTHENTICATION_CAUSES` (daily cron), `RETIRE_PRINCIPAL_SESSIONS` (scans
+  `browser_sessions`), `CONSUME_PRINCIPAL_CHALLENGES` (the app prefix of the key only),
+  `LIST_TOKENS` (a temporary b-tree for the order). Not changed: a schema change.
+- **M1:** the starter answers `LimiterUnavailable` (also an unexpected result) with the 503
+  page and one log line `send limit: storage failed` without values; `LimitReached` keeps
+  the neutral answer. e2e section 8 (a database without 0002) tests it. The README tells a
+  host to do the same; the CHANGELOG shows what the wrong order looks like.
+- **M2:** the CHANGELOG has seven upgrade steps. I followed them on a fresh copy of the
+  0.2.0 starter (twice, the second time after the last crate change). Before: two build
+  errors (no `network_digest`; the assert of `MIGRATION_MATCHES_SCHEMA`). I did steps 1, 2,
+  4, 5 and 6 (0002 copied, the check of 0002 in `store.rs`, only the comment of 0001,
+  `NetworkKey`, `strict-origin` in the header and the meta, the 503 for a failed
+  limiter). Then it builds, wasm clippy is clean, e2e 49/49 and browser 19/19. For the
+  tests I had to copy the 0.3.0 scripts and `package.json`/lock: the 0.2.0 `e2e.sh`
+  cannot set the inspector and SMTP ports, and 0.2.0 has no browser test.
+- **M3:** README, CHANGELOG and doc comments say that after an unknown outcome a second
+  run with no row means "maybe stored". `Create::find_new` (`FIND_NEW_TOKEN`, by the
+  digest of the new token) tells the two cases apart; the example tests the retry.
+- **L1:** `create` returns `Create`; `Create::stored_id` reads the results of both modes,
+  used in the README and the example.
+- **L2:** risk 2 has the network numbers; risk 11 is correct (see A2). The risks moved to
+  `crates/passwordless-auth/docs/risks.md` (README under 300 lines).
+- **L3:** without a network the host passes the client digest, never a constant
+  (README, CHANGELOG). A test with five clients over hours: each sends exactly 50; a
+  constant network makes it fail.
+- **L4:** the rule also refuses U+115F, U+1160, U+3164, U+FFA0, U+206A to U+206F, U+FFF9
+  to U+FFFB, U+2800 and the tag characters U+E0000 to U+E007F, so the flags of England,
+  Scotland and Wales are refused (the CHANGELOGs say it as a change for callers). A test
+  of every character keeps the copy in `passwordless-email` equal to `mail-delivery`.
+- **Checks after the last commit (local, 2026-12-22):** fmt; clippy native and wasm32;
+  470 workspace tests; `cargo audit` and `cargo deny check` (workspace and starter; the
+  starter keeps the allowed warning RUSTSEC-2026-0543 for `chrono`); starter fmt, wasm
+  clippy and wrangler dry-run; `site/build.py`; actionlint; OKF check; then e2e 49 of 49
+  and browser 19 of 19 directly after each other.
+
+**Not verified:** CI on GitHub, a deployed Worker, D1 in the cloud (the plans and
+rows_read were checked on local D1 only), Firefox and Safari.
 
