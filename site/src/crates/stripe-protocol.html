@@ -1,0 +1,47 @@
+<!-- title: stripe-protocol: Stripe webhook verification for Rust and Cloudflare Workers
+description: Raw-body HMAC first, a pinned API version, typed top-up, refund and dispute facts, canonical request encoding and the SQL statement type of the payment crates. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Payments</p>
+<h1>stripe-protocol <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">The protocol layer of the payment crates. It verifies Stripe webhooks, reads the facts of one-time top-ups, builds and re-checks the canonical Checkout request, and defines the SQL statement type that the other payment crates use.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>It is pure: no HTTP, no database, no runtime. It builds for <code>wasm32-unknown-unknown</code> with default features.</p>
+<ul class="d-list">
+<li><strong>Raw-body HMAC first.</strong> <code>verify_envelope</code> returns a <code>VerifiedEnvelope</code> only if a <code>v1</code> signature in <code>Stripe-Signature</code> is the HMAC-SHA256 of <code>"{t}." + raw body</code> under one of 1 to 4 secrets, and <code>t</code> is within 300 seconds of <code>now</code>. Nothing is parsed before the MAC check, and the comparison is constant-time.</li>
+<li><strong>Rotation.</strong> A secret outside 16 to 256 bytes is skipped, so one bad secret does not stop the others. Call <code>check_secrets</code> at start-up.</li>
+<li><strong>Pinned API version.</strong> Top-up events must have <code>api_version</code> <code>2024-06-20</code>; any other version is refused.</li>
+<li><strong>Ownership.</strong> Session events are read only when they carry this application's metadata marker; others are ignored with a 2xx. Refunds and disputes never fail for another application's charge.</li>
+<li><strong>A lookup is not a webhook.</strong> A parsed lookup answer is a different type from a verified event, and only an answer to the request the host sent.</li>
+<li><strong>No customer data in <code>Debug</code></strong>, and typed answers: <code>Answer::Reject</code> (400) for a bad signature, <code>Answer::Retry</code> (5xx) for faults on our side.</li>
+</ul>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<p>Most hosts use it through <a href="/crates/topup-payments/">topup-payments</a> or <a href="/crates/subscription-payments/">subscription-payments</a>. In the Stripe dashboard, create one webhook endpoint per crate and application with an explicit API version (<code>2024-06-20</code> for top-ups, <code>2026-08-26.dahlia</code> for subscriptions), and put its <code>whsec_…</code> secret in a Worker secret. Directly:</p>
+<figure class="code" aria-label="Verify a top-up event">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">verify</span></div>
+<pre><code><span class="k">use</span> stripe_protocol::{Answer, Ownership, SupportedVersion, verify_topup_event};
+
+<span class="k">const</span> OWNER: Ownership&lt;<span class="k">'static</span>&gt; =
+    Ownership { metadata_key: <span class="s">"application_owner"</span>, metadata_value: <span class="s">"example_app"</span> };
+
+<span class="k">fn</span> read(raw: &amp;[u8], header: &amp;str, secrets: &amp;[&amp;[u8]], now: i64) -&gt; Result&lt;(), u16&gt; {
+    <span class="k">let</span> version = SupportedVersion::Checkout2024_06_20;
+    <span class="k">let</span> event = verify_topup_event(raw, header, secrets, now, version, OWNER)
+        .map_err(|error| <span class="k">if</span> error.answer() == Answer::Reject { <span class="s">400</span> } <span class="k">else</span> { <span class="s">500</span> })?;
+    <span class="k">let</span> _fact = event.fact(); <span class="c">// Session, Charge or Ignored (answer 200)</span>
+    Ok(())
+}</code></pre>
+</figure>
+<div class="callout"><strong>Pass the body bytes exactly as received.</strong><p>Read them before any JSON parsing. Use a correct clock for <code>now</code>, and never log request bodies or provider objects.</p></div>
+<p>The host sends requests with its secret key, the <code>Stripe-Version</code> header from <code>Request::version</code> and the <code>Idempotency-Key</code> from <code>Request::idempotency_key</code>, and runs the SQL on D1 or SQLite.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>Not measured yet: no Wasm size or timing of this crate is recorded.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>The bytes of "your own" call.</strong> A parser of a lookup answer cannot prove that its bytes came from Stripe. Pass only the body that your own HTTPS call received.</li>
+<li><strong>A stale Stripe answer</strong> is not modelled: the crate trusts what Stripe says.</li>
+<li><strong>Leaked secrets.</strong> Anyone with a webhook signing secret can sign events. Keep the secrets in Worker secrets and rotate them if they leak.</li>
+<li><strong>PostgreSQL is not supported.</strong></li>
+</ol>
