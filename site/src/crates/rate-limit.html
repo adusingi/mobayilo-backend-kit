@@ -9,6 +9,7 @@ description: Decides which key is counted at which level and in which order; the
 <li><strong>One order, in one function.</strong> <code>admit</code> counts the client at the outer level first, so a refused request costs no database read. Without a token it counts the anonymous level. With a token it runs your lookup: a found token counts at the token level; a token that is not found, or is malformed, is <code>Denied::UnknownToken</code> (401), never the anonymous level.</li>
 <li><strong>No token text in the crate.</strong> <code>admit</code> takes the result of your parser, for example <code>TokenFormat::from_headers</code> of <a href="/crates/api-tokens/">api-tokens</a>.</li>
 <li><strong>Client keys.</strong> IPv4 stays as it is; IPv6 is cut to its /64 in canonical text; IPv4 inside IPv6 is the IPv4 key. A missing or invalid address gives the one shared key <code>client:unknown</code>.</li>
+<li><strong>Network keys.</strong> <code>NetworkKey</code> cuts IPv6 to its /48 and keeps IPv4 whole, for a limit of a whole network.</li>
 <li><strong>Kinds never share a counter:</strong> <code>client:</code> and <code>token:</code> keys.</li>
 <li><strong>A counter failure is your choice per level:</strong> <code>OnFailure::Allow</code> or <code>Refuse</code>, with no default.</li>
 <li><strong>One refusal:</strong> the level name and the seconds for <code>Retry-After</code>.</li>

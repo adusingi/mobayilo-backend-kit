@@ -3,12 +3,12 @@ type: Changelog
 title: subscription-payments changelog
 description: Changes of the subscription-payments crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # Changelog
 
-## 0.3.0 — unreleased
+## 0.3.0 — 2026-12-22
 
 No change; the version follows the workspace.
 

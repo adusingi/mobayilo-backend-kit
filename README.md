@@ -3,7 +3,7 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # mobayilo-backend-kit
@@ -53,11 +53,14 @@ steps:
   `network_digest` in `SendSubject` (`NetworkKey` of `rate-limit`). Set
   `Referrer-Policy: strict-origin` on the sign-in pages: `no-referrer` makes browsers
   send `Origin: null`, and the forms are refused.
-- **`api-tokens`:** `CreateMode::Replace` is `Replace { newest_seen }`, and the `id` is
-  in the first result of the batch.
+- **`api-tokens`:** `CreateMode::Replace` is `Replace { newest_seen }`, and `sql::create`
+  returns a `Create`: run its `statements()` and read the results with `stored_id`.
 
-`rate-limit` (`NetworkKey`) and `mail-delivery` (`is_display_text`,
-`clean_display_text`) only add functions. The other crates have no change.
+- **`mail-delivery` and `passwordless-email`:** the rule for the sender name, the subject
+  and the brand refuses more characters: some that look blank, and the tag characters
+  (so also the flags of England, Scotland and Wales).
+
+`rate-limit` only adds `NetworkKey`. The other crates have no change.
 
 ## Upgrade from 0.1.0
 

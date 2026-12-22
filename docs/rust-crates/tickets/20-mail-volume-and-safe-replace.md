@@ -3,9 +3,9 @@ type: Ticket
 title: "20 — Network limits, a guarded key replace and the confirm page policy (0.3.0)"
 description: What the first product that uses 0.2.0 found missing — a daily mail limit for a whole network, a client key for an IPv6 /48, a replace of an API key that cannot lose a race, a referrer policy that works in Chromium, and the display-text rule as a public function.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["19"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T22:24:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # 20 — Network limits, a guarded key replace and the confirm page policy (0.3.0)
@@ -25,7 +25,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T22:24:32+09:00" 
 - [x] Two creates and two sends at the same time are tested on real SQLite
 - [x] The migration is tested on a database of 0.2.0 with rows
 - [x] All gates pass, and the starter end-to-end and browser tests
-- [ ] A fresh agent reviewed the send limit and the guarded replace, and the fixes
+- [x] A fresh agent reviewed the send limit and the guarded replace. The fixes had tests and a check by the CTO, no second review: decision of the owner, 2026-12-22
 
 ## Outcome
 
@@ -65,7 +65,7 @@ Worker, branch `feat/kit-0.3`. Round 1: six commits; the fix round: see "Review 
 
 A fresh agent reviewed round 1 (`docs/rust-crates/reviews/20-network-limit-and-replace.md`).
 The fixes have tests and a check by the CTO. **The owner decided that no second review
-looks at this version**, so the last box stays open: the fixes had no review by an agent.
+looks at this version**, so the fixes had no review by an agent.
 
 - **A1 / L5 (`serve.sh`):** `stop_group` waits at most 15 s until each process group has
   ended (then `SIGKILL` with a message); `start_mailpit` and `start_worker` refuse a busy
