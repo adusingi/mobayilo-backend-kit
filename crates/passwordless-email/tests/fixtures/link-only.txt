@@ -1,0 +1,12 @@
+Sign in to Example & <App>
+
+Use the button below to sign in. No password needed. The link opens a confirmation page; confirm there to finish signing in.
+
+This email has only a sign-in link.
+
+If the button does not work, copy this link into your browser:
+https://example.com/sign-in/link?id=abc&token=synthetic
+
+This link works once, and expires within 10 minutes of your request.
+
+If you did not ask to sign in, you can ignore this email.

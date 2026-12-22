@@ -6,7 +6,7 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
-use passwordless_email::{Branding, SignIn, render};
+use passwordless_email::{Branding, LinkOnly, SignIn, render, render_link_only};
 
 const BRAND: Branding<'static> = Branding {
     name: "Example & <App>",
@@ -28,4 +28,18 @@ fn email_with_a_code_matches_its_fixtures() {
     assert_eq!(email.subject, "Sign in to Example & <App>");
     assert_eq!(email.text, include_str!("fixtures/code.txt"));
     assert_eq!(email.html, include_str!("fixtures/code.html"));
+}
+
+#[test]
+fn link_only_email_matches_its_fixtures() {
+    let email = render_link_only(LinkOnly {
+        brand: BRAND,
+        origin: ORIGIN,
+        url: URL,
+        expires_seconds: 600,
+    })
+    .unwrap();
+    assert_eq!(email.subject, "Sign in to Example & <App>");
+    assert_eq!(email.text, include_str!("fixtures/link-only.txt"));
+    assert_eq!(email.html, include_str!("fixtures/link-only.html"));
 }

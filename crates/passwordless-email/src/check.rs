@@ -1,0 +1,78 @@
+//! Input checks and HTML escaping that both renderers share.
+
+use crate::{Branding, InvalidInput, MAX_BRAND_BYTES, MAX_EXPIRES_SECONDS, MAX_URL_BYTES};
+use url::Url;
+
+fn https(value: &str) -> Result<Url, InvalidInput> {
+    if value.is_empty()
+        || value.len() > MAX_URL_BYTES
+        || value.chars().any(|c| c.is_control() || c.is_whitespace())
+        || value.contains('\\')
+    {
+        return Err(InvalidInput);
+    }
+    let url = Url::parse(value).map_err(|_| InvalidInput)?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(InvalidInput);
+    }
+    Ok(url)
+}
+
+fn valid_brand(brand: &Branding<'_>) -> bool {
+    !brand.name.trim().is_empty()
+        && brand.name.len() <= MAX_BRAND_BYTES
+        && !brand.name.chars().any(char::is_control)
+        && brand.accent.len() == 6
+        && brand.accent.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Checks everything except the code, and returns the parsed link: HTTPS
+/// on the caller's configured origin, a valid brand and a bounded lifetime.
+pub(crate) fn link(
+    brand: &Branding<'_>,
+    origin: &str,
+    url: &str,
+    expires_seconds: u32,
+) -> Result<Url, InvalidInput> {
+    let origin = https(origin)?;
+    let url = https(url)?;
+    if origin.path() != "/"
+        || origin.query().is_some()
+        || origin.origin() != url.origin()
+        || !valid_brand(brand)
+        || !(1..=MAX_EXPIRES_SECONDS).contains(&expires_seconds)
+    {
+        return Err(InvalidInput);
+    }
+    Ok(url)
+}
+
+/// Six ASCII digits.
+pub(crate) fn code(code: &str) -> Result<(), InvalidInput> {
+    if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) {
+        Ok(())
+    } else {
+        Err(InvalidInput)
+    }
+}
+
+/// Escapes text for HTML element content and double-quoted attributes.
+pub(crate) fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for character in text.chars() {
+        match character {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}

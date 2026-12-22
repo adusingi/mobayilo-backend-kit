@@ -20,6 +20,21 @@ fn input(url: &str) -> SignIn<'_> {
     }
 }
 
+/// True when both renderers refuse `value`. The link-only renderer gets the
+/// same input without its code.
+fn both_refuse(value: SignIn<'_>) -> bool {
+    let link_only = LinkOnly {
+        brand: Branding {
+            name: value.brand.name,
+            accent: value.brand.accent,
+        },
+        origin: value.origin,
+        url: value.url,
+        expires_seconds: value.expires_seconds,
+    };
+    render_link_only(link_only).is_err() && render(value).is_err()
+}
+
 #[test]
 fn equivalent_content_and_escaped_html_with_leading_zero_code() {
     let url = "https://example.test/sign-in?token=synthetic&next=%2F";
@@ -49,7 +64,7 @@ fn equivalent_content_and_escaped_html_with_leading_zero_code() {
 }
 
 #[test]
-fn rejects_unsafe_or_unbounded_inputs_without_echoing_them() {
+fn both_renderers_reject_unsafe_or_unbounded_inputs() {
     for url in [
         "",
         "javascript:alert(1)",
@@ -64,10 +79,10 @@ fn rejects_unsafe_or_unbounded_inputs_without_echoing_them() {
         "https://example.test/ secret",
         "https://example.test\\@evil.test/x",
     ] {
-        assert!(render(input(url)).is_err(), "{url}");
+        assert!(both_refuse(input(url)), "{url}");
     }
     let long = format!("https://example.test/{}", "a".repeat(MAX_URL_BYTES));
-    assert!(render(input(&long)).is_err());
+    assert!(both_refuse(input(&long)));
     for origin in [
         "http://example.test",
         "https://example.test/path",
@@ -75,12 +90,12 @@ fn rejects_unsafe_or_unbounded_inputs_without_echoing_them() {
     ] {
         let mut value = input("https://example.test/login");
         value.origin = origin;
-        assert!(render(value).is_err(), "{origin}");
+        assert!(both_refuse(value), "{origin}");
     }
     for name in ["", "   ", "bad\r\nSubject: injected", &"n".repeat(81)] {
         let mut value = input("https://example.test/login");
         value.brand.name = name;
-        assert!(render(value).is_err());
+        assert!(both_refuse(value));
     }
     for code in ["12<456", "12345", "1234567", "١٢٣٤٥٦", " 12345"] {
         let mut value = input("https://example.test/login");
@@ -90,12 +105,12 @@ fn rejects_unsafe_or_unbounded_inputs_without_echoing_them() {
     for accent in ["red;\"x", "#28dde", "28dde", "285ddeff", "zzzzzz"] {
         let mut value = input("https://example.test/login");
         value.brand.accent = accent;
-        assert!(render(value).is_err(), "{accent}");
+        assert!(both_refuse(value), "{accent}");
     }
     for seconds in [0, MAX_EXPIRES_SECONDS + 1] {
         let mut value = input("https://example.test/login");
         value.expires_seconds = seconds;
-        assert!(render(value).is_err());
+        assert!(both_refuse(value));
     }
     assert_eq!(InvalidInput.to_string(), "invalid passwordless email input");
     assert_eq!(format!("{:?}", InvalidInput), "InvalidInput");
