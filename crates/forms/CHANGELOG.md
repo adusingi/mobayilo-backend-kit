@@ -3,7 +3,7 @@ type: Changelog
 title: forms changelog
 description: Changes of the forms crate, newest first.
 tags: [rust, forms, spam, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T00:48:52+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T01:38:03+09:00" }
 ---
 
 # Changelog
@@ -24,7 +24,17 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T00:48:52+09:00" 
     `passwordless-auth` kept equal by a test, and the declared size), the trap field,
     the signed stamp (`FormKeys`, `Stamp`, `StampPolicy`: 3 seconds to 24 hours), the
     link limit (2 by default), `sql::record` (one send per stamp and the daily limits
-    10, 30 and 200 in one statement), `sql::prune`, and the optional Turnstile check
-    (`turnstile::siteverify`, `turnstile::read_siteverify`).
+    10, 30 and 200 in one batch of two statements, read by `Record::decide`; a replay
+    and a refusal write no row), `sql::prune` (it always keeps 7 days), and the
+    optional Turnstile check (`turnstile::siteverify`, `turnstile::read_siteverify`).
+  - `Refusal::Trap` and `Refusal::BadStamp` keep the typed values and their problems.
+  - One-line fields lose every control character and U+2028 and U+2029; a text loses
+    NUL.
+  - `Form::html` shows the problem of a hidden value as an error at the start of the
+    form. `Form::max_value_bytes` gives the most bytes of the values.
 - `examples/forms-sqlite`: the statements on real SQLite, with requests at the same
-  time and the query plans.
+  time, the rows that a replay writes (none), the SQLite steps of a known stamp, two
+  forms, the 7-day prune, and the query plans.
+
+Review 21 was corrected before the first release (`docs/rust-crates/reviews/21-fixes.md`):
+nothing was released with the `replays` column, so the schema changed in place.

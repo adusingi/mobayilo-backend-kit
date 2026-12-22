@@ -29,13 +29,19 @@ integration test of the crates and the start for a new product: copy this folder
 - A session cookie `__Host-session`, the protected page `/account`, sign-out and sign-out
   everywhere (CSRF state in the form, same-origin check on every `POST`).
 - A contact page `/contact` (`forms`) with every layer of the crate except Turnstile:
-  one definition for the checks and the HTML, the same-origin check, the trap field,
+  one definition for the checks and the HTML, the same-origin check, a minute limit of
+  `rate-limit` before the body is read (5 posts per client in 60 seconds, binding
+  `RATE_LIMIT_CONTACT`; a counter failure closes the form with 503), the trap field,
   the signed stamp (3 seconds to 24 hours), at most 2 links, and one send per stamp
-  with the daily limits (10 for one client, 30 for one network, 200 in all) in one
-  statement before the send. The message goes to `CONTACT_INBOX` with the visitor's
-  address as reply-to. Each page says what happened, and "sent" only after the provider
-  accepted the message. Migration 0003 is `forms::sql::SCHEMA`; the build fails when
-  they differ. The form works without JavaScript.
+  with the daily limits (10 for one client, 30 for one network, 200 in all) in one D1
+  batch before the send. A filled trap or a bad stamp shows the values again. The
+  message goes to `CONTACT_INBOX` with the visitor's address as reply-to; the visitor's
+  text comes last, after a separator line, and the build fails when the longest values
+  cannot fit in one message of `mail-delivery`. Each page says what happened, and
+  "sent" only after the provider accepted the message. Migration 0003 is
+  `forms::sql::SCHEMA`; the build fails when they differ. The form works without
+  JavaScript. Read the risks in the `forms` README: about 20 IPv4 addresses close the
+  form for everyone for 24 hours.
 - Server-rendered HTML, no JavaScript framework. The only script is the one that enables
   the button of the link confirm page. Every answer has `Referrer-Policy: strict-origin`
   (header and `<meta>`): with `no-referrer` a browser sends `Origin: null` on a form
@@ -49,6 +55,8 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/config.rs` | Reads and checks every setting; selects the mail provider. |
 | `src/routes/` | One file per step: `issue.rs` (send the email), `code.rs`, `link.rs` (confirm page and its `POST`), `session.rs` (redeem, protected page, sign-out). |
 | `src/routes/contact.rs` | The contact form: its definition, the order of the layers, the pages. |
+| `src/routes/contact_mail.rs` | The email of a contact send, and the build-time check of its size. |
+| `src/limits.rs` | The counter of `rate-limit` over the rate-limit bindings, and the minute limit of the contact form. |
 | `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
 | `src/contact_store.rs` | The D1 adapter for the statements of `forms::sql`. |
 | `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
@@ -105,11 +113,18 @@ pages, and a database without migration 0002 (the send limit fails: 503, no cook
 and one log line `send limit: storage failed` without the address). The contact form:
 the page (labels, the hidden trap, no script), a send faster than 3 seconds (422, the
 values stay, nothing sent), a send (the mail in Mailpit, its subject and reply-to), a
-second send of one stamp (409, nothing sent), a cross-site `POST`, a filled trap, a
-changed stamp, a wrong address (the focus on that field), three links, a field that
-comes twice, the daily limit of one client (the 11th send gets 429), and a database
-without migration 0003 (503 "not sent", one log line). Result on 2026-12-23:
-**92 of 92 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a
+second send of one stamp (409, nothing sent), a cross-site `POST`, a
+filled trap (400, the values again with a new stamp and an empty trap, "not sent"; the
+send from that page arrives once), a changed stamp (the values stay), a wrong address
+(the focus on that field), three links, a field that comes twice, the minute limit of
+one client (the 6th post in a minute gets 429, the text, `Retry-After: 60`, nothing
+sent), the daily limit of one client (the 11th send gets 429 with a text that is true
+for each limit), the order of the email (the message last, after the separator), a
+Worker without the rate-limit binding (503 "not sent", one log line), and a database
+without migration 0003 (503 "not sent", one log line). Each contact check has its own
+client address, except the limit checks. The limit checks wait twice for a new minute,
+so the test takes about two minutes longer. Result on 2026-12-23:
+**111 of 111 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a
 stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`, `E2E_MAILPIT_PORT`,
 `E2E_SMTP_PORT` (see `scripts/serve.sh`). The script stops with a clear message when a
 port is already in use or when Mailpit or the Worker ends before it answers. At the end
@@ -127,12 +142,14 @@ curl sends only the headers that a script gives it, so it cannot find a page hea
 that changes what a browser sends. This test drives a real Chromium: the code flow, the
 link flow opened in a second browser profile (the button is enabled by a pointer move,
 as a person does), a refused code, the status of each form `POST`, the `Origin` header
-that Chromium sent, and `Referrer-Policy` on the pages. The contact form twice: with
-JavaScript, and with JavaScript off and the keyboard only (Tab reaches each field once
+that Chromium sent, and `Referrer-Policy` on the pages. The contact form three times: with
+JavaScript; with a trap that a script fills, as a password manager can (the form comes
+back with the values, an empty trap and a new stamp; the second send arrives once); and
+with JavaScript off and the keyboard only (Tab reaches each field once
 and never the trap; a message with three links comes back with the focus on it and the
 error tied to it; the corrected message is sent). It uses the same start-up and ports as
 `e2e.sh`, under `.wrangler/browser`. CI runs it. Result on 2026-12-23:
-**34 of 34 checks passed** in Chromium 161 (Playwright 1.66.1). With `no-referrer` the email
+**44 of 44 checks passed** in Chromium 161 (Playwright 1.66.1). With `no-referrer` the email
 form `POST` gets 403, because Chromium sends `Origin: null`.
 
 ## Deploy
@@ -149,9 +166,11 @@ form `POST` gets 403, because Chromium sends `Origin: null`.
    `npx wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`.
 5. `npx wrangler deploy`. Do not set `APP_DEPLOYMENT` or `MAILPIT_*` in production: the
    Worker is then production, and Mailpit is refused.
-6. Put a rate limiting rule per IP (and per IPv6 /48) in front of `POST /sign-in` and
-   `POST /contact` (passwordless-auth README, risk 4; the daily limits of the contact
-   form do not stop a burst). Workers Logs stay off (`observability`), because a
+6. The minute limit of the contact form is the `ratelimits` binding in `wrangler.jsonc`
+   (Wrangler 4.36.0 or later); keep it, the form needs it. Put a rate limiting rule per
+   IP (and per IPv6 /48) in front of `POST /sign-in` and `POST /contact` too
+   (passwordless-auth README, risk 4): the binding is approximate and counts per
+   Cloudflare location. Workers Logs stay off (`observability`), because a
    log of the full URL holds a working link.
 
 In a copy outside this repository, replace the five `path` dependencies in `Cargo.toml`
@@ -178,9 +197,10 @@ After ticket 18 (the link-only email of `passwordless-email`, reply-to and sende
 `mail-delivery`), this Worker's `build/index_bg.wasm` is 682 180 B raw and 246 024 B gzip -9
 (+3.9 KB and +0.9 KB; measured locally on 2026-12-22). The other rows are from before.
 
-With the contact page (`forms`, ticket 21) `build/index_bg.wasm` is 743 830 B raw and
-265 811 B gzip -9; the same build without it is 687 170 B and 247 763 B (+56.7 KB and
-+18.0 KB; measured locally on 2026-12-23).
+With the contact page (`forms`, ticket 21, with the fixes of review 21: the minute
+limit, the D1 batch and the email module) `build/index_bg.wasm` is 753 210 B raw and
+269 388 B gzip -9; the same build without it is 687 170 B and 247 763 B (+66.0 KB and
++21.6 KB; measured locally on 2026-12-23).
 
 The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
 comes from its `url` dependency (IDNA and Unicode tables).
