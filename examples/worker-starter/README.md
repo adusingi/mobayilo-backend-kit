@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: "worker-starter"
-description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
+description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, a contact form with spam protection, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
 tags: [rust, cloudflare-workers, d1, auth, mail, example]
 ---
 
@@ -28,6 +28,14 @@ integration test of the crates and the start for a new product: copy this folder
   differ.
 - A session cookie `__Host-session`, the protected page `/account`, sign-out and sign-out
   everywhere (CSRF state in the form, same-origin check on every `POST`).
+- A contact page `/contact` (`forms`) with every layer of the crate except Turnstile:
+  one definition for the checks and the HTML, the same-origin check, the trap field,
+  the signed stamp (3 seconds to 24 hours), at most 2 links, and one send per stamp
+  with the daily limits (10 for one client, 30 for one network, 200 in all) in one
+  statement before the send. The message goes to `CONTACT_INBOX` with the visitor's
+  address as reply-to. Each page says what happened, and "sent" only after the provider
+  accepted the message. Migration 0003 is `forms::sql::SCHEMA`; the build fails when
+  they differ. The form works without JavaScript.
 - Server-rendered HTML, no JavaScript framework. The only script is the one that enables
   the button of the link confirm page. Every answer has `Referrer-Policy: strict-origin`
   (header and `<meta>`): with `no-referrer` a browser sends `Origin: null` on a form
@@ -40,11 +48,14 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/lib.rs` | The `fetch` and `scheduled` entry points. |
 | `src/config.rs` | Reads and checks every setting; selects the mail provider. |
 | `src/routes/` | One file per step: `issue.rs` (send the email), `code.rs`, `link.rs` (confirm page and its `POST`), `session.rs` (redeem, protected page, sign-out). |
+| `src/routes/contact.rs` | The contact form: its definition, the order of the layers, the pages. |
 | `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
+| `src/contact_store.rs` | The D1 adapter for the statements of `forms::sql`. |
 | `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
 | `src/http.rs`, `src/pages.rs` | Request helpers, security headers, HTML. |
 | `migrations/0001_passwordless_auth.sql` | `sql::SCHEMA` of 0.2.0 as a D1 migration. |
 | `migrations/0002_passwordless_auth_0_3.sql` | `sql::MIGRATION_0_3`: the network column of the send log. |
+| `migrations/0003_form_sends.sql` | `forms::sql::SCHEMA`: the sends of the contact form. |
 | `scripts/serve.sh` | Starts Mailpit and `wrangler dev` for the two tests below. |
 | `scripts/e2e.sh` | The end-to-end test (curl). |
 | `scripts/browser.sh`, `scripts/browser.mjs` | The browser test (Chromium, Playwright). |
@@ -66,7 +77,8 @@ npx wrangler dev --local-protocol https       # builds with worker-build, serves
 ```
 
 Open `https://localhost:8787` and accept the local certificate. The sign-in email
-arrives in Mailpit. `https` is necessary: the `__Host-` cookies need `Secure`, and
+arrives in Mailpit, and so do the messages of `https://localhost:8787/contact` (to
+`CONTACT_INBOX` of `wrangler.jsonc`). `https` is necessary: the `__Host-` cookies need `Secure`, and
 `passwordless-email` accepts only an `https` link.
 
 `wrangler dev` prints one line per request without the query string. Do not add
@@ -90,8 +102,14 @@ email to one address in a day has no code, and its text and HTML never name a co
 sender name (`EMAIL_FROM_NAME`), the cron handler, and a Worker without a mail provider
 (sign-in refused with 503, no cookie), and `Referrer-Policy: strict-origin` on error
 pages, and a database without migration 0002 (the send limit fails: 503, no cookie,
-and one log line `send limit: storage failed` without the address). Result on
-2026-12-22: **49 of 49 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a
+and one log line `send limit: storage failed` without the address). The contact form:
+the page (labels, the hidden trap, no script), a send faster than 3 seconds (422, the
+values stay, nothing sent), a send (the mail in Mailpit, its subject and reply-to), a
+second send of one stamp (409, nothing sent), a cross-site `POST`, a filled trap, a
+changed stamp, a wrong address (the focus on that field), three links, a field that
+comes twice, the daily limit of one client (the 11th send gets 429), and a database
+without migration 0003 (503 "not sent", one log line). Result on 2026-12-23:
+**92 of 92 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a
 stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`, `E2E_MAILPIT_PORT`,
 `E2E_SMTP_PORT` (see `scripts/serve.sh`). The script stops with a clear message when a
 port is already in use or when Mailpit or the Worker ends before it answers. At the end
@@ -109,9 +127,12 @@ curl sends only the headers that a script gives it, so it cannot find a page hea
 that changes what a browser sends. This test drives a real Chromium: the code flow, the
 link flow opened in a second browser profile (the button is enabled by a pointer move,
 as a person does), a refused code, the status of each form `POST`, the `Origin` header
-that Chromium sent, and `Referrer-Policy` on the pages. It uses the same start-up and
-ports as `e2e.sh`, under `.wrangler/browser`. CI runs it. Result on 2026-12-22: **19 of
-19 checks passed** in Chromium 161 (Playwright 1.66.1). With `no-referrer` the email
+that Chromium sent, and `Referrer-Policy` on the pages. The contact form twice: with
+JavaScript, and with JavaScript off and the keyboard only (Tab reaches each field once
+and never the trap; a message with three links comes back with the focus on it and the
+error tied to it; the corrected message is sent). It uses the same start-up and ports as
+`e2e.sh`, under `.wrangler/browser`. CI runs it. Result on 2026-12-23:
+**34 of 34 checks passed** in Chromium 161 (Playwright 1.66.1). With `no-referrer` the email
 form `POST` gets 403, because Chromium sends `Origin: null`.
 
 ## Deploy
@@ -120,18 +141,20 @@ form `POST` gets 403, because Chromium sends `Origin: null`.
 2. `npx wrangler d1 migrations apply DB --remote`. A Worker of 0.2.0 that is already
    deployed: apply the migrations (0002 is new) **before** you deploy 0.3.0; the Worker
    of 0.2.0 keeps working on the migrated table.
-3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN` and `EMAIL_FROM` (a sender verified in
-   ZeptoMail) in `wrangler.jsonc`. `EMAIL_FROM_NAME` (optional) is the sender name that
+3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN`, `EMAIL_FROM` (a sender verified in
+   ZeptoMail) and `CONTACT_INBOX` (where the contact form sends; without it the form
+   sends nothing and says so) in `wrangler.jsonc`. `EMAIL_FROM_NAME` (optional) is the sender name that
    mail clients show.
 4. `npx wrangler secret put AUTH_MASTER_KEY` and
    `npx wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`.
 5. `npx wrangler deploy`. Do not set `APP_DEPLOYMENT` or `MAILPIT_*` in production: the
    Worker is then production, and Mailpit is refused.
-6. Put a rate limiting rule per IP (and per IPv6 /48) in front of `POST /sign-in`
-   (passwordless-auth README, risk 4). Workers Logs stay off (`observability`), because a
+6. Put a rate limiting rule per IP (and per IPv6 /48) in front of `POST /sign-in` and
+   `POST /contact` (passwordless-auth README, risk 4; the daily limits of the contact
+   form do not stop a burst). Workers Logs stay off (`observability`), because a
    log of the full URL holds a working link.
 
-In a copy outside this repository, replace the four `path` dependencies in `Cargo.toml`
+In a copy outside this repository, replace the five `path` dependencies in `Cargo.toml`
 with `{ git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }`.
 
 ## Measurements
@@ -154,6 +177,10 @@ on a deployed Worker is still open**.
 After ticket 18 (the link-only email of `passwordless-email`, reply-to and sender name in
 `mail-delivery`), this Worker's `build/index_bg.wasm` is 682 180 B raw and 246 024 B gzip -9
 (+3.9 KB and +0.9 KB; measured locally on 2026-12-22). The other rows are from before.
+
+With the contact page (`forms`, ticket 21) `build/index_bg.wasm` is 743 814 B raw and
+265 814 B gzip -9; the same build without it is 687 170 B and 247 763 B (+56.6 KB and
++18.1 KB; measured locally on 2026-12-23).
 
 The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
 comes from its `url` dependency (IDNA and Unicode tables).

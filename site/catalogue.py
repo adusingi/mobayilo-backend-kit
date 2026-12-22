@@ -37,7 +37,8 @@ AREAS = [
          "line": "Describe your tools once. AI agents use them through REST, MCP, UTCP and Agent to Agent (A2A)."},
     ]},
     {"name": "Forms", "key": "[ ]", "crates": [
-        {"name": "forms", "status": "planned", "line": "Not started."},
+        {"name": "forms", "status": "progress",
+         "line": "Contact forms that stop spam without another service."},
     ]},
 ]
 
