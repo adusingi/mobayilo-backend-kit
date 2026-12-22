@@ -2,7 +2,7 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:39:47+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:26+09:00" }
 ---
 
 # mail-delivery
@@ -68,8 +68,25 @@ the next provider.
 | --- | --- | --- |
 | `ZEPTOMAIL_SEND_MAIL_TOKEN` | for ZeptoMail | The "Send Mail" token. A leading `Zoho-enczapikey ` is removed. Keep it in a secret store. |
 | `EMAIL_FROM` | yes, for both | Sender mailbox, verified in the ZeptoMail account. Canonical lowercase. |
+| `EMAIL_FROM_NAME` | no | Sender display name, for example the product name. 1 to 80 bytes, no space at either end, no control character or line break. Present but blank or invalid is an error (`InvalidInput::SenderName`). |
 | `MAILPIT_URL` | for Mailpit | Mailpit base URL, for example `http://127.0.0.1:8025`. Host must be `127.0.0.1`, `[::1]` or `localhost`. |
 | `MAILPIT_ENABLED` | for Mailpit | Exactly `true` enables Mailpit (development only); `false` or unset disables it. Any other value is an error. |
+
+## Reply-to and sender name
+
+Both are optional. A caller that uses neither sends the same JSON as before.
+
+- **Sender name.** `EMAIL_FROM_NAME`, or `MailConfig::with_sender_name(name)?` and
+  `MailpitConfig::with_sender_name(name)?` in code. ZeptoMail gets `from.name`, Mailpit
+  `From.Name`.
+- **Reply-to.** `Message::new(..)?.with_reply_to(mailbox)?` for one message, for example
+  the visitor of a contact form. ZeptoMail gets `reply_to: [{ "address": .. }]`, Mailpit
+  `ReplyTo: [{ "Email": .. }]`. The mailbox has the check of the recipient: canonical
+  lowercase, on a real domain, without a display name. Lowercase and trim a visitor's
+  address before you pass it; the error is `InvalidInput::ReplyTo`.
+
+Both count in the message bound of 16 KiB. The field names follow the ZeptoMail
+"Send email" API reference and the Mailpit send API (checked on 2026-12-22).
 
 The ZeptoMail endpoint is code configuration, not a variable:
 `MailConfig::with_endpoint(ZeptoMailEndpoint::parse(url)?)`. A variable could
@@ -153,8 +170,33 @@ connect timeout and at most 8 s in total. It is HTTPS only, except for an
   sink, also when the sink is on the same host (a sidecar or host network).
 - Sender and recipient must be canonical lowercase mailboxes on a real domain.
   `localhost`, `.test` and `.invalid` are refused. Open and click tracking are off.
+- A sender name with a control character, a line break (also U+2028 and U+2029) or
+  more than 80 bytes is refused, so it cannot add a header line. The reply-to mailbox
+  has the strict check of the recipient.
 - Message (16 KiB), request and response (16 KiB) sizes are bounded.
 - The token stays in memory as a plain `String`; the crate does not zero it.
+
+## What the host must do itself
+
+- Keep the token in a secret store, and declare the `Deployment` in code.
+- Send the prepared request with its own client, with no redirect, and pass the whole
+  answer to `classify`.
+- Keep a durable record of each message id, and never resend after `Unknown`
+  (the provider may have sent it).
+- Lowercase and trim the recipient and the reply-to mailbox before it builds the
+  `Message`, and never log a `PreparedRequest`, its headers or its body.
+- Choose a sender name that it trusts; the crate checks only its form.
+
+## Risks you accept
+
+1. **`Unknown` is not safe to resend.** After a timeout or an unclear answer the email
+   may be sent. A resend can deliver it twice; no resend can lose it.
+2. **No idempotency key.** `client_reference` correlates; ZeptoMail does not
+   deduplicate on it.
+3. **A reply-to mailbox is not verified.** A contact form that sets the visitor's
+   address lets anyone choose where a reply goes. Do not send a reply automatically.
+4. **The sender name is shown as it is given.** Look-alike characters are not refused.
+5. **The token stays in memory** as a plain `String`.
 
 ## Measurements
 

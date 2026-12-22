@@ -3,7 +3,7 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:37+09:00" }
 ---
 
 # mobayilo-backend-kit
@@ -21,7 +21,7 @@ PostgreSQL support is the next work.
 ## Crates
 
 - [`passwordless-auth`](crates/passwordless-auth/README.md) — sign-in by email with a 6-digit code and a link, sessions and sign-out.
-- [`passwordless-email`](crates/passwordless-email/) — the text of the sign-in email.
+- [`passwordless-email`](crates/passwordless-email/README.md) — the text of the sign-in email, with a code or with the link only.
 - [`mail-delivery`](crates/mail-delivery/README.md) — email through the ZeptoMail HTTP API, and Mailpit in development.
 - [`stripe-protocol`](crates/stripe-protocol/README.md) — Stripe webhook signature check and request building.
 - [`topup-payments`](crates/topup-payments/README.md) — one-time purchases of credit, with refunds and disputes.

@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:20:30+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:37+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -99,6 +99,14 @@ differ from the hashes above.** The reference for the imported bytes is the impo
 `a2f0818` in this repository (`git show a2f0818:<path>`), and the tables above stay
 valid for that commit. To see every change since the import:
 `git diff a2f0818 -- crates examples`.
+
+## Changes after ticket 18
+
+Ticket [18 — Link-only email, reply-to and sender name](../docs/rust-crates/tickets/18-mail-gaps.md)
+changed `passwordless-email` (new `render_link_only`; `src/lib.rs` split into
+`src/check.rs` and `src/layout.rs`; new README, CHANGELOG and golden files) and
+`mail-delivery` (reply-to and sender name). These are new work of this repository, not
+imports: `git log -- crates/passwordless-email crates/mail-delivery` lists them.
 
 ## Not imported
 
