@@ -83,3 +83,15 @@ fn a_repeated_mcp_header_is_refused_in_every_era() {
     );
     assert_eq!(Host::allowed().mcp(&modern_save()).0, 200);
 }
+
+#[test]
+fn mcp_name_mirrors_params_uri() {
+    // Review 19c N2: no method of the crate reads `params.uri` today, but a
+    // gateway that routes on `Mcp-Name` must see the same resource.
+    let read = |name: &str| {
+        legacy("resources/read", json!({ "uri": "file:///a.txt" })).with_header("Mcp-Name", name)
+    };
+    is_mismatch(&read("file:///b.txt"));
+    let (status, v, _) = Host::allowed().mcp(&read("file:///a.txt"));
+    assert_ne!(v["error"]["code"], json!(MISMATCH.1), "{status} {v}");
+}
