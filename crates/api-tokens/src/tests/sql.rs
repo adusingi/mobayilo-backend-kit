@@ -57,8 +57,10 @@ fn every_builder_binds_every_numbered_parameter() {
         .unwrap();
     let mut statements =
         sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(3), NOW).unwrap();
-    statements
-        .extend(sql::create("app-a", "user-1", &new, "CI", CreateMode::Replace, NOW).unwrap());
+    for newest_seen in [None, Some(7)] {
+        let mode = CreateMode::Replace { newest_seen };
+        statements.extend(sql::create("app-a", "user-1", &new, "CI", mode, NOW).unwrap());
+    }
     statements.push(sql::import("app-a", "user-1", &digest, &hint, "old", NOW).unwrap());
     statements.push(find.statement());
     statements.push(
@@ -69,20 +71,51 @@ fn every_builder_binds_every_numbered_parameter() {
     statements.push(sql::list("app-a", "user-1").unwrap());
     statements.push(sql::revoke("app-a", "user-1", 7, NOW).unwrap());
     statements.push(sql::revoke_all("app-a", "user-1", NOW).unwrap());
-    assert_eq!(statements.len(), 9);
+    assert_eq!(statements.len(), 11);
     for statement in &statements {
         assert_binds(statement);
     }
 }
 
 #[test]
-fn replace_is_one_batch_that_revokes_then_inserts() {
+fn replace_is_one_batch_that_inserts_when_the_newest_is_the_seen_one_then_revokes() {
     let new = format().generate().unwrap();
-    let batch = sql::create("app-a", "user-1", &new, "CI", CreateMode::Replace, NOW).unwrap();
+    let replace = |newest_seen| {
+        let mode = CreateMode::Replace { newest_seen };
+        sql::create("app-a", "user-1", &new, "CI", mode, NOW).unwrap()
+    };
+    let batch = replace(Some(7));
     let order: Vec<_> = batch.iter().map(Statement::sql).collect();
-    assert_eq!(order, [sql::REVOKE_PRINCIPAL_TOKENS, sql::CREATE_TOKEN]);
+    assert_eq!(
+        order,
+        [sql::INSERT_REPLACING_TOKEN, sql::REVOKE_REPLACED_TOKENS]
+    );
+    assert!(matches!(batch[0].params()[6], Value::Integer(7)));
+    // No active token seen: 0, which no row id is.
+    assert!(matches!(replace(None)[0].params()[6], Value::Integer(0)));
+    assert!(matches!(batch[1].params()[3], Value::Blob(digest) if digest == new.digest));
     let single = sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(1), NOW).unwrap();
     assert_eq!(single.len(), 1);
+}
+
+#[test]
+fn the_replace_guards_are_inside_the_statements() {
+    assert!(sql::INSERT_REPLACING_TOKEN.contains(
+        "WHERE (SELECT coalesce(max(id), 0) FROM api_tokens \
+         WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) = ?7"
+    ));
+    assert!(sql::REVOKE_REPLACED_TOKENS.contains(
+        "AND id < (SELECT id FROM api_tokens WHERE digest = ?4 \
+         AND app = ?1 AND principal = ?2 AND revoked_at IS NULL)"
+    ));
+    let new = format().generate().unwrap();
+    for bad in [0, -1, 1 << 53] {
+        let mode = CreateMode::Replace {
+            newest_seen: Some(bad),
+        };
+        let refused = sql::create("app-a", "user-1", &new, "CI", mode, NOW);
+        assert!(matches!(refused, Err(Error::InvalidInput)), "{bad}");
+    }
 }
 
 #[test]
@@ -112,6 +145,7 @@ fn every_write_and_lookup_is_guarded_by_app_and_state() {
         !sql::LIST_TOKENS.contains("digest"),
         "a list never returns a digest"
     );
+    assert!(sql::REVOKE_REPLACED_TOKENS.contains("AND revoked_at IS NULL AND id <"));
     for statement in [sql::REVOKE_TOKEN, sql::REVOKE_PRINCIPAL_TOKENS] {
         assert!(statement.ends_with("AND revoked_at IS NULL"), "{statement}");
         assert!(!statement.contains("DELETE"));
@@ -122,7 +156,7 @@ fn every_write_and_lookup_is_guarded_by_app_and_state() {
 fn milliseconds_and_bad_scopes_are_refused() {
     let new = format().generate().unwrap();
     let millis = NOW * 1_000;
-    let mode = CreateMode::Replace;
+    let mode = CreateMode::Replace { newest_seen: None };
     let time =
         |result: Result<Vec<Statement<'_>>, Error>| matches!(result, Err(Error::InvalidTime));
     assert!(time(sql::create(

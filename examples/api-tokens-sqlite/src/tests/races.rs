@@ -1,26 +1,9 @@
-//! Requests at the same time: two `Replace`, creates against the limit,
-//! and revoke against use.
+//! Requests at the same time: creates against the limit, and revoke
+//! against use (two replaces: `replace.rs`).
 
 use super::*;
 use crate::{revoke, touch};
 use api_tokens::sql::TouchInterval;
-
-#[tokio::test]
-async fn two_replace_calls_at_the_same_time_leave_one_active_token() {
-    let fixture = Fixture::new("replace").await;
-    for _ in 0..25 {
-        let (first, second) = tokio::join!(
-            made(&fixture.first, APP, "user-1", CreateMode::Replace),
-            made(&fixture.second, APP, "user-1", CreateMode::Replace),
-        );
-        assert_eq!(active_count(&fixture.first, APP, "user-1").await, 1);
-        let works = [
-            active(&fixture.first, APP, first.reveal()).await.is_some(),
-            active(&fixture.first, APP, second.reveal()).await.is_some(),
-        ];
-        assert_eq!(works.iter().filter(|works| **works).count(), 1, "{works:?}");
-    }
-}
 
 #[tokio::test]
 async fn creates_at_the_same_time_never_pass_the_limit() {

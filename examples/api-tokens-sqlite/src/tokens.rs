@@ -8,8 +8,8 @@ use api_tokens::{NewToken, PresentedToken, TokenDigest, TokenFormat};
 use sqlx::{Row, SqlitePool};
 
 /// Makes a token for `principal` and stores it with `mode`, as one unit.
-/// `Ok(None)`: the limit is reached; nothing was stored and nothing may be
-/// shown. `Ok(Some((id, token)))`: show [`NewToken::reveal`] once.
+/// `Ok(None)`: the limit is reached, or (for a replace) the active tokens
+/// changed; nothing was stored and nothing may be shown. `Ok(Some((id, token)))`: show [`NewToken::reveal`] once.
 pub async fn create_token(
     pool: &SqlitePool,
     format: &TokenFormat,
@@ -22,7 +22,7 @@ pub async fn create_token(
     let token = format.generate()?;
     let batch = sql::create(app, principal, &token, name, mode, now)?;
     let results = run_batch(pool, &batch).await?;
-    let inserted = results.last().ok_or(HostError::Unavailable)?;
+    let inserted = results.first().ok_or(HostError::Unavailable)?;
     match inserted.as_slice() {
         [] => Ok(None),
         [row] => {

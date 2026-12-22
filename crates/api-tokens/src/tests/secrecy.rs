@@ -32,7 +32,15 @@ fn errors_hold_no_value_of_the_request() {
         sql::revoke("app-a", &format!("{email} "), 1, 1).err(),
     ];
     let new = format().generate().unwrap();
-    let created = sql::create("app-a", email, &new, "", CreateMode::Replace, 1).err();
+    let created = sql::create(
+        "app-a",
+        email,
+        &new,
+        "",
+        CreateMode::Replace { newest_seen: None },
+        1,
+    )
+    .err();
     for error in failures.into_iter().chain([created]) {
         let error = error.unwrap();
         assert!(ERRORS.contains(&error));

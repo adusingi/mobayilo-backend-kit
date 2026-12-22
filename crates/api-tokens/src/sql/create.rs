@@ -1,7 +1,6 @@
-//! Statements that insert a token: create (with a limit or a replace) and
-//! import.
+//! Statements that insert a token: create (with a limit or a guarded
+//! replace) and import.
 
-use super::manage::REVOKE_PRINCIPAL_TOKENS;
 use super::{Statement, Value};
 use crate::digest::TokenDigest;
 use crate::format::{Hint, NewToken};
@@ -20,6 +19,27 @@ pub const CREATE_TOKEN: &str = "INSERT INTO api_tokens \
 SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT count(*) FROM api_tokens \
 WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) < ?7 RETURNING id";
 
+/// Step 1 of [`CreateMode::Replace`]: inserts the new token only while the
+/// newest active token of the principal (the highest id) is the one that
+/// the owner saw, `?7` (0: the owner saw no active token). The check is in
+/// the `WHERE` of the insert. `?1` to `?6` as in [`CREATE_TOKEN`].
+/// Returns `id`; no row: the active tokens changed, nothing was stored.
+pub const INSERT_REPLACING_TOKEN: &str = "INSERT INTO api_tokens \
+(app, principal, digest, hint, name, created_at) \
+SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT coalesce(max(id), 0) FROM api_tokens \
+WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) = ?7 RETURNING id";
+
+/// Step 2 of [`CreateMode::Replace`]: revokes the active tokens of the
+/// principal that are older than the token of step 1 (a lower id), only
+/// when step 1 inserted it. Without that row the comparison is with `NULL`
+/// and revokes nothing. A newer token (of another request after a lost
+/// reply, for example) is never revoked. `?1` app, `?2` principal, `?3`
+/// now, `?4` the digest of the new token.
+pub const REVOKE_REPLACED_TOKENS: &str = "UPDATE api_tokens SET revoked_at = ?3 \
+WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL \
+AND id < (SELECT id FROM api_tokens WHERE digest = ?4 \
+AND app = ?1 AND principal = ?2 AND revoked_at IS NULL)";
+
 /// Inserts a digest that another system made, unless the digest is already
 /// stored (in any app, for any principal): then it changes nothing, so a
 /// second run of an import changes nothing. `?1` app, `?2` principal, `?3`
@@ -35,17 +55,28 @@ pub enum CreateMode {
     /// Insert only while the principal has fewer active tokens than this
     /// limit (1 to [`MAX_ACTIVE_LIMIT`]).
     AtMost(u32),
-    /// Revoke every active token of the principal and insert the new one,
-    /// in one batch: the principal then has exactly one active token.
-    Replace,
+    /// Insert the new token and revoke every older active token of the
+    /// principal, in one batch, only while the newest active token is
+    /// `newest_seen`: the id of the newest active token that the owner saw
+    /// (the first active row of [`super::list`]), or `None` when the owner
+    /// saw no active token. Else the batch stores nothing and revokes
+    /// nothing, also when another request changed the tokens between the
+    /// page and this batch. Of two replaces of the same page, one stores.
+    Replace {
+        /// The id of the newest active token that the owner saw; `None`:
+        /// none.
+        newest_seen: Option<i64>,
+    },
 }
 
 /// The statements that store `token` for `principal`, with its `name` and
 /// `now` as the creation time. Run them as ONE D1 `batch` (or one SQLite
-/// transaction); [`CreateMode::AtMost`] gives one statement. The last
-/// statement returns `id`: one row means stored; no row means the limit is
-/// reached, and the token must not be shown. Show the token
-/// ([`NewToken::reveal`]) only after this.
+/// transaction); [`CreateMode::AtMost`] gives one statement and
+/// [`CreateMode::Replace`] two ([`INSERT_REPLACING_TOKEN`],
+/// [`REVOKE_REPLACED_TOKENS`]). The **first** statement returns `id`: one
+/// row means stored; no row means the limit is reached (`AtMost`) or the
+/// active tokens changed (`Replace`), and the token must not be shown.
+/// Show the token ([`NewToken::reveal`]) only after this.
 ///
 /// Take `principal` from the signed-in session, never from a form field.
 pub fn create<'a>(
@@ -56,32 +87,20 @@ pub fn create<'a>(
     mode: CreateMode,
     now: i64,
 ) -> Result<Vec<Statement<'a>>, Error> {
-    let limit = match mode {
-        CreateMode::AtMost(limit) if (1..=MAX_ACTIVE_LIMIT).contains(&limit) => limit,
-        CreateMode::AtMost(_) => return Err(Error::InvalidInput),
-        CreateMode::Replace => 1,
-    };
     let row = row(app, principal, &token.digest, &token.hint, name, now)?;
-    let insert = Statement::new(
-        CREATE_TOKEN,
-        row.into_iter()
-            .chain([Value::Integer(i64::from(limit))])
-            .collect(),
-    );
-    Ok(match mode {
-        CreateMode::AtMost(_) => vec![insert],
-        CreateMode::Replace => vec![
-            Statement::new(
-                REVOKE_PRINCIPAL_TOKENS,
-                vec![
-                    Value::Text(app),
-                    Value::Text(principal),
-                    Value::Integer(now),
-                ],
-            ),
-            insert,
-        ],
-    })
+    let insert = |sql, last: i64| Statement::new(sql, [&row[..], &[Value::Integer(last)]].concat());
+    match mode {
+        CreateMode::AtMost(limit) if (1..=MAX_ACTIVE_LIMIT).contains(&limit) => {
+            Ok(vec![insert(CREATE_TOKEN, i64::from(limit))])
+        }
+        CreateMode::AtMost(_) => Err(Error::InvalidInput),
+        CreateMode::Replace { newest_seen } => {
+            let seen = newest_seen.map_or(Ok(0), check::id)?;
+            let revoke =
+                Statement::new(REVOKE_REPLACED_TOKENS, vec![row[0], row[1], row[5], row[2]]);
+            Ok(vec![insert(INSERT_REPLACING_TOKEN, seen), revoke])
+        }
+    }
 }
 
 /// [`IMPORT_TOKEN`] for a digest of another system

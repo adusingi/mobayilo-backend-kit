@@ -7,7 +7,9 @@
 )]
 
 mod import;
+mod plans;
 mod races;
+mod replace;
 mod schema;
 mod scope;
 mod touch;
