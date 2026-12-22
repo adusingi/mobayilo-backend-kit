@@ -80,3 +80,64 @@ fn joiners_marks_emoji_and_markup_characters_stay() {
         assert!(subject(text).is_ok(), "{text}");
     }
 }
+
+#[test]
+fn the_public_check_is_the_rule_of_the_subject_and_the_sender_name() {
+    for c in REFUSED
+        .into_iter()
+        .chain(['\n', '\r', '\t', '\u{0}', '\u{7F}'])
+    {
+        let text = format!("A{c}B");
+        assert!(
+            !mail_delivery::is_display_text(&text),
+            "U+{:04X}",
+            u32::from(c)
+        );
+    }
+    for text in KEPT {
+        assert!(mail_delivery::is_display_text(text), "{text}");
+    }
+    assert!(mail_delivery::is_display_text(""));
+}
+
+#[test]
+fn clean_removes_what_the_rule_refuses_and_trims() {
+    let clean = |text: &str| mail_delivery::clean_display_text(text, 80);
+    for c in REFUSED {
+        assert_eq!(clean(&format!("Ac{c}me")), "Acme", "U+{:04X}", u32::from(c));
+    }
+    assert_eq!(clean(" Acme\r\nTeam\t"), "AcmeTeam");
+    assert_eq!(clean("\u{202E} Acme \u{2066}"), "Acme");
+    for text in KEPT {
+        assert_eq!(clean(text), text);
+    }
+    assert_eq!(clean("\u{200B}\u{FEFF} \n"), "");
+}
+
+#[test]
+fn clean_limits_the_length_at_a_character_boundary() {
+    // "é" is 2 bytes: 3 of them do not fit in 5 bytes.
+    assert_eq!(mail_delivery::clean_display_text("ééé", 5), "éé");
+    assert_eq!(mail_delivery::clean_display_text("abc", 0), "");
+    // The cut leaves no space at the end.
+    assert_eq!(mail_delivery::clean_display_text("ab cd", 3), "ab");
+    let long = "x".repeat(200);
+    let cleaned = mail_delivery::clean_display_text(&long, mail_delivery::MAX_SENDER_NAME_BYTES);
+    assert_eq!(cleaned.len(), mail_delivery::MAX_SENDER_NAME_BYTES);
+}
+
+#[test]
+fn a_cleaned_name_is_a_valid_sender_name_and_subject() {
+    let max = mail_delivery::MAX_SENDER_NAME_BYTES;
+    for text in [
+        " Ac\u{202E}me\u{0}\n Team ",
+        "\u{1F469}\u{200D}\u{1F4BB} Team",
+        &"é".repeat(100),
+        &format!("{} x", "a".repeat(max - 1)),
+    ] {
+        let cleaned = mail_delivery::clean_display_text(text, max);
+        assert!(mail_delivery::is_display_text(&cleaned));
+        assert_eq!(sender_name_ok(&cleaned), [true, true], "{cleaned:?}");
+        assert!(subject(&cleaned).is_ok(), "{cleaned:?}");
+    }
+}

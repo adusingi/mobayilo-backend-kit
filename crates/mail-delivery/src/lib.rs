@@ -15,7 +15,8 @@
 //! Modules: `endpoint` validates URLs, `message` validates content,
 //! `zeptomail` and `mailpit` build the provider requests, `request` holds the
 //! prepared request, `response` classifies answers, `transport` applies the
-//! selection rule, `mailbox` checks addresses, `display` checks the sender
+//! selection rule, `mailbox` checks addresses, `display` holds the rule for
+//! display text ([`is_display_text`], [`clean_display_text`]) and checks the sender
 //! name and the subject.
 
 #![forbid(unsafe_code)]
@@ -34,6 +35,7 @@ mod response;
 mod transport;
 mod zeptomail;
 
+pub use display::{clean_display_text, is_display_text};
 pub use endpoint::ZeptoMailEndpoint;
 pub use mailpit::MailpitConfig;
 pub use message::Message;

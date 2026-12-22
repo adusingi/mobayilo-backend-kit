@@ -12,16 +12,44 @@
 //!
 //! The rule is a list, not a look-alike check: a name can still look like
 //! another one (a Cyrillic letter for a Latin one, another space).
+//!
+//! [`is_display_text`] and [`clean_display_text`] give the rule to the host,
+//! for a text that it shows elsewhere or keeps (for example a product name
+//! that a user typed and that becomes the sender name).
 
-/// True when `value` has no character that the rule refuses.
-pub(crate) fn display_text(value: &str) -> bool {
+/// True when `value` has no character that the rule for display text
+/// refuses: the rule of the subject ([`crate::Message::new`]) and of the
+/// sender name (`with_sender_name`), without their length limits. An empty
+/// text is true.
+#[must_use]
+pub fn is_display_text(value: &str) -> bool {
     !value.chars().any(refused)
 }
 
+/// `value` without the characters that the rule for display text refuses
+/// (they are removed, not replaced: `"A\nB"` gives `"AB"`), without white
+/// space at either end, and cut to at most `max_bytes` bytes at a
+/// character boundary. The result passes [`is_display_text`], and when it
+/// is not empty and `max_bytes` is at most
+/// [`crate::MAX_SENDER_NAME_BYTES`], it is a valid sender name and subject.
+///
+/// The cut can split a sequence of characters that shows as one sign (for
+/// example an emoji with a joiner); check the result when that matters.
+#[must_use]
+pub fn clean_display_text(value: &str, max_bytes: usize) -> String {
+    let kept: String = value.chars().filter(|c| !refused(*c)).collect();
+    let kept = kept.trim();
+    let mut end = kept.len().min(max_bytes);
+    while !kept.is_char_boundary(end) {
+        end -= 1;
+    }
+    kept[..end].trim_end().to_owned()
+}
+
 /// A display name: 1 to `maximum` bytes, no leading or trailing space, and
-/// the rule of [`display_text`].
+/// the rule of [`is_display_text`].
 pub(crate) fn display_name(value: &str, maximum: usize) -> bool {
-    (1..=maximum).contains(&value.len()) && value == value.trim() && display_text(value)
+    (1..=maximum).contains(&value.len()) && value == value.trim() && is_display_text(value)
 }
 
 fn refused(c: char) -> bool {
