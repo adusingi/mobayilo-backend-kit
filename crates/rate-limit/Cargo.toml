@@ -12,5 +12,10 @@ publish.workspace = true
 # binding) is the host's adapter of the `Counter` trait.
 [dependencies]
 
+# The README steps are compiled and run against api-tokens
+# (tests/readme_api_tokens); the crate itself has no dependency.
+[dev-dependencies]
+api-tokens.workspace = true
+
 [lints]
 workspace = true

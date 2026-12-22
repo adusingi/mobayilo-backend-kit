@@ -1,13 +1,18 @@
 //! Rate limits per caller, with the counter outside the crate.
 //!
-//! The host gives the client address that it trusts, its [`Levels`] and a
+//! The host gives the client address that it trusts, its [`Levels`], a
 //! [`Counter`] (for example an adapter of the Cloudflare rate-limit
-//! binding). [`admit`] runs the checks of one request in a fixed order:
+//! binding) and the result of its own token parser (for example
+//! `TokenFormat::from_headers` of `api-tokens`); the crate never sees the
+//! text of a token. [`admit`] runs the checks of one request in a fixed
+//! order:
 //!
 //! 1. The client at the outer level. A refusal stops here, before any
 //!    token lookup.
 //! 2. No token: the client at the anonymous level.
-//! 3. A token: the host looks it up. Found: the token at the token level.
+//! 3. A malformed token: [`Denied::UnknownToken`], counted at the outer
+//!    level only.
+//! 4. A token: the host looks it up. Found: the token at the token level.
 //!    Not found: [`Denied::UnknownToken`], never the anonymous level.
 //!
 //! A route with one limit and no token uses [`check_client`], with the

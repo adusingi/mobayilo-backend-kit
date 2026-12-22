@@ -3,7 +3,7 @@ type: Changelog
 title: rate-limit changelog
 description: Changes of the rate-limit crate, newest first.
 tags: [rust, rate-limit, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:06:08+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:32:12+09:00" }
 ---
 
 # Changelog
@@ -28,6 +28,20 @@ First version (ticket 17).
 - `admit`: the order of the checks of one request. The token lookup runs only after
   the outer level passed; an unknown token is `Denied::UnknownToken`, never the
   anonymous level. `Refusal` gives the level and the seconds for `Retry-After`.
+- A dev-dependency on `api-tokens`: `tests/readme_api_tokens` compiles and runs the
+  README steps 2 and 4 against it with a fake store, and keeps the README blocks equal
+  to that code.
 - `check_client`: the client at one level, for a route with one limit and no token
   (a web page, the sign-in form). It gives `Result<(), Refusal>` and applies the
   `OnFailure` of the level with the same internal check as `admit`.
+
+### Changed (review 19a, before the first release)
+
+- `admit` takes the result of the host's token parser, `Result<Option<P>, F>` (for
+  example `TokenFormat::from_headers` of `api-tokens`), instead of the token text, and
+  gives the parsed `P` to the lookup. No token text goes through the crate. `Err(_)`
+  counts the client at the outer level and then gives `Denied::UnknownToken`, without a
+  lookup, so a flood of malformed tokens is limited at the outer level.
+- README step 4 uses `api-tokens`: `from_headers` before `admit`, `sql::find_active`
+  and `FindActive::accepted` in the lookup (so a revoked token and a token of another
+  app are refused), and `TokenKey` from the row id.
