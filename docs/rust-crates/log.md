@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Site for `v0.2.0` deployed to `kit.mobayilo.com` from `a208226`: every page checked live at 390, 768 and 1440 pixels. Cloudflare adds its Web Analytics script and its agent-search tags to the HTML; the content security policy of the site blocks the script.
 - Released: tag `v0.2.0` on `961ba2c`, with green CI and the acceptance of the owner. Ticket 19 is resolved.
 - Site prepared for `v0.2.0` (not deployed): `api-tokens`, `rate-limit` and `agent-surface` released with their own pages; `passwordless-email` and `mail-delivery` pages describe the 0.2.0 changes. Deploy only after the tag `v0.2.0` exists.
 - Site for `kit.mobayilo.com` in `site/`: home and one page per released crate, built by `site/build.py` (Python standard library) from the READMEs, the CHANGELOGs, the reviews and the starter README; a Worker with static assets only. CI job `site` builds it, checks every internal link and runs the wrangler dry run. Not deployed yet.
