@@ -5,7 +5,7 @@ description: A crate for contact and feedback forms — fields checked by one de
 x-wayfinder-type: task
 x-wayfinder-status: claimed
 x-wayfinder-blocked-by: ["20"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T00:23:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T00:56:43+09:00" }
 ---
 
 # 21 — forms: public forms with spam protection
@@ -70,9 +70,54 @@ message, CSS.
 
 ## Done when
 
-- [ ] Each layer has a test that fails without the layer
-- [ ] Two sends of one stamp at the same time, and parallel sends at a limit, are tested on real SQLite
-- [ ] Each count uses an index, without statistics
-- [ ] A person can use the form in the starter with the keyboard only and without JavaScript
-- [ ] No `Debug` output and no error holds a typed value, an address, a key or a stamp
-- [ ] All gates pass, and the starter end-to-end and browser tests
+- [x] Each layer has a test that fails without the layer
+- [x] Two sends of one stamp at the same time, and parallel sends at a limit, are tested on real SQLite
+- [x] Each count uses an index, without statistics
+- [x] A person can use the form in the starter with the keyboard only and without JavaScript
+- [x] No `Debug` output and no error holds a typed value, an address, a key or a stamp
+- [x] All gates pass, and the starter end-to-end and browser tests
+
+## Outcome
+
+Built on branch `feat/forms` (worker of the CTO session, 2026-12-23).
+
+- **Crate `crates/forms`** (logic only, builds for wasm32): the `const` definition
+  (`Form::new` stops the build, `Form::try_new` gives the `DefinitionError`),
+  `Form::receive` (size, a field twice, trap, stamp, fields, links), `Form::html` and
+  `Form::hidden_fields`, `check_request` (same origin and size), `FormKeys` and the
+  stamp, `sql::record` / `sql::decide` / `sql::prune`, and the optional
+  `turnstile::siteverify` / `turnstile::read_siteverify`. 46 tests and 5 doc tests.
+- **`examples/forms-sqlite`**: the statements on real SQLite with two connections: two
+  sends of one stamp at the same time (25 rounds), 12 parallel sends at a limit of 3,
+  the three limits, the 24-hour window, a replay at a limit, the prune, the column
+  checks, a storage failure, and the query plans without statistics and with `ANALYZE`
+  on 200 000 rows.
+- **Starter**: `/contact` with every layer except Turnstile, migration 0003, the prune
+  in the cron, 43 new end-to-end checks (92 of 92) and 15 new browser checks (34 of 34,
+  with JavaScript and with JavaScript off and the keyboard only).
+- Each layer was turned off once (12 mutations: same origin, trap, MAC, form binding,
+  too fast, too old, links, a field twice, the email rule, the Turnstile host name, one
+  send per stamp, the client limit); each time a test failed.
+
+Decisions and deviations:
+
+1. **One statement tells a replay from a limit** with an upsert:
+   `INSERT … SELECT … WHERE <stamp known> OR (<three counts below the limits>)
+   ON CONFLICT (stamp_digest) DO UPDATE SET replays = replays + 1 RETURNING replays`.
+   So the table has one more column than the ticket names: `replays`, a count, no
+   personal data. A row with 0 is a new send, a row above 0 a replay, no row a limit.
+2. **Form names have at most 32 bytes**, the limit of a Turnstile action, so the form
+   name is always a valid `data-action`.
+3. **The prune keeps the rows for the longest stamp age** (at least 24 hours, a policy
+   allows up to 7 days), so a used stamp cannot come back after its row is gone.
+4. **The `Turnstile::Unclear` rule**: `success` with a status other than 200, an error
+   code other than the three codes of the token, no code, or an answer that cannot be
+   read. Turnstile is not in the starter (as the ticket says).
+5. The starter shows the values again with a new stamp also for "already sent", "limit
+   reached", "unavailable" and an unknown send, so that a person does not lose the
+   text. The mail adapter of the starter got `send_message`.
+
+Not verified: the attributes of the password managers (`data-1p-ignore`,
+`data-lpignore`, `data-bwignore`, `data-form-type`) are from memory of their
+documentation, not checked against it; Turnstile was not called (only its documented
+answer shapes and test keys as constants); the CPU time on a deployed Worker.

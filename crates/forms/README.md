@@ -220,8 +220,8 @@ Measured on 2026-12-23, locally (Rust 1.99, release with LTO and `opt-level = 3`
   -9, with `mail-delivery`, `serde_json` and the RustCrypto crates, which a Worker often
   has already.
 - The `worker-starter` Worker (`worker-build --release`, with its `wasm-opt`), before and
-  after its contact page: 687 170 B → 743 814 B raw (+56.6 KB), 247 763 B → 265 814 B
-  gzip -9 (+18.1 KB).
+  after its contact page: 687 170 B → 743 830 B raw (+56.7 KB), 247 763 B → 265 811 B
+  gzip -9 (+18.0 KB).
 - The CPU time on a deployed Worker is not measured yet.
 
 ## Build and test

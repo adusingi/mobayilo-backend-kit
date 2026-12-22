@@ -178,9 +178,9 @@ After ticket 18 (the link-only email of `passwordless-email`, reply-to and sende
 `mail-delivery`), this Worker's `build/index_bg.wasm` is 682 180 B raw and 246 024 B gzip -9
 (+3.9 KB and +0.9 KB; measured locally on 2026-12-22). The other rows are from before.
 
-With the contact page (`forms`, ticket 21) `build/index_bg.wasm` is 743 814 B raw and
-265 814 B gzip -9; the same build without it is 687 170 B and 247 763 B (+56.6 KB and
-+18.1 KB; measured locally on 2026-12-23).
+With the contact page (`forms`, ticket 21) `build/index_bg.wasm` is 743 830 B raw and
+265 811 B gzip -9; the same build without it is 687 170 B and 247 763 B (+56.7 KB and
++18.0 KB; measured locally on 2026-12-23).
 
 The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
 comes from its `url` dependency (IDNA and Unicode tables).
