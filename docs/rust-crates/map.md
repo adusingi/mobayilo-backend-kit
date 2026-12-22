@@ -3,7 +3,7 @@ type: Map
 title: "Map: shared Rust crates"
 description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T07:53:38+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T09:51:50+09:00" }
 ---
 
 # Map: shared Rust crates
@@ -40,9 +40,18 @@ design system for the frontend.
                            └── 03 passwordless-auth ──────┴── 04 security review ── 05 example Worker ── 06 site pages
 ```
 
-Later maps or tickets (not opened yet): sessions, API tokens and auth primitives; rate limit;
-agent registry, agent surface and MCP server; Worker ports; the optional Google crate; the
-Stripe crates' acceptance. The first consumer is Inkoranyamuga (adusingi/inkoranyamuga#1).
+Release 0.2.0:
+
+```
+15 agent-surface ─┐
+16 api-tokens ────┤
+17 rate-limit ────┼── 19 review and release
+18 mail gaps ─────┘
+```
+
+Later maps or tickets (not opened yet): PostgreSQL; Worker ports; the optional Google crate; the
+move of the existing projects to `agent-surface`. The first consumer is Inkoranyamuga
+(adusingi/inkoranyamuga#1).
 
 ## Ways of working
 
