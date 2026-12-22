@@ -193,3 +193,17 @@ fn a_notification_gives_no_report() {
         assert!(!host.backend.items.borrow().iter().any(|i| i.id == 7));
     }
 }
+
+/// Review 19b G31: only a `tools/call` request names a tool; another method
+/// with `params.name`, or a notification, names none.
+#[test]
+fn target_names_no_tool_for_other_methods_or_notifications() {
+    let registry = &common::REGISTRY;
+    for body in [
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"name":"save_item"}}"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"save_item"}}"#,
+        r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"save_item"}}"#,
+    ] {
+        assert!(registry.target(&post(body)).is_none(), "{body}");
+    }
+}

@@ -7,6 +7,7 @@
 //! }
 //! ```
 
+mod outputs;
 mod schemas;
 mod views;
 

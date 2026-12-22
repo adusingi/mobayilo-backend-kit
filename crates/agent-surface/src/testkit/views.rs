@@ -11,6 +11,8 @@ use crate::registry::Registry;
 
 /// The views of one registry, as the crate serves them.
 pub(super) struct Documents {
+    /// The origin that the views were made for.
+    pub origin: String,
     pub openapi: Value,
     pub mcp: Vec<Value>,
     pub utcp: Value,
@@ -21,6 +23,7 @@ pub(super) struct Documents {
 impl Documents {
     pub fn of<B: ?Sized>(registry: &Registry<B>, origin: &str) -> Self {
         Self {
+            origin: origin.to_owned(),
             openapi: registry.openapi(origin),
             mcp: registry.mcp_tools(),
             utcp: registry.utcp_manual(origin),
@@ -82,8 +85,9 @@ pub(super) fn check<B: ?Sized>(registry: &Registry<B>, d: &Documents, problems: 
         }
     }
     if problems.is_empty() {
-        for (i, _) in registry.tools.iter().enumerate() {
+        for (i, t) in registry.tools.iter().enumerate() {
             tool(registry, d, i, problems);
+            super::outputs::check(t, d, i, problems);
         }
     }
 }
