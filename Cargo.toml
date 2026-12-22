@@ -7,12 +7,14 @@ resolver = "3"
 # so a product can copy the folder as it is.
 exclude = ["examples/worker-starter"]
 members = [
+    "crates/api-tokens",
     "crates/mail-delivery",
     "crates/passwordless-auth",
     "crates/passwordless-email",
     "crates/stripe-protocol",
     "crates/subscription-payments",
     "crates/topup-payments",
+    "examples/api-tokens-sqlite",
     "examples/passwordless-sqlite",
     "examples/payments-sqlite",
     "examples/sign-in-bench",
@@ -45,6 +47,7 @@ subtle = "2.6.1"
 tokio = "1.55.0"
 url = "2.5.9"
 
+api-tokens = { path = "crates/api-tokens" }
 passwordless-auth = { path = "crates/passwordless-auth" }
 passwordless-email = { path = "crates/passwordless-email" }
 stripe-protocol = { path = "crates/stripe-protocol" }

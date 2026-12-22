@@ -1,0 +1,25 @@
+[package]
+name = "api-tokens"
+description = "API keys with a readable prefix: made from 192 random bits, stored only as a SHA-256 digest, read from the request headers, with the D1 and SQLite storage contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Pure-Rust RustCrypto crates only: no C compiler and no feature flag is
+# needed to build for Cloudflare Workers (wasm32-unknown-unknown).
+[dependencies]
+getrandom.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+
+# On wasm32-unknown-unknown the random source is the host's
+# `crypto.getRandomValues` (Workers, browsers, Node.js 19+). It is enabled
+# here so that a consumer has nothing to configure.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+
+[lints]
+workspace = true

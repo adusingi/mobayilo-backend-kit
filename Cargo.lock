@@ -9,6 +9,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
+name = "api-tokens"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "sha2 0.10.9",
+ "subtle",
+]
+
+[[package]]
+name = "api-tokens-sqlite"
+version = "0.1.0"
+dependencies = [
+ "api-tokens",
+ "sha2 0.10.9",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "atoi"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
