@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-21T20:20:30+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:03:06+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -99,6 +99,16 @@ differ from the hashes above.** The reference for the imported bytes is the impo
 `a2f0818` in this repository (`git show a2f0818:<path>`), and the tables above stay
 valid for that commit. To see every change since the import:
 `git diff a2f0818 -- crates examples`.
+
+## Written new after the import
+
+`crates/api-tokens` and `examples/api-tokens-sqlite` (ticket
+[16 — api-tokens](../docs/rust-crates/tickets/16-api-tokens.md)) copy no file. They are
+written new, in the style of `passwordless-auth`. The design reuses ideas of the token
+code of two private applications of the owner (read-only, not copied): a prefix for
+secret scanners, a shape check before the lookup, only a SHA-256 digest stored, a display
+hint, a throttled "last used" write. No file hash is recorded, because no file came
+from a source.
 
 ## Not imported
 
