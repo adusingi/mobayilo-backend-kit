@@ -144,3 +144,52 @@ fn target_names_the_tool_before_dispatch() {
             .is_none()
     );
 }
+
+/// Review 19b M1: the report names what the dispatcher ran, even when a
+/// key is repeated (the last one counts, as in the dispatcher).
+#[test]
+fn the_report_names_the_call_that_ran() {
+    let save = r#"{"id":7,"slug":"plane","title":"Plane","tags":[]}"#;
+    for body in [
+        format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call","params":{{"name":"save_item","arguments":{save}}}}}"#
+        ),
+        format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{}},"params":{{"name":"save_item","arguments":{save}}}}}"#
+        ),
+        format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"list_tags","name":"save_item","arguments":{save}}}}}"#
+        ),
+    ] {
+        let host = Host::allowed();
+        let answer = host.send(&post(&body));
+        assert_eq!(answer.response.status, 200, "{body}");
+        assert!(
+            host.backend.items.borrow().iter().any(|i| i.id == 7),
+            "{body}"
+        );
+        assert_eq!(
+            answer.report,
+            Some(report("save_item", Interface::Mcp, "ok", None)),
+            "{body}"
+        );
+    }
+}
+
+/// Review 19b M1: a notification runs nothing, so it gives no report, with
+/// any admission.
+#[test]
+fn a_notification_gives_no_report() {
+    let body = r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"save_item","arguments":{"id":7,"slug":"plane","title":"Plane","tags":[]}}}"#;
+    for host in [
+        Host::allowed(),
+        Host::refused(Admission::Unauthorized {
+            challenge: "Bearer".into(),
+        }),
+    ] {
+        let answer = host.send(&post(body));
+        assert_eq!(answer.response.status, 202);
+        assert_eq!(answer.report, None);
+        assert!(!host.backend.items.borrow().iter().any(|i| i.id == 7));
+    }
+}

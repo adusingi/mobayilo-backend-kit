@@ -2,8 +2,6 @@
 //! of the agent surface, and [`Registry::target`] says which tool a request
 //! calls, so that the host can decide about the caller first.
 
-use serde_json::Value;
-
 use crate::http::{Admission, Answer, Context, Request, Response};
 use crate::registry::Registry;
 use crate::rest::{self, Route, route};
@@ -33,15 +31,12 @@ impl<B: ?Sized> Registry<B> {
     }
 
     /// The tool that `req` calls: the tool of its REST route, or the tool
-    /// named by an MCP `tools/call`. `None` for anything else.
+    /// named by an MCP `tools/call` request, read as the dispatcher reads
+    /// it. `None` for anything else (a notification runs nothing).
     #[must_use]
     pub fn target(&self, req: &Request) -> Option<&'static ToolDef<B>> {
         if req.path == self.service.paths.mcp {
-            let msg: Value = serde_json::from_slice(&req.body).ok()?;
-            if msg.get("method")?.as_str()? != "tools/call" {
-                return None;
-            }
-            return self.tool(msg.get("params")?.get("name")?.as_str()?);
+            return crate::mcp::target(self, &req.body);
         }
         match route(self.tools, &req.method, &req.path) {
             Route::Tool(tool, _) => Some(tool),
