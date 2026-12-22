@@ -1,9 +1,9 @@
 ---
 type: Provenance
 title: "Provenance of the imported Rust crates"
-description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import.
+description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:14:25+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:26:24+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -127,6 +127,23 @@ commit `18c68c5` (IPv6 cut to /64, one shared client without the header); the cr
 inside IPv6, canonical IPv6 text, a length bound and the `client:` prefix. The binding
 adapter of its README follows the rate-limiter adapters of two of the owner's Worker
 projects, which are not public; no file was copied.
+
+## agent-surface (ticket 15)
+
+Ticket: [15 — agent-surface](../docs/rust-crates/tickets/15-agent-surface.md). Three
+copies of the agent surface exist in private projects of the owner. They were read at a
+fixed commit and not changed. The crate is not a byte-for-byte copy: the code was lifted
+from the most recent copy and made generic (no product type, the registry as a value).
+
+| Copy | Commit | Files read |
+| --- | --- | --- |
+| Most recent (a private project of the owner), the source | `da904dcc4cec28c0018c9fcea581fbe2ee364ec5` | the tool-registry crate (`def`, `error`, `rest`, `openapi`, `schema`, `agents/*`, tests `drift`, `registry`, `agent_docs`); the Worker `mcp/*` (`mod`, `era`, `rpc`, `methods`), `api.rs`, `agents.rs`, tests `mcp_protocol`, `mcp_auth`, `agent_drift` |
+| Older (a private project of the owner) | `9515531d555e3fa4ae1eb25a925dd104e949bad0` | the registry, `mcp/*` with `usage.rs`, `metrics`, `agents/drift.rs`, `scripts/agent-smoke` |
+| Third (a private project of the owner) | `0c6f51bb4ab9859220f6e3644a09de3916567382` | `mcp/mod.rs`, `mcp/methods.rs` (legacy revisions only; nothing taken) |
+
+Taken from the older copy because the recent one lost it: the client name of
+`initialize` and of a modern `tools/call` in the usage report, and the idea of smoke
+tests with the official clients (now `crates/agent-surface/conformance/`).
 
 ## Not imported
 

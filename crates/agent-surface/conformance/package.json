@@ -1,0 +1,12 @@
+{
+  "name": "agent-surface-conformance",
+  "private": true,
+  "type": "module",
+  "description": "The official MCP TypeScript client against the example server of agent-surface.",
+  "scripts": {
+    "mcp": "node mcp_sdk.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
+  }
+}

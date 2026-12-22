@@ -1,0 +1,30 @@
+[package]
+name = "agent-surface"
+description = "One tool registry, every agent interface: REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt, all generated from the same tool definitions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Logic only: no HTTP client, no runtime, no clock. Every dependency is pure
+# Rust and builds for wasm32-unknown-unknown (Cloudflare Workers).
+[dependencies]
+base64.workspace = true
+form_urlencoded.workspace = true
+percent-encoding.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+
+[features]
+# `testkit::check`: one call that checks a registry for drift between the
+# views, unique names and paths, valid examples and self-contained schemas.
+testkit = []
+
+[dev-dependencies]
+agent-surface = { path = ".", features = ["testkit"] }
+
+[lints]
+workspace = true
