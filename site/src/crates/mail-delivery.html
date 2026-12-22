@@ -17,7 +17,7 @@ description: Prepares one email request for the ZeptoMail HTTP API or a loopback
 <li><strong>No secret in output.</strong> The token has no <code>Display</code>; <code>Message</code> and <code>PreparedRequest</code> have no <code>Debug</code>; errors name the field, never the value. Open and click tracking are off.</li>
 <li><strong>Bounded sizes.</strong> Message, request and response are at most 16 KiB.</li>
 </ul>
-<p>Default features build for <code>wasm32-unknown-unknown</code> with no Workers dependency. The <code>native</code> feature adds <code>NativeTransport</code> (reqwest with rustls). Reply-to and a sender name (<code>EMAIL_FROM_NAME</code>) are on <code>main</code>, not in {{tag}}.</p>
+<p>Default features build for <code>wasm32-unknown-unknown</code> with no Workers dependency. The <code>native</code> feature adds <code>NativeTransport</code> (reqwest with rustls). Since 0.2.0: a reply-to mailbox per message (<code>Message::with_reply_to</code>) and a sender name (<code>EMAIL_FROM_NAME</code>). The <a href="{{repo}}/blob/main/crates/mail-delivery/CHANGELOG.md">CHANGELOG</a> lists each change that can break a deployment.</p>
 <!-- install -->
 <h2 id="use"><a href="#use">3. Use it</a></h2>
 <p>Settings: <code>ZEPTOMAIL_SEND_MAIL_TOKEN</code> (a secret), <code>EMAIL_FROM</code> (a sender verified in ZeptoMail), and for development <code>MAILPIT_URL</code> with <code>MAILPIT_ENABLED=true</code>. In a Worker:</p>
