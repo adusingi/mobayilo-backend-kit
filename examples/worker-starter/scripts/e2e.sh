@@ -31,6 +31,7 @@ write_vars() { # $1 = file, $2 = with mail (yes/no)
     echo "APP_DEPLOYMENT=development"
     echo "APP_ORIGIN=${ORIGIN}"
     echo "AUTH_MASTER_KEY=$(openssl rand -hex 32)"
+    echo 'EMAIL_FROM_NAME="Worker Starter"'
     if [ "$2" = yes ]; then
       echo "MAILPIT_ENABLED=true"
       echo "MAILPIT_URL=${MAILPIT}"
@@ -76,7 +77,9 @@ status() { echo "${1%% *}"; }
 body_has() { grep -qF -- "$1" "$WORK/body" && echo yes || echo no; }
 field() { python3 -I -c 'import re,sys,html; m=re.search(r"name=\"%s\" value=\"([^\"]*)\"" % sys.argv[1], open(sys.argv[2]).read()); print(html.unescape(m.group(1)) if m else "")' "$1" "$WORK/body"; }
 
-# mail TO KIND: the code ("code") or the link ("link") of the newest mail to TO
+# mail TO KIND: the code ("code"), the link ("link"), the sender name ("from-name"), or
+# "link-only" (yes when text and HTML say that the mail has only a link and never name a code)
+# of the newest mail to TO
 mail() {
   python3 -I - "$MAILPIT" "$1" "$2" <<'PY'
 import json, re, sys, time, urllib.request
@@ -90,6 +93,12 @@ else:
     sys.exit("no mail to " + to)
 message = json.load(urllib.request.urlopen(f"{base}/api/v1/message/{found['messages'][0]['ID']}"))
 text = message["Text"]
+if kind == "from-name":
+    sys.exit(print(message["From"]["Name"]))
+if kind == "link-only":
+    only = "This email has only a sign-in link."
+    bodies = [text, message["HTML"]]
+    sys.exit(print("yes" if all(only in b and "code" not in b.lower() for b in bodies) else "no"))
 pattern = r"^(\d{6})$" if kind == "code" else r"(https://\S+/sign-in/link\?id=\S+&token=[0-9a-f]{64})"
 match = re.search(pattern, text, re.M)
 print(match.group(1) if match else "")
@@ -111,6 +120,7 @@ check "issue redirects to the code page" "303 $ORIGIN/sign-in/code" "$r"
 check "pending cookie is set" yes "$(grep -q '__Host-sign-in-pending' "$WORK/jars/a" && echo yes || echo no)"
 code=$(mail reader.code@example.com code)
 check "mail carries a 6-digit code" 6 "${#code}"
+check "mail names the sender" "Worker Starter" "$(mail reader.code@example.com from-name)"
 r=$(post stranger /sign-in/code "code=$code")
 check "code from another browser is refused" 400 "$(status "$r")"
 r=$(post a /sign-in/code "code=$code")
@@ -181,6 +191,17 @@ check "sign-out everywhere" 200 "$(status "$r")"
 check "second device is signed out" "303 $ORIGIN/" "$(request e2 GET /account)"
 r=$(post e3 /sign-in/code "code=$open_code")
 check "an open code stops working" 400 "$(status "$r")"
+
+# --- 5b. link-only email ----------------------------------------------------------------
+# reader.all had three emails with a code today (section 5): the code ration of the address
+# is used up, so the next email has only the link. Another client keeps the limit per
+# address and client out of the way.
+r=$(request lo POST /sign-in -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" \
+  -H "CF-Connecting-IP: 203.0.113.7" --data-urlencode email=reader.all@example.com)
+check "fourth email to one address is sent" "303 $ORIGIN/sign-in/code" "$r"
+check "fourth email has no code" "" "$(mail reader.all@example.com code)"
+check "fourth email carries the link" yes "$([ -n "$(mail reader.all@example.com link)" ] && echo yes || echo no)"
+check "fourth email is the link-only email" yes "$(mail reader.all@example.com link-only)"
 
 # --- 6. housekeeping (the cron handler) ----------------------------------------------
 check "housekeeping runs" 200 "$(status "$(request cron GET '/__scheduled?cron=17+3+*+*+*')")"

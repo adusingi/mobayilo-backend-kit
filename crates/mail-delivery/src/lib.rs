@@ -42,13 +42,15 @@ pub use response::{
     DeliveryOutcome, ProviderRequestId, UnknownReason, classify_mailpit_response, classify_response,
 };
 pub use transport::{
-    Deployment, EMAIL_FROM_VAR, MAILPIT_ENABLED_VAR, MAILPIT_URL_VAR, MailTransport,
-    ZEPTOMAIL_TOKEN_VAR,
+    Deployment, EMAIL_FROM_NAME_VAR, EMAIL_FROM_VAR, MAILPIT_ENABLED_VAR, MAILPIT_URL_VAR,
+    MailTransport, ZEPTOMAIL_TOKEN_VAR,
 };
 pub use zeptomail::MailConfig;
 
 /// The default ZeptoMail send endpoint.
 pub const ZEPTOMAIL_ENDPOINT: &str = "https://api.zeptomail.com/v1.1/email";
+/// Longest accepted sender display name, in bytes.
+pub const MAX_SENDER_NAME_BYTES: usize = 80;
 /// Aggregate bound for message metadata and the text/HTML alternatives.
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024;
 /// Maximum serialized provider request size.
@@ -69,13 +71,20 @@ pub enum InvalidInput {
     MessageId,
     /// The recipient is not a canonical, lowercase, non-synthetic mailbox.
     Recipient,
+    /// The reply-to mailbox fails the check of [`Self::Recipient`].
+    ReplyTo,
+    /// The sender display name is empty, longer than
+    /// [`MAX_SENDER_NAME_BYTES`], has a space at either end, or has a
+    /// control character or a line break.
+    SenderName,
     /// The subject is empty, longer than 998 bytes or has a control character.
     Subject,
     /// The text body is empty or contains a NUL byte.
     Text,
     /// The HTML body is present but empty, or contains a NUL byte.
     Html,
-    /// Sender, id, recipient, subject and bodies together exceed the message bound.
+    /// Sender, sender name, id, recipient, reply-to, subject and bodies
+    /// together exceed the message bound.
     MessageTooLarge,
     /// The serialized provider request exceeds [`MAX_REQUEST_BYTES`].
     RequestTooLarge,

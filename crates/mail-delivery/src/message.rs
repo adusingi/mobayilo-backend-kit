@@ -13,6 +13,7 @@ pub struct Message {
     pub(crate) subject: String,
     pub(crate) text: String,
     pub(crate) html: Option<String>,
+    pub(crate) reply_to: Option<String>,
 }
 
 impl Message {
@@ -34,9 +35,23 @@ impl Message {
             subject: subject.into(),
             text: text.into(),
             html,
+            reply_to: None,
         };
         message.validate()?;
         Ok(message)
+    }
+
+    /// Sets the mailbox that a reply goes to, for example the visitor of a
+    /// contact form. It has the check of the recipient: a canonical
+    /// lowercase mailbox on a real domain, without a display name. The error
+    /// is [`InvalidInput::ReplyTo`]; it never contains the value.
+    pub fn with_reply_to(mut self, mailbox: impl Into<String>) -> Result<Self, InvalidInput> {
+        let mailbox = mailbox.into();
+        if canonical_production_mailbox(&mailbox).is_none() {
+            return Err(InvalidInput::ReplyTo);
+        }
+        self.reply_to = Some(mailbox);
+        Ok(self)
     }
 
     pub(crate) fn validate(&self) -> Result<(), InvalidInput> {
@@ -45,6 +60,13 @@ impl Message {
         }
         if canonical_production_mailbox(&self.recipient).is_none() {
             return Err(InvalidInput::Recipient);
+        }
+        if self
+            .reply_to
+            .as_ref()
+            .is_some_and(|mailbox| canonical_production_mailbox(mailbox).is_none())
+        {
+            return Err(InvalidInput::ReplyTo);
         }
         if self.subject.is_empty()
             || self.subject.len() > MAX_SUBJECT_BYTES

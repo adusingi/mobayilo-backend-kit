@@ -3,7 +3,7 @@ type: Guide
 title: "worker-starter"
 description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
 tags: [rust, cloudflare-workers, d1, auth, mail, example]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:37:46+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:01:20+09:00" }
 ---
 
 # worker-starter
@@ -70,16 +70,19 @@ local D1 and a throwaway key under `.wrangler/e2e` (git-ignored); it does not re
 the code flow (also a code from another browser and a used code), the link flow opened in
 another browser (also a cross-site `POST` and a `POST` without the nonce cookie, and a used
 link), five wrong codes followed by the right one, sign-out (also a wrong CSRF value), sign-out
-everywhere (other devices and an open code stop working), the cron handler, and a Worker
-without a mail provider (sign-in refused with 503, no cookie). Result on 2026-12-22:
-**38 of 38 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a stub).
+everywhere (other devices and an open code stop working), the link-only email (the fourth
+email to one address in a day has no code, and its text and HTML never name a code), the
+sender name (`EMAIL_FROM_NAME`), the cron handler, and a Worker without a mail provider
+(sign-in refused with 503, no cookie). Result on 2026-12-22: **43 of 43 checks passed**,
+with Mailpit v1.31.4 over its HTTP API (not a stub).
 
 ## Deploy
 
 1. `npx wrangler d1 create worker-starter`; put the id into `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply DB --remote`.
 3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN` and `EMAIL_FROM` (a sender verified in
-   ZeptoMail) in `wrangler.jsonc`.
+   ZeptoMail) in `wrangler.jsonc`. `EMAIL_FROM_NAME` (optional) is the sender name that
+   mail clients show.
 4. `npx wrangler secret put AUTH_MASTER_KEY` and
    `npx wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`.
 5. `npx wrangler deploy`. Do not set `APP_DEPLOYMENT` or `MAILPIT_*` in production: the
@@ -107,6 +110,10 @@ on a deployed Worker is still open**.
 | Baseline + `mail-delivery` | 312 927 B (+100 KB) | 108 337 B (+43 KB) |
 | Baseline + `passwordless-email` | 432 656 B (+220 KB) | 150 179 B (+85 KB) |
 | Baseline + all three | 564 988 B (+352 KB) | 206 090 B (+141 KB) |
+
+After ticket 18 (the link-only email of `passwordless-email`, reply-to and sender name in
+`mail-delivery`), this Worker's `build/index_bg.wasm` is 682 180 B raw and 246 024 B gzip -9
+(+3.9 KB and +0.9 KB; measured locally on 2026-12-22). The other rows are from before.
 
 The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
 comes from its `url` dependency (IDNA and Unicode tables).

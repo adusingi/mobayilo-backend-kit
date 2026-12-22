@@ -2,13 +2,34 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:26+09:00" }
 ---
 
 # Changelog
 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
+
+## Unreleased
+
+### Added
+
+- `Message::with_reply_to`: an optional reply-to mailbox, sent as `reply_to`
+  (ZeptoMail) and `ReplyTo` (Mailpit). It has the mailbox check of the recipient.
+- `MailConfig::with_sender_name`, `MailpitConfig::with_sender_name` and the setting
+  `EMAIL_FROM_NAME` (`EMAIL_FROM_NAME_VAR`): an optional sender display name, sent as
+  `from.name` (ZeptoMail) and `From.Name` (Mailpit). At most 80 bytes
+  (`MAX_SENDER_NAME_BYTES`), no space at either end, no control character, no line
+  break (also U+2028 and U+2029).
+- `InvalidInput::ReplyTo` and `InvalidInput::SenderName`. A `match` on `InvalidInput`
+  without a wildcard arm must add them.
+- README sections "Reply-to and sender name", "What the host must do itself" and
+  "Risks you accept".
+
+### Changed
+
+- The sender name and the reply-to mailbox count in the message bound. A caller that
+  uses neither sends the same JSON as before.
 
 ## 0.1.0 — 2026-12-22
 

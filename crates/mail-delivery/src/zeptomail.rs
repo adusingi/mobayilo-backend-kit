@@ -1,6 +1,8 @@
 //! ZeptoMail configuration and request body.
 
-use crate::request::{bounded_json, check_message, check_sender_namespace, client_reference};
+use crate::request::{
+    bounded_json, check_message, check_sender_name, check_sender_namespace, client_reference,
+};
 use crate::{InvalidInput, Message, PreparedRequest, Provider, ZeptoMailEndpoint};
 use serde::Serialize;
 use std::fmt;
@@ -17,11 +19,12 @@ impl fmt::Debug for SendKey {
 }
 
 /// Application-owned ZeptoMail configuration. Its `Debug` shows the
-/// endpoint and namespace only: never the token or the sender mailbox.
+/// endpoint and namespace only: never the token or the sender.
 #[derive(Clone)]
 pub struct MailConfig {
     send_key: SendKey,
     sender: String,
+    sender_name: Option<String>,
     application_namespace: String,
     endpoint: ZeptoMailEndpoint,
 }
@@ -59,9 +62,17 @@ impl MailConfig {
         Ok(Self {
             send_key: SendKey(send_key),
             sender,
+            sender_name: None,
             application_namespace,
             endpoint: ZeptoMailEndpoint::default(),
         })
+    }
+
+    /// Sets the sender display name (`from.name`), for example the product
+    /// name. The error is [`InvalidInput::SenderName`].
+    pub fn with_sender_name(mut self, name: impl Into<String>) -> Result<Self, InvalidInput> {
+        self.sender_name = Some(check_sender_name(name.into())?);
+        Ok(self)
     }
 
     /// Replaces the endpoint, for example with a regional ZeptoMail host or
@@ -79,17 +90,18 @@ impl MailConfig {
 
     /// Validates and serializes exactly one ZeptoMail request without I/O.
     pub fn prepare(&self, message: &Message) -> Result<PreparedRequest, InvalidInput> {
-        check_message(&self.sender, message)?;
+        let sender_name = self.sender_name.as_deref();
+        check_message(&self.sender, sender_name, message)?;
         let client_reference = client_reference(&self.application_namespace, &message.id);
         let body = bounded_json(&RequestBody {
-            from: Address {
-                address: &self.sender,
-            },
+            from: Address::new(&self.sender, sender_name),
             to: [Recipient {
-                email_address: Address {
-                    address: &message.recipient,
-                },
+                email_address: Address::new(&message.recipient, None),
             }],
+            reply_to: message
+                .reply_to
+                .as_deref()
+                .map(|mailbox| [Address::new(mailbox, None)]),
             subject: &message.subject,
             textbody: &message.text,
             htmlbody: message.html.as_deref(),
@@ -110,6 +122,14 @@ impl MailConfig {
 #[derive(Serialize)]
 struct Address<'a> {
     address: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<&'a str>,
+}
+
+impl<'a> Address<'a> {
+    fn new(address: &'a str, name: Option<&'a str>) -> Self {
+        Self { address, name }
+    }
 }
 
 #[derive(Serialize)]
@@ -121,6 +141,8 @@ struct Recipient<'a> {
 struct RequestBody<'a> {
     from: Address<'a>,
     to: [Recipient<'a>; 1],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reply_to: Option<[Address<'a>; 1]>,
     subject: &'a str,
     textbody: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]

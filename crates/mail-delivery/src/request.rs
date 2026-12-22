@@ -1,9 +1,12 @@
 //! The prepared HTTP request that a host sends with its own client, and the
 //! checks that every provider shares.
 
-use crate::mailbox::{bounded_opaque, canonical_production_mailbox};
+use crate::mailbox::{bounded_opaque, canonical_production_mailbox, display_name};
 use crate::response::{classify_mailpit_response, classify_response};
-use crate::{DeliveryOutcome, InvalidInput, MAX_MESSAGE_BYTES, MAX_REQUEST_BYTES, Message};
+use crate::{
+    DeliveryOutcome, InvalidInput, MAX_MESSAGE_BYTES, MAX_REQUEST_BYTES, MAX_SENDER_NAME_BYTES,
+    Message,
+};
 use sha2::{Digest, Sha256};
 
 const MAX_NAMESPACE_BYTES: usize = 64;
@@ -94,13 +97,28 @@ pub(crate) fn check_sender_namespace(sender: &str, namespace: &str) -> Result<()
     Ok(())
 }
 
+/// Checks a sender display name ([`InvalidInput::SenderName`]).
+pub(crate) fn check_sender_name(name: String) -> Result<String, InvalidInput> {
+    if display_name(&name, MAX_SENDER_NAME_BYTES) {
+        Ok(name)
+    } else {
+        Err(InvalidInput::SenderName)
+    }
+}
+
 /// Validates the message and the aggregate size bound before serializing.
-pub(crate) fn check_message(sender: &str, message: &Message) -> Result<(), InvalidInput> {
+pub(crate) fn check_message(
+    sender: &str,
+    sender_name: Option<&str>,
+    message: &Message,
+) -> Result<(), InvalidInput> {
     message.validate()?;
     let total = [
         sender.len(),
+        sender_name.map_or(0, str::len),
         message.id.len(),
         message.recipient.len(),
+        message.reply_to.as_ref().map_or(0, String::len),
         message.subject.len(),
         message.text.len(),
         message.html.as_ref().map_or(0, String::len),

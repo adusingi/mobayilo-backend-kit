@@ -3,10 +3,17 @@ type: Changelog
 title: passwordless-auth changelog
 description: Changes of the passwordless-auth crate, newest first.
 tags: [rust, auth, changelog]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:37+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+### Documentation
+
+- README step 5: a link-only email comes from `passwordless_email::render_link_only`;
+  the host no longer writes its own text.
 
 ## 0.1.0 — 2026-12-22
 

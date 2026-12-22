@@ -11,6 +11,17 @@ pub(crate) fn bounded_opaque(value: &str, maximum: usize) -> bool {
         })
 }
 
+/// A display name: 1 to `maximum` bytes, no leading or trailing space, no
+/// control character and no line or paragraph separator, so it can never
+/// break a header line.
+pub(crate) fn display_name(value: &str, maximum: usize) -> bool {
+    (1..=maximum).contains(&value.len())
+        && value == value.trim()
+        && !value
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+}
+
 pub(crate) fn canonical_production_mailbox(value: &str) -> Option<()> {
     if value.len() > 254
         || !value.is_ascii()

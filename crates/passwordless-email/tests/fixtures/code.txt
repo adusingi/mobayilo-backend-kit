@@ -1,0 +1,13 @@
+Sign in to Example & <App>
+
+Use the button below to sign in. No password needed. The link opens a confirmation page; confirm there to finish signing in.
+
+Or enter this verification code:
+012345
+
+If the button does not work, copy this link into your browser:
+https://example.com/sign-in/link?id=abc&token=synthetic
+
+This link and code work once, and expire within 10 minutes of your request. Using either one makes both unusable.
+
+If you did not ask to sign in, you can ignore this email.

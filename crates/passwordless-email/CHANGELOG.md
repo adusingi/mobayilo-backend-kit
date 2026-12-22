@@ -1,0 +1,32 @@
+---
+type: Changelog
+title: passwordless-email changelog
+description: Notable changes to the passwordless-email crate, newest first.
+tags: [rust, email, changelog]
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:05+09:00" }
+---
+
+# Changelog
+
+All notable changes to `passwordless-email` are recorded here. Versions follow
+Semantic Versioning; releases are git tags of this repository.
+
+## Unreleased
+
+### Added
+
+- `render_link_only` and `LinkOnly`: the sign-in email with only the link, for a
+  challenge that has no code. Same checks, look and escaping as `render`. The text
+  says "This email has only a sign-in link." and never speaks of a code.
+- A README with the steps for a Worker with D1, and golden files of the text and HTML
+  of both emails (`tests/fixtures/`).
+
+### Changed
+
+- Internal: the checks moved to `check.rs` and the look to `layout.rs`. The output of
+  `render` is the same, byte for byte (golden test).
+
+## 0.1.0 — 2026-12-22
+
+First release, as imported from the software-factory crate line, with the workspace
+baseline of ticket 07.

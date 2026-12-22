@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-auth
 description: Passwordless sign-in for Rust and Cloudflare Workers — a six-digit code and a link token kept only as keyed digests, an attempt reserved before every comparison, a confirm page bound to its browser, the D1 and SQLite storage contract and fail-closed send limits.
 tags: [rust, auth, passwordless, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T08:39:47+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:02:37+09:00" }
 ---
 
 # passwordless-auth
@@ -117,8 +117,8 @@ D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `se
 5. **Send.** On `SendDecision::Send(delivery)`: set `delivery.pending_cookie()` as
    `Set-Cookie`, and email the link `/sign-in/link?id=<identifier>&token=<link>` and,
    when `delivery.secrets().code()` is `Some`, the code. A link-only email says "use
-   the link". `passwordless-email` renders only an email with a code; for a link-only
-   email the host writes its own text (as `examples/worker-starter/src/mail.rs` does). On `Refuse`: send nothing. Show the same neutral message either way.
+   the link". `passwordless-email` renders both: `render` with a code and
+   `render_link_only` without one (as `examples/worker-starter/src/mail.rs` does). On `Refuse`: send nothing. Show the same neutral message either way.
    Never log the code, link or token.
 6. **Code** (`POST`, same browser only). Same-origin check. `let reserve =
    sql::reserve_code(app, purpose, &session_digest(pending_cookie), code, now)?;` Run
