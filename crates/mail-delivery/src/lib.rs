@@ -77,9 +77,10 @@ pub enum InvalidInput {
     ReplyTo,
     /// The sender display name is empty, longer than
     /// [`MAX_SENDER_NAME_BYTES`], has a space at either end, or breaks the
-    /// rule for display text: a control character, U+2028, U+2029, U+200B,
-    /// U+FEFF, or a bidi embedding, override or isolate (U+202A to U+202E,
-    /// U+2066 to U+2069).
+    /// rule for display text: a control character, U+2028, U+2029, an
+    /// invisible character (U+00AD, U+180E, U+200B, U+2060 to U+2064,
+    /// U+FEFF), U+061C, or a bidi embedding, override or isolate (U+202A to
+    /// U+202E, U+2066 to U+2069).
     SenderName,
     /// The subject is empty, longer than 998 bytes, or breaks the rule for
     /// display text of [`Self::SenderName`].

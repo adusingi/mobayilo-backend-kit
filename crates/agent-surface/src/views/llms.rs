@@ -4,18 +4,17 @@
 //!
 //! Every command line is safe shell: each word that holds registry text or
 //! the origin is single-quoted ([`shell_word`]), and path values are
-//! percent-encoded ([`path_segment`]). The token header stays in double
+//! percent-encoded (`text::path_segment`). The token header stays in double
 //! quotes, so that the shell reads the token variable.
 
 use std::fmt::Write;
-
-use serde_json::Value;
 
 use crate::binding::{Access, Method, RestInput};
 use crate::http::MAX_BODY_BYTES;
 use crate::mcp::PROTOCOL_VERSIONS;
 use crate::registry::Registry;
-use crate::text::{path_segment, shell_word};
+use crate::rest::example_request;
+use crate::text::shell_word;
 use crate::tool::ToolDef;
 
 pub(super) fn guide<B: ?Sized>(registry: &Registry<B>, origin: &str) -> String {
@@ -104,18 +103,8 @@ fn write_tool<B: ?Sized>(
     writeln!(out, "### {}\n", tool.name)?;
     writeln!(out, "{}\n", tool.description)?;
     let example = tool.example_input();
-    let mut path = tool.rest.path.to_owned();
-    let mut body = example.clone();
-    for p in tool.rest.path_params {
-        let value = example
-            .get(p.name)
-            .map_or_else(|| p.example.to_owned(), plain);
-        path = path.replace(&format!("{{{}}}", p.name), &path_segment(&value));
-        if let Some(obj) = body.as_object_mut() {
-            obj.remove(p.name);
-        }
-    }
-    let url = format!("{origin}{path}");
+    let request = example_request(tool, &example);
+    let url = format!("{origin}{}", request.path);
     let token = tool.access == Access::Token;
     let auth = if token {
         format!(
@@ -135,16 +124,12 @@ fn write_tool<B: ?Sized>(
                 "curl -s{method} {}{auth} -H {} -d {}",
                 shell_word(&url),
                 shell_word("content-type: application/json"),
-                shell_word(&body.to_string())
+                shell_word(&request.body.to_string())
             )
         }
-        RestInput::Query(params) => {
-            let pairs: Vec<(&str, String)> = params
-                .iter()
-                .filter_map(|p| example.get(p.name).map(|v| (p.name, plain(v))))
-                .collect();
+        RestInput::Query(_) => {
             let query: String = form_urlencoded::Serializer::new(String::new())
-                .extend_pairs(pairs)
+                .extend_pairs(request.query)
                 .finish();
             let sep = if query.is_empty() { "" } else { "?" };
             format!(
@@ -166,9 +151,4 @@ fn write_tool<B: ?Sized>(
         "MCP `tools/call` params:\n\n```json\n{{\"name\": \"{}\", \"arguments\": {example}}}\n```\n",
         tool.name
     )
-}
-
-/// A JSON scalar as plain text (strings without quotes).
-fn plain(v: &Value) -> String {
-    v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }

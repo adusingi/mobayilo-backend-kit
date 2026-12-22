@@ -3,7 +3,7 @@ type: Changelog
 title: passwordless-email changelog
 description: Notable changes to the passwordless-email crate, newest first.
 tags: [rust, email, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:35:37+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
 ---
 
 # Changelog
@@ -11,7 +11,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:35:37+09:00" 
 All notable changes to `passwordless-email` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
 
-## Unreleased
+## 0.2.0 — 2026-12-22
 
 ### Added
 
@@ -24,9 +24,11 @@ Semantic Versioning; releases are git tags of this repository.
 ### Changed
 
 - The brand follows one rule for display text (review 19a, L4): no control
-  character, U+2028, U+2029, U+200B, U+FEFF, and no bidi embedding, override or
-  isolate (U+202A to U+202E, U+2066 to U+2069). Before, only control characters were
-  refused. U+200C, U+200D, U+200E and U+200F stay. Both renderers apply it.
+  character, U+2028, U+2029, U+00AD, U+061C, U+180E, U+200B, U+2060 to U+2064,
+  U+FEFF, and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to
+  U+2069); review 19c L3 added U+00AD, U+061C, U+180E and U+2060 to U+2064. Before,
+  only control characters were refused. U+200C, U+200D, U+200E and U+200F stay. Both
+  renderers apply it. The rule is a list, not a look-alike check.
 - Internal: the checks moved to `check.rs` and the look to `layout.rs`. The output of
   `render` is the same, byte for byte (golden test).
 

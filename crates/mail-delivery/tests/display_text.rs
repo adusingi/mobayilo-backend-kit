@@ -1,6 +1,7 @@
 //! The one rule for host display text (sender name and subject): no line
-//! or paragraph separator, no zero-width space or byte order mark, and no
-//! bidi embedding, override or isolate. The joiners and the direction
+//! or paragraph separator, no zero-width space, word joiner, invisible
+//! operator, soft hyphen or byte order mark, and no bidi embedding,
+//! override, isolate or Arabic letter mark. The joiners and the direction
 //! marks stay, because real languages and emoji need them.
 
 #![allow(
@@ -13,10 +14,12 @@ mod support;
 use mail_delivery::{InvalidInput, MailConfig, MailpitConfig, Message};
 use support::{NAMESPACE, RECIPIENT, SENDER, TOKEN};
 
-/// U+2028, U+2029, U+200B, U+FEFF, U+202A to U+202E, U+2066 to U+2069.
-const REFUSED: [char; 13] = [
+/// U+2028, U+2029, U+200B, U+FEFF, U+202A to U+202E, U+2066 to U+2069,
+/// and (review 19c L3) U+00AD, U+061C, U+180E, U+2060 to U+2064.
+const REFUSED: [char; 21] = [
     '\u{2028}', '\u{2029}', '\u{200B}', '\u{FEFF}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}',
-    '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
+    '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}', '\u{00AD}', '\u{061C}', '\u{180E}',
+    '\u{2060}', '\u{2061}', '\u{2062}', '\u{2063}', '\u{2064}',
 ];
 
 /// Text that the rule keeps: the joiners U+200C and U+200D, the marks

@@ -12,7 +12,7 @@ pub use utcp::UTCP_VERSION;
 
 use serde_json::{Value, json};
 
-use crate::binding::ParamKind;
+use crate::binding::{Param, ParamKind};
 use crate::registry::Registry;
 use crate::tool::ToolDef;
 
@@ -76,18 +76,19 @@ pub(crate) fn param_schema(kind: ParamKind) -> Value {
     }
 }
 
-/// The tool's input schema without its path parameters: a self-contained
-/// root schema (`$defs` inside, no `$schema`). The REST request body.
+/// The tool's input schema without the fields that its path parameters
+/// fill ([`Param::keys`](crate::Param)): a self-contained root schema
+/// (`$defs` inside, no `$schema`). The REST request body.
 pub(crate) fn body_schema_root<B: ?Sized>(tool: &ToolDef<B>) -> Value {
     let mut schema = tool.input_schema().to_value();
     if let Some(obj) = schema.as_object_mut() {
         obj.remove("$schema");
-        for param in tool.rest.path_params {
+        for key in tool.rest.path_params.iter().flat_map(Param::keys) {
             if let Some(props) = obj.get_mut("properties").and_then(Value::as_object_mut) {
-                props.remove(param.name);
+                props.remove(*key);
             }
             if let Some(required) = obj.get_mut("required").and_then(Value::as_array_mut) {
-                required.retain(|r| r != param.name);
+                required.retain(|r| r != key);
             }
         }
     }
