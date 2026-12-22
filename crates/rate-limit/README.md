@@ -3,7 +3,7 @@ type: Guide
 title: rate-limit
 description: Rate limits per caller for Rust and Cloudflare Workers — the client key from a trusted address (IPv6 cut to /64), levels for outer, anonymous and token callers, one fixed order of checks, a choice per level for a counter failure, and a refusal with Retry-After; the counter is the host's, for example the Cloudflare rate-limit binding.
 tags: [rust, rate-limit, cloudflare-workers, d1, security]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:01:43+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:06:08+09:00" }
 ---
 
 # rate-limit
@@ -26,6 +26,9 @@ sign-in emails, stay in SQL (`passwordless-auth`).
   costs no database read. Without a token it counts the client at the anonymous level.
   With a token it runs the host's lookup: a found token is counted at the token level;
   a token that is not found is `Denied::UnknownToken` (401), never the anonymous level.
+- **One limit, the same rule.** `check_client` counts the client at one level, for a
+  route with no token. It and `admit` share one internal check, so a counter failure
+  means the same at every level of both.
 - **Client keys.** `ClientKey::from_address` takes the address text that the host
   trusts. IPv4 stays as it is (`client:203.0.113.7`). IPv6 is cut to its /64
   (`client:2001:db8:1:2::/64`), in its canonical text, so every spelling of one prefix
@@ -134,6 +137,25 @@ sign-in emails, stay in SQL (`passwordless-auth`).
    emails per address, are the send limits of `passwordless-auth` in D1. Use
    `client.as_str()` as their client identifier too, so both limits see one client.
 
+## A route with one limit and no token
+
+A web page or the sign-in form needs one limit per client and has no token. Use
+`check_client` with a level of its own (and its own binding):
+
+```rust
+const SIGN_IN_FORM: Level = Level::new("RATE_LIMIT_SIGN_IN", 10, Period::Sixty, OnFailure::Refuse);
+
+let client = ClientKey::from_address(req.headers().get("cf-connecting-ip")?.as_deref());
+if let Err(refusal) = check_client(&Bindings(&env), &SIGN_IN_FORM, &client).await {
+    // 429 with `Retry-After: refusal.retry_after_secs()`, as in step 5.
+}
+```
+
+Use `admit` instead on every route that accepts a token, also when most callers send
+none. Only `admit` keeps the outer level before the lookup, and only it refuses a
+presented token that is not found (401) instead of counting it as anonymous. Do not
+build that order from `check_client` calls.
+
 ## What the host must do itself
 
 - Pass the address that the platform sets and the client cannot: `CF-Connecting-IP` on
@@ -145,8 +167,8 @@ sign-in emails, stay in SQL (`passwordless-auth`).
   fails; `Refuse` turns the route off.
 - Run the token lookup only inside the closure, and give a `TokenKey` from the token's
   stable id (or a digest), never from the secret: the counter receives the key.
-- Call `admit` on every route that the limits protect, and answer each outcome as in
-  step 5.
+- Call `admit` on every route that accepts a token, and `check_client` on a route with
+  one limit and no token. Answer each outcome as in step 5.
 - Put a Cloudflare rate limiting rule (WAF) in front of the Worker for floods: a
   request that the Worker refuses still costs a Worker request.
 
@@ -181,7 +203,9 @@ sign-in emails, stay in SQL (`passwordless-auth`).
   request with 3 per 10 s, 3rd token request with 2 per 60 s, 11th request with 10 per
   60 s at the outer level), with `Retry-After` 10 and 60, an unknown token gave 401, and
   a level without a binding refused (`OnFailure::Refuse`). The code of steps 2 and 4
-  compiles for wasm32 (`cargo check`); it did not run against D1.
+  and of `check_client` above compiles for wasm32 (`cargo check`); it did not run
+  against D1, and `check_client` did not run under `wrangler dev` (it is the same
+  internal check as the levels of `admit`).
 - Wasm size (`worker-build --release` 0.9.0): that check Worker is 246 965 B raw,
   74 012 B gzip; the same Worker with one binding call and no crate is 222 837 B raw,
   67 442 B gzip. So the crate and the check code together add 24 KB raw, 6.6 KB gzip.

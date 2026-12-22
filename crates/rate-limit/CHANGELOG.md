@@ -3,7 +3,7 @@ type: Changelog
 title: rate-limit changelog
 description: Changes of the rate-limit crate, newest first.
 tags: [rust, rate-limit, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:01:43+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:06:08+09:00" }
 ---
 
 # Changelog
@@ -28,3 +28,6 @@ First version (ticket 17).
 - `admit`: the order of the checks of one request. The token lookup runs only after
   the outer level passed; an unknown token is `Denied::UnknownToken`, never the
   anonymous level. `Refusal` gives the level and the seconds for `Retry-After`.
+- `check_client`: the client at one level, for a route with one limit and no token
+  (a web page, the sign-in form). It gives `Result<(), Refusal>` and applies the
+  `OnFailure` of the level with the same internal check as `admit`.
