@@ -1,7 +1,8 @@
-/* The fonts, the colours and the spacing scale of the site. The visual language
-   follows ikarita.dev: a white ground, a flat look, 1px hairlines, a 10px radius,
-   one green accent, and dark terminal windows. The fonts are files of this origin,
-   with their licence texts next to them (OFL-1.1, /fonts/). Light only. */
+/* The fonts, the colours and the spacing scale of the site. The layout follows
+   ikarita.dev (flat look, 1px hairlines, 10px radius, DM Sans and Inconsolata);
+   the colours are the "tokyo night" theme of world-time (src/index.css): a navy
+   ground, a blue accent and a violet second accent. The fonts are files of this
+   origin, with their licence texts next to them (OFL-1.1, /fonts/). Dark only. */
 
 @font-face {
   font-family: "DM Sans";
@@ -22,43 +23,46 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Inconsolata", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --bg: #ffffff;
-  --chrome: #f7f8fa;
-  --panel: #f4f5f7;
-  --panel-3: #eceef2;
-  --line: #e4e7ec;
-  --line-bright: #cfd4dc;
-  --text: #0f172a;
-  --strong: #0b1020;
-  --soft: #334155;
-  --muted: #64748b;
-  --accent: #00b37a;
-  /* Green text and links: the contrast of AA on white. */
-  --accent-strong: #007a52;
-  --accent-hover: #00c486;
-  --accent-wash: rgba(0, 179, 122, 0.1);
-  --on-accent: #04140d;
-  --code-bg: #eef0f3;
-  /* "In progress": the amber text of ikarita's placeholders, AA on white. */
-  --amber: #a15c00;
-  --amber-wash: rgba(161, 92, 0, 0.09);
+  /* tokyo night, from world-time. */
+  --bg: #151a2d;
+  --chrome: #1a1f37;
+  --panel: #1a1f37;
+  --panel-3: #242b45;
+  --line: #2a3150;
+  --line-bright: #3b4261;
+  --text: #d5d6db;
+  --strong: #eef0f6;
+  --soft: #a9b1d6;
+  --muted: #8b93b8;
+  --accent: #7aa2f7;
+  /* Blue text and links on the navy ground. */
+  --accent-strong: #89b4fa;
+  --accent-hover: #9ab8fb;
+  --accent-wash: rgba(122, 162, 247, 0.16);
+  --on-accent: #10142a;
+  --code-bg: #242b45;
+  --violet: #bb9af7;
+  /* "In progress": the yellow of tokyo night. */
+  --amber: #e0af68;
+  --amber-wash: rgba(224, 175, 104, 0.14);
+  --page-gradient: radial-gradient(circle at top left, rgba(122, 162, 247, 0.18), transparent 34%), linear-gradient(180deg, #1a1f37 0%, #151a2d 100%);
 
-  /* A terminal window: a dark ground on the white page. */
-  --term: #01030c;
-  --term-edge: #0b1020;
-  --term-line: oklch(27.9% 0.041 260.031);
-  --term-line-bright: oklch(37.2% 0.044 257.287);
-  --term-text: #ffffff;
-  --term-soft: oklch(86.9% 0.022 252.894);
-  --term-muted: oklch(70.4% 0.04 256.788);
-  --term-accent: #00c486;
-  --term-accent-strong: #2ee0a4;
-  --term-key: #c4b5fd;
-  --term-string: #fcd34d;
+  /* A terminal window: a darker navy inside the page. */
+  --term: #0f111a;
+  --term-edge: #0b0d15;
+  --term-line: #2a3150;
+  --term-line-bright: #3b4261;
+  --term-text: #e4e6f0;
+  --term-soft: #c0caf5;
+  --term-muted: #7982a9;
+  --term-accent: #9ece6a;
+  --term-accent-strong: #9ece6a;
+  --term-key: #bb9af7;
+  --term-string: #e0af68;
 
   /* One spacing scale: inside a block, between blocks, between sections. */
   --s-1: 8px;
