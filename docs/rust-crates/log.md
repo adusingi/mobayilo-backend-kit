@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- The Low findings of recheck 19c are fixed and version 0.2.0 is prepared. CTO review: all gates, conformance scripts and the starter end-to-end test pass. The push and the tag wait for the owner.
 - Recheck 19c (fresh agent, all fixes and the crates together): every old finding is closed or accepted as decided; no Critical, High or Medium; 3 Low. Verdict: release all crates. The Low findings are fixed before the tag.
 - Review 19b fixed test-first: one parse for the dispatcher, the report and `target`; `Debug` shows no header value; an `IdOrSlug` path alone names the record; shell words and header values are made safe in one place; MCP headers are checked in every revision; the README takes the origin from configuration and its step 4 is tested code. Batches of revision 2025-03-26 stay refused, on purpose. CTO review: all gates (428 tests) and both conformance scripts run again and pass. The second review by a fresh agent starts.
 - Review 19b (`agent-surface`, fresh agent): no Critical, no High, 4 Medium, 8 Low; accept after fixes. No probe ran a token tool without `Admission::Allowed`; a one-minute fuzz loop gave no panic. Fixes start test-first.
