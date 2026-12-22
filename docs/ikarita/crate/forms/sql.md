@@ -24,14 +24,17 @@ x-ikarita-format: "1"
 > on SQLite. The `forms-sqlite` example runs them on a real SQLite
 > database, with requests at the same time.
 >
-> 1. **Record** ([`record`], [`RECORD_SEND`]) is one statement. It runs
->    after every other check and before the send. It stores the send only
->    while the stamp is new and no daily limit is reached; the three
->    counts and the insert are one atomic unit, so parallel requests
->    cannot pass a limit together. When the stamp is already stored, it
->    stores nothing new and says so. [`decide`] reads its rows.
-> 2. **Prune** ([`prune`], [`PRUNE_SENDS`]) deletes the rows that no
->    longer count and whose stamp can no longer come back. Run it from a
+> 1. **Record** ([`record`]) is ONE batch of two statements (a D1
+>    `batch`, one transaction on SQLite). It runs after every other check
+>    and before the send. [`RECORD_SEND`] stores the send only while the
+>    stamp is new and no daily limit is reached; the three counts and the
+>    insert are one atomic unit, so parallel requests cannot pass a limit
+>    together. A known stamp runs none of the counts and writes nothing.
+>    [`FIND_STAMP`] then says whether the stamp is stored, so a second send
+>    of a stamp is told apart from a reached limit. [`Record::decide`]
+>    reads the rows of both.
+> 2. **Prune** ([`prune`], [`PRUNE_SENDS`]) deletes the rows older than 7
+>    days: they no longer count, and no stamp can come back. Run it from a
 >    cron trigger.
 >
 > Time: the host binds `now` in Unix **seconds**, below
@@ -73,5 +76,5 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 1
 
-- [module `forms::sql::record`](sql/record.md) · The record statement (one send per stamp and the daily limits), its decision, and the prune. · uses 0, used by 0
+- [module `forms::sql::record`](sql/record.md) · The record batch (one send per stamp and the daily limits), its decision, and the prune. · uses 0, used by 0
 - [module `forms::sql::schema`](sql/schema.md) · The schema of the storage contract. · uses 0, used by 0

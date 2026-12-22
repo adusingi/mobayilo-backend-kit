@@ -12,11 +12,9 @@
 ///   and the network key (see `rate-limit`), bound to the form. Never an
 ///   address.
 /// - `sent_at`: Unix seconds.
-/// - `replays`: how many times the stamp came again after its send. The
-///   record statement reads it to tell a second send from a new one.
 ///
 /// No column holds a name, an address or a message. Each count of the
-/// record statement has its own index, so it needs no statistics (D1 runs
+/// record batch has its own index, so it needs no statistics (D1 runs
 /// no `ANALYZE` by itself); `form_sends_time` serves the prune.
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS form_sends (
@@ -27,8 +25,7 @@ CREATE TABLE IF NOT EXISTS form_sends (
         CHECK(typeof(client_digest) = 'blob' AND length(client_digest) = 32),
     network_digest BLOB NOT NULL
         CHECK(typeof(network_digest) = 'blob' AND length(network_digest) = 32),
-    sent_at INTEGER NOT NULL CHECK(typeof(sent_at) = 'integer' AND sent_at >= 0),
-    replays INTEGER NOT NULL DEFAULT 0 CHECK(typeof(replays) = 'integer' AND replays >= 0)
+    sent_at INTEGER NOT NULL CHECK(typeof(sent_at) = 'integer' AND sent_at >= 0)
 );
 CREATE INDEX IF NOT EXISTS form_sends_client ON form_sends(client_digest, sent_at);
 CREATE INDEX IF NOT EXISTS form_sends_network ON form_sends(network_digest, sent_at);

@@ -9,6 +9,7 @@
 mod limits;
 mod plans;
 mod races;
+mod replays;
 
 use crate::{initialize, record};
 use forms::sql::{self, DailyLimits, SendDecision};

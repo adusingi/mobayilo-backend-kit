@@ -32,7 +32,15 @@ async fn check_plans(pool: &SqlitePool) {
         DailyLimits::DEFAULT,
         NOW,
     );
-    let lines = plan(pool, record.unwrap().statement()).await;
+    let record = record.unwrap();
+    let [insert, find] = record.statements() else {
+        panic!("one batch of two statements");
+    };
+    assert_eq!(
+        plan(pool, find).await,
+        ["SEARCH form_sends USING COVERING INDEX sqlite_autoindex_form_sends_1 (stamp_digest=?)"]
+    );
+    let lines = plan(pool, insert).await;
     let mut searches: Vec<&str> = lines
         .iter()
         .filter(|line| line.contains("form_sends"))
@@ -51,7 +59,7 @@ async fn check_plans(pool: &SqlitePool) {
     );
     // The prune: an index search on the time (without statistics the time
     // index; with them SQLite can choose a skip-scan of the form index).
-    let prune = sql::prune(NOW, StampPolicy::DEFAULT).unwrap();
+    let prune = sql::prune(NOW).unwrap();
     let lines = plan(pool, &prune).await;
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(
@@ -71,7 +79,7 @@ async fn every_count_uses_an_index_without_statistics() {
             .unwrap();
     assert_eq!(stat, None, "no statistics");
     check_plans(&fixture.first).await;
-    let prune = sql::prune(NOW, StampPolicy::DEFAULT).unwrap();
+    let prune = sql::prune(NOW).unwrap();
     assert_eq!(
         plan(&fixture.first, &prune).await,
         ["SEARCH form_sends USING INDEX form_sends_time (sent_at<?)"]

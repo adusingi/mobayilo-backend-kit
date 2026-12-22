@@ -79,23 +79,24 @@ async fn a_replay_at_a_limit_is_already_sent_not_the_limit() {
 }
 
 #[tokio::test]
-async fn the_prune_deletes_only_rows_that_no_longer_count() {
+async fn the_prune_deletes_only_rows_older_than_seven_days() {
     let fixture = Fixture::new("prune").await;
     let pool = &fixture.first;
-    for (n, at) in [NOW - 86_401, NOW - 86_400, NOW - 86_399]
+    let week = 7 * 86_400;
+    for (n, at) in [NOW - week - 1, NOW - week, NOW - week + 1]
         .into_iter()
         .enumerate()
     {
         let decision = send(pool, &accepted(at), n as u32, 1, LIMITS, at).await;
         assert_eq!(decision, SendDecision::Send);
     }
-    let statement = sql::prune(NOW, StampPolicy::DEFAULT).unwrap();
+    let statement = sql::prune(NOW).unwrap();
     assert_eq!(crate::prune(pool, &statement).await, Ok(1));
     let times: Vec<i64> = sqlx::query_scalar("SELECT sent_at FROM form_sends ORDER BY sent_at")
         .fetch_all(pool)
         .await
         .unwrap();
-    assert_eq!(times, [NOW - 86_400, NOW - 86_399]);
+    assert_eq!(times, [NOW - week, NOW - week + 1]);
 }
 
 #[tokio::test]

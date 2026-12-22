@@ -15,7 +15,8 @@
 //!    link limits. The answer is [`Accepted`] or a typed [`Refusal`].
 //! 3. Optional: Cloudflare Turnstile ([`turnstile`]).
 //! 4. [`sql::record`]: one send per stamp and the daily limits, in one
-//!    guarded statement; [`sql::decide`] gives the [`sql::SendDecision`].
+//!    batch of two statements; [`sql::Record::decide`] gives the
+//!    [`sql::SendDecision`].
 //!
 //! Values, stamps, keys and statements have no `Debug` that shows them:
 //!
@@ -32,7 +33,7 @@
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let statement = forms::sql::prune(1_766_000_000, Default::default()).unwrap();
+//! let statement = forms::sql::prune(1_766_000_000).unwrap();
 //! println!("{:?}", statement.params()[0]);
 //! ```
 //!

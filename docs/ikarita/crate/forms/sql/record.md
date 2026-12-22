@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module forms::sql::record"
-description: "The record statement (one send per stamp and the daily limits), its decision, and the prune."
+description: "The record batch (one send per stamp and the daily limits), its decision, and the prune."
 x-ikarita-format: "1"
 ---
 
@@ -14,7 +14,7 @@ x-ikarita-format: "1"
 
 ## What it does
 
-> The record statement (one send per stamp and the daily limits), its
+> The record batch (one send per stamp and the daily limits), its
 > decision, and the prune.
 
 ## Entry points and pages
