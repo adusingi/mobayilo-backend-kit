@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Recheck 19c (fresh agent, all fixes and the crates together): every old finding is closed or accepted as decided; no Critical, High or Medium; 3 Low. Verdict: release all crates. The Low findings are fixed before the tag.
 - Review 19b fixed test-first: one parse for the dispatcher, the report and `target`; `Debug` shows no header value; an `IdOrSlug` path alone names the record; shell words and header values are made safe in one place; MCP headers are checked in every revision; the README takes the origin from configuration and its step 4 is tested code. Batches of revision 2025-03-26 stay refused, on purpose. CTO review: all gates (428 tests) and both conformance scripts run again and pass. The second review by a fresh agent starts.
 - Review 19b (`agent-surface`, fresh agent): no Critical, no High, 4 Medium, 8 Low; accept after fixes. No probe ran a token tool without `Admission::Allowed`; a one-minute fuzz loop gave no panic. Fixes start test-first.
 - Review 19a fixed test-first: `admit` takes the parse result of the host, so a malformed key counts at the outer level and the crate never sees the text of a key; the README steps are compiled and tested against `api-tokens`; one display-text rule for sender name, subject and brand; a blank `EMAIL_FROM_NAME` counts as absent; README corrections in `api-tokens`. CTO review: all gates and the starter e2e run again and pass. The second review is still to do.
