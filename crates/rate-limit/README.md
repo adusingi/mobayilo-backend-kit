@@ -3,7 +3,7 @@ type: Guide
 title: rate-limit
 description: Rate limits per caller for Rust and Cloudflare Workers — the client key from a trusted address (IPv6 cut to /64), the network key (IPv6 cut to /48), levels for outer, anonymous and token callers, one fixed order of checks, a choice per level for a counter failure, and a refusal with Retry-After; the counter is the host's, for example the Cloudflare rate-limit binding.
 tags: [rust, rate-limit, cloudflare-workers, d1, security]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # rate-limit

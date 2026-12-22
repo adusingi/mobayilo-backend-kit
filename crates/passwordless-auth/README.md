@@ -3,7 +3,7 @@ type: Guide
 title: passwordless-auth
 description: Passwordless sign-in for Rust and Cloudflare Workers — a six-digit code and a link token kept only as keyed digests, an attempt reserved before every comparison, a confirm page bound to its browser, the D1 and SQLite storage contract and fail-closed send limits.
 tags: [rust, auth, passwordless, cloudflare-workers, d1, sqlite]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # passwordless-auth

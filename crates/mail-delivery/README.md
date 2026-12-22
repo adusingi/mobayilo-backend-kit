@@ -2,7 +2,7 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # mail-delivery
@@ -185,7 +185,7 @@ connect timeout and at most 8 s in total. It is HTTPS only, except for an
   sink, also when the sink is on the same host (a sidecar or host network).
 - Sender and recipient must be canonical lowercase mailboxes on a real domain.
   `localhost`, `.test` and `.invalid` are refused. Open and click tracking are off.
-- **One rule for display text**, the sender name and the subject: no control character, no line or paragraph separator (U+2028, U+2029), no invisible character (the soft hyphen U+00AD, U+180E, the zero-width space U+200B, the word joiner and invisible operators U+2060 to U+2064, the byte order mark U+FEFF), no Arabic letter mark (U+061C), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069). So the
+- **One rule for display text**, the sender name and the subject: no control character, no line or paragraph separator (U+2028, U+2029), no invisible character (the soft hyphen U+00AD, U+180E, the zero-width space U+200B, the word joiner and invisible operators U+2060 to U+2064, the byte order mark U+FEFF), no Arabic letter mark (U+061C), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), no a blank-looking character (U+115F, U+1160, U+3164, U+FFA0, U+206A to U+206F, U+FFF9 to U+FFFB, U+2800) or a tag character (U+E0000 to U+E007F). So the
   text cannot add a header line or hide what a reader sees. The joiners U+200C and
   U+200D and the marks U+200E and U+200F stay, because real languages and emoji
   sequences need them. The rule is a list, not a look-alike check: it does not catch

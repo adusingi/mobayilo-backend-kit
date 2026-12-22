@@ -3,7 +3,7 @@ type: Guide
 title: "passwordless-auth: risks you accept"
 description: The risks that remain with passwordless-auth after its reviews, with numbers — code guessing, the code denial, mail bombing, the mail bill, bearer links, the host's part, and the network limit.
 tags: [rust, auth, passwordless, risks]
-generated: { by: "claude-code/claude-opus-5-5", at: "TS" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # Risks you accept
