@@ -143,10 +143,14 @@ impl Response {
             .with_body(body)
     }
 
-    /// The same response with one more header.
+    /// The same response with one more header. Control characters (CR,
+    /// LF, NUL, tab and the rest) are removed from `value`: every header
+    /// value of the crate, a host challenge or [`TokenHelp`](crate::TokenHelp)
+    /// text included, goes through here.
     #[must_use]
     pub fn header(mut self, name: &str, value: impl Into<String>) -> Self {
-        self.headers.push((name.to_owned(), value.into()));
+        let value = crate::text::header_value(&value.into());
+        self.headers.push((name.to_owned(), value));
         self
     }
 
@@ -189,7 +193,8 @@ pub enum Admission {
     /// 401 with this `WWW-Authenticate` value (for example a credential
     /// that is not valid). It applies to every tool, public ones too.
     Unauthorized {
-        /// The `WWW-Authenticate` header value.
+        /// The `WWW-Authenticate` header value. Control characters are
+        /// removed before it is sent ([`Response::header`]).
         challenge: String,
     },
     /// 403: the credential is valid but may not call this tool.

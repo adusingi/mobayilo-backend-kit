@@ -24,6 +24,7 @@ pub struct TokenHelp {
     pub variable: &'static str,
     /// The `WWW-Authenticate` value of a 401 for a token tool that was
     /// called without a credential, for example `Bearer realm="example"`.
+    /// Control characters are removed before it is sent.
     pub challenge: &'static str,
 }
 

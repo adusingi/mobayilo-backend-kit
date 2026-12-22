@@ -37,6 +37,7 @@ mod registry;
 pub mod rest;
 mod schema;
 mod serve;
+mod text;
 mod tool;
 mod views;
 
