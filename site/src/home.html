@@ -1,5 +1,5 @@
 <!-- title: backend-kit: backend building blocks in Rust
-description: Rust crates for sign-in by email, API keys, email delivery, Stripe payments, rate limits and tools for AI agents. Logic only: your app runs the SQL and the requests. Cloudflare Workers and any Rust server; D1 and SQLite. -->
+description: Rust crates for sign-in by email, API keys, email, Stripe payments, rate limits and tools for AI agents. Your app runs the SQL and sends the requests. For Cloudflare Workers and any Rust server, with D1 and SQLite. -->
 <main id="main">
 <section class="hero" aria-labelledby="title">
 <div class="in">
@@ -17,7 +17,7 @@ description: Rust crates for sign-in by email, API keys, email delivery, Stripe 
 <dl class="facts">
 <div><dt>{{released_count}} crates</dt><dd>released in {{tag}}</dd></div>
 <div><dt>{{review_count}} reviews</dt><dd>independent and public</dd></div>
-<div><dt>{{us_sign_in}}</dt><dd><code>POST /sign-in</code>, Wasm on V8</dd></div>
+<div><dt>{{us_sign_in}}</dt><dd>crate time for one sign-in</dd></div>
 </dl>
 </div>
 <div class="hero-art">
@@ -44,44 +44,42 @@ description: Rust crates for sign-in by email, API keys, email delivery, Stripe 
 </div>
 </section>
 
-<div class="band" aria-label="In short"><div class="in"><span>logic only</span><span>no I/O</span><span>Cloudflare Workers</span><span>any Rust server</span><span>D1</span><span>SQLite</span><span>Apache-2.0</span></div></div>
+<div class="band" aria-label="In short"><div class="in"><span>Cloudflare Workers</span><span>any Rust server</span><span>D1</span><span>SQLite</span><span>open source (Apache-2.0)</span></div></div>
 
 <section id="areas" class="section" aria-labelledby="areas-title">
 <div class="in">
-<h2 id="areas-title" class="section-title">Pick an area. Take one crate.</h2>
-<p class="section-lede">Each area holds one or more crates. Add the ones you need; the others never enter your build. The list grows area by area.</p>
-<p class="legend"><span><span class="badge badge-rel">{{tag}}</span> released</span> <span><span class="badge badge-wip">in progress</span> on <code>main</code>, not tagged</span> <span><span class="badge badge-plan">planned</span> not started</span></p>
-<div class="areas">
-{{area_cards}}
-</div>
+<h2 id="areas-title" class="section-title">Pick what your app needs.</h2>
+<p class="section-lede">The crates are grouped by topic. Add only the ones you use.</p>
+<p class="legend"><span><span class="badge badge-rel">{{tag}}</span> released</span> <span><span class="badge badge-wip">in progress</span> not released yet</span> <span><span class="badge badge-plan">planned</span> not started</span></p>
+{{areas}}
 </div>
 </section>
 
 <section class="section" aria-labelledby="deck-title">
 <div class="in">
-<h2 id="deck-title" class="section-title">One decision. The exact SQL to run.</h2>
+<h2 id="deck-title" class="section-title">How it works.</h2>
 <div class="deck" data-deck>
 <div class="deck-text">
 <div class="slide" data-slide="0">
-<h3>Run the statement it hands you.</h3>
+<h3>Your app runs the SQL.</h3>
 <ul class="checks">
-<li><strong>No I/O inside.</strong> Every statement is a constant with numbered parameters, and a builder returns it with its parameters in order.</li>
-<li><strong>One function for D1.</strong> All integers are below 2^53.</li>
-<li><strong>The same SQL on SQLite.</strong> <code>examples/passwordless-sqlite</code> runs every statement as a separate unit, as on D1.</li>
+<li><strong>The crate does not call the database.</strong> It gives your app each SQL statement and its values, in order.</li>
+<li><strong>One function for D1.</strong> All numbers are below 2^53, so a JavaScript number holds them exactly.</li>
+<li><strong>The same SQL on SQLite.</strong> <code>examples/passwordless-sqlite</code> runs each statement on its own, as D1 does.</li>
 </ul>
 </div>
 <div class="slide" data-slide="1">
-<h3>Give it the time in seconds.</h3>
+<h3>Give the time in seconds.</h3>
 <ul class="checks">
-<li><strong>Unix seconds only.</strong> <code>Date.now()</code> alone is milliseconds.</li>
-<li><strong>Refused, not guessed.</strong> Every builder returns <code>Error::InvalidPolicy</code> for milliseconds.</li>
+<li><strong>Unix seconds only.</strong> <code>Date.now()</code> gives milliseconds: divide it by 1000.</li>
+<li><strong>Milliseconds are refused.</strong> Every builder returns <code>Error::InvalidPolicy</code> for a time in milliseconds.</li>
 </ul>
 </div>
 <div class="slide" data-slide="2">
-<h3>Prove it end to end.</h3>
+<h3>Tested from end to end.</h3>
 <ul class="checks">
-<li><strong>Real Mailpit, local D1.</strong> One cookie jar per browser.</li>
-<li><strong>The hard paths too.</strong> A code from another browser, a cross-site <code>POST</code>, five wrong codes, sign-out everywhere.</li>
+<li><strong>A real Mailpit and a local D1.</strong> The test keeps one cookie jar for each browser.</li>
+<li><strong>The hard cases too.</strong> A code from another browser, a cross-site <code>POST</code>, five wrong codes, and sign-out everywhere.</li>
 </ul>
 </div>
 <div class="pager" hidden>
@@ -130,7 +128,7 @@ Math.floor(Date.now() / <span class="s">1000</span>)</code></pre>
 <section id="reviews" class="section" aria-labelledby="reviews-title">
 <div class="in">
 <h2 id="reviews-title" class="section-title">{{review_count}} security reviews. All public.</h2>
-<p class="section-lede">A fresh reviewer attacks each crate, the findings are fixed test-first, and the next reviewer attacks the fixes. Every crate page ends with <strong>Risks you accept</strong>: read it before you ship.</p>
+<p class="section-lede">A new reviewer attacks each crate. Each finding gets a test first, then a fix. Then the next reviewer attacks the fixes. Every crate page ends with <strong>Risks you accept</strong>: read it before you ship.</p>
 <ol class="review-list">
 {{review_list}}
 </ol>
@@ -139,7 +137,7 @@ Math.floor(Date.now() / <span class="s">1000</span>)</code></pre>
 
 <section class="limits" aria-label="Limits">
 <div class="in">
-<p><strong>Not in the kit yet:</strong> PostgreSQL, a measurement on a deployed Worker, and forms. The numbers on this site are local measurements.</p>
+<p><strong>Not in the kit yet:</strong> PostgreSQL, forms, and a measurement on a deployed Worker. The numbers on this site come from a local machine.</p>
 </div>
 </section>
 </main>

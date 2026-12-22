@@ -8,35 +8,35 @@ A new area or crate is one more entry here; the layout does not change.
 """
 
 AREAS = [
-    {"name": "Identity", "key": "id", "note": "Who is calling.", "crates": [
+    {"name": "Identity", "key": "id", "crates": [
         {"name": "passwordless-auth", "status": "released",
-         "line": "Sign-in by email with a 6-digit code and a link, sessions and sign-out."},
+         "line": "Let your user sign in using a code or a link."},
         {"name": "passwordless-email", "status": "released",
-         "line": "The sign-in email, with the code and the link or with the link only."},
+         "line": "To write the sign-in email sent to the user."},
         {"name": "api-tokens", "status": "released",
-         "line": "API keys with a readable prefix, stored only as a digest."},
+         "line": "Give your users API keys, stored safely."},
     ]},
-    {"name": "Messaging", "key": "@", "note": "Mail out.", "crates": [
+    {"name": "Messaging", "key": "@", "crates": [
         {"name": "mail-delivery", "status": "released",
-         "line": "One request for the ZeptoMail HTTP API, or Mailpit in development. Never SMTP."},
+         "line": "Send email with ZeptoMail, or with Mailpit while you build."},
     ]},
-    {"name": "Payments", "key": "$", "note": "Stripe, verified first.", "crates": [
+    {"name": "Payments", "key": "$", "crates": [
         {"name": "stripe-protocol", "status": "released",
-         "line": "Webhook signature check on the raw body, before anything is parsed."},
+         "line": "Check that a message really comes from Stripe."},
         {"name": "topup-payments", "status": "released",
-         "line": "One-time credit: credited at most once, taken back on a refund or dispute."},
+         "line": "Sell credit. It is added once and taken back on a refund."},
         {"name": "subscription-payments", "status": "released",
-         "line": "Monthly subscriptions: decide on a fresh lookup, one access rule."},
+         "line": "Monthly subscriptions: know if a customer has access."},
     ]},
-    {"name": "Traffic", "key": "≤", "note": "How much, how often.", "crates": [
+    {"name": "Traffic", "key": "≤", "crates": [
         {"name": "rate-limit", "status": "released",
-         "line": "Rate limits per caller; the counter is the host's, for example the Cloudflare binding."},
+         "line": "Limit how many requests each user or app can make."},
     ]},
-    {"name": "Agents", "key": ">_", "note": "Tools for AI agents.", "crates": [
+    {"name": "Agents", "key": ">_", "crates": [
         {"name": "agent-surface", "status": "released",
-         "line": "One tool registry for REST, OpenAPI, MCP, UTCP, an A2A card and llms.txt."},
+         "line": "Describe your tools once. AI agents use them through REST, MCP, UTCP and Agent to Agent (A2A)."},
     ]},
-    {"name": "Forms", "key": "[ ]", "note": "Input from people.", "crates": [
+    {"name": "Forms", "key": "[ ]", "crates": [
         {"name": "forms", "status": "planned", "line": "Not started."},
     ]},
 ]

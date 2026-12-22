@@ -1,22 +1,22 @@
 <!-- title: stripe-protocol: Stripe webhook verification for Rust and Cloudflare Workers
-description: Raw-body HMAC first, a pinned API version, typed top-up, refund and dispute facts, canonical request encoding and the SQL statement type of the payment crates. -->
+description: Check that a message really comes from Stripe. The crate checks the signature of each webhook on the raw body, accepts one Stripe API version, reads top-up, refund and dispute events, and builds the Checkout request. -->
 <p class="d-crumb"><a href="/#areas">Crates</a> › Payments</p>
 <h1>stripe-protocol <span class="badge badge-rel">{{tag}}</span></h1>
-<p class="d-lede">The protocol layer of the payment crates. It verifies Stripe webhooks, reads the facts of one-time top-ups, builds and re-checks the canonical Checkout request, and defines the SQL statement type that the other payment crates use.</p>
+<p class="d-lede">Check that a message really comes from Stripe. The other payment crates build on this one. It checks Stripe webhooks, reads the events of one-time top-ups, and builds and checks the Checkout request. It also has the SQL statement type that the other payment crates use.</p>
 
 <h2 id="what"><a href="#what">1. What it does</a></h2>
-<p>It is pure: no HTTP, no database, no runtime. It builds for <code>wasm32-unknown-unknown</code> with default features.</p>
+<p>The crate does not make HTTP calls, does not call a database and needs no runtime. It builds for <code>wasm32-unknown-unknown</code> with the default features.</p>
 <ul class="d-list">
-<li><strong>Raw-body HMAC first.</strong> <code>verify_envelope</code> returns a <code>VerifiedEnvelope</code> only if a <code>v1</code> signature in <code>Stripe-Signature</code> is the HMAC-SHA256 of <code>"{t}." + raw body</code> under one of 1 to 4 secrets, and <code>t</code> is within 300 seconds of <code>now</code>. Nothing is parsed before the MAC check, and the comparison is constant-time.</li>
-<li><strong>Rotation.</strong> A secret outside 16 to 256 bytes is skipped, so one bad secret does not stop the others. Call <code>check_secrets</code> at start-up.</li>
-<li><strong>Pinned API version.</strong> Top-up events must have <code>api_version</code> <code>2024-06-20</code>; any other version is refused.</li>
-<li><strong>Ownership.</strong> Session events are read only when they carry this application's metadata marker; others are ignored with a 2xx. Refunds and disputes never fail for another application's charge.</li>
-<li><strong>A lookup is not a webhook.</strong> A parsed lookup answer is a different type from a verified event, and only an answer to the request the host sent.</li>
-<li><strong>No customer data in <code>Debug</code></strong>, and typed answers: <code>Answer::Reject</code> (400) for a bad signature, <code>Answer::Retry</code> (5xx) for faults on our side.</li>
+<li><strong>The signature is checked first, on the raw body.</strong> <code>verify_envelope</code> returns a <code>VerifiedEnvelope</code> only if a <code>v1</code> signature in <code>Stripe-Signature</code> is the HMAC-SHA256 of <code>"{t}." + raw body</code> with one of 1 to 4 secrets, and <code>t</code> is within 300 seconds of <code>now</code>. Nothing is parsed before this check, and the comparison takes constant time.</li>
+<li><strong>Secret rotation.</strong> A secret shorter than 16 bytes or longer than 256 bytes is skipped, so one bad secret does not stop the others. Call <code>check_secrets</code> at start-up.</li>
+<li><strong>One API version.</strong> Top-up events must have <code>api_version</code> <code>2024-06-20</code>. Any other version is refused.</li>
+<li><strong>Only your app's events.</strong> The crate reads a session event only when it has the metadata marker of your app. It ignores the others and answers 2xx. A refund or a dispute for the charge of another app never gives an error.</li>
+<li><strong>A lookup is not a webhook.</strong> An answer that your app fetched from Stripe has a different type from a verified event. It is accepted only as the answer to the request that your app sent.</li>
+<li><strong>No customer data in <code>Debug</code>.</strong> The answers have types: <code>Answer::Reject</code> (400) for a bad signature, and <code>Answer::Retry</code> (5xx) for an error on your side.</li>
 </ul>
 <!-- install -->
 <h2 id="use"><a href="#use">3. Use it</a></h2>
-<p>Most hosts use it through <a href="/crates/topup-payments/">topup-payments</a> or <a href="/crates/subscription-payments/">subscription-payments</a>. In the Stripe dashboard, create one webhook endpoint per crate and application with an explicit API version (<code>2024-06-20</code> for top-ups, <code>2026-08-26.dahlia</code> for subscriptions), and put its <code>whsec_…</code> secret in a Worker secret. Directly:</p>
+<p>Most apps use it through <a href="/crates/topup-payments/">topup-payments</a> or <a href="/crates/subscription-payments/">subscription-payments</a>. In the Stripe dashboard, create one webhook endpoint for each crate and each app, with a set API version (<code>2024-06-20</code> for top-ups, <code>2026-08-26.dahlia</code> for subscriptions). Put its <code>whsec_…</code> secret in a Worker secret. To use the crate directly:</p>
 <figure class="code" aria-label="Verify a top-up event">
 <div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">verify</span></div>
 <pre><code><span class="k">use</span> stripe_protocol::{Answer, Ownership, SupportedVersion, verify_topup_event};
@@ -32,16 +32,16 @@ description: Raw-body HMAC first, a pinned API version, typed top-up, refund and
     Ok(())
 }</code></pre>
 </figure>
-<div class="callout"><strong>Pass the body bytes exactly as received.</strong><p>Read them before any JSON parsing. Use a correct clock for <code>now</code>, and never log request bodies or provider objects.</p></div>
-<p>The host sends requests with its secret key, the <code>Stripe-Version</code> header from <code>Request::version</code> and the <code>Idempotency-Key</code> from <code>Request::idempotency_key</code>, and runs the SQL on D1 or SQLite.</p>
+<div class="callout"><strong>Pass the body bytes exactly as received.</strong><p>Read them before you parse any JSON. Use a correct clock for <code>now</code>. Never log request bodies or Stripe objects.</p></div>
+<p>Your app sends the requests to Stripe with its secret key, the <code>Stripe-Version</code> header from <code>Request::version</code> and the <code>Idempotency-Key</code> from <code>Request::idempotency_key</code>. It runs the SQL on D1 or SQLite.</p>
 
 <h2 id="measure"><a href="#measure">4. Measurements</a></h2>
 <p>Not measured yet: no Wasm size or timing of this crate is recorded.</p>
 
 <h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
 <ol class="d-steps d-risks">
-<li><strong>The bytes of "your own" call.</strong> A parser of a lookup answer cannot prove that its bytes came from Stripe. Pass only the body that your own HTTPS call received.</li>
-<li><strong>A stale Stripe answer</strong> is not modelled: the crate trusts what Stripe says.</li>
-<li><strong>Leaked secrets.</strong> Anyone with a webhook signing secret can sign events. Keep the secrets in Worker secrets and rotate them if they leak.</li>
+<li><strong>The crate cannot check where a fetched answer came from.</strong> It cannot prove that the bytes came from Stripe. Give it only the body that your own HTTPS call to Stripe received.</li>
+<li><strong>An out-of-date Stripe answer</strong> is not handled: the crate trusts what Stripe says.</li>
+<li><strong>Leaked secrets.</strong> Anyone with a webhook signing secret can sign events. Keep the secrets in Worker secrets, and change them if they leak.</li>
 <li><strong>PostgreSQL is not supported.</strong></li>
 </ol>

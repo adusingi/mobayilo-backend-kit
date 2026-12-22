@@ -11,11 +11,11 @@
 <main id="main" class="d-text">
 {{what}}
 <h2 id="install"><a href="#install">2. Install</a></h2>
-<p>Add the crate from this repository by tag.</p>
+<p>Add this line under <code>[dependencies]</code> in your <code>Cargo.toml</code>.</p>
 {{install}}
 {{use_it}}
 <h2 id="reviews"><a href="#reviews">6. Security reviews</a></h2>
-<p>Each review is an independent, adversarial attack on the crate, with reproductions. The verdict is the reviewer's words. "Accept after fixes" means: accepted once the named findings are fixed; the fixes are in the CHANGELOG of the crate and in the records of fixes.</p>
+<p>In each review, a reviewer who did not write the code attacks it and shows how to reproduce each finding. The verdict is in the reviewer's words. "Accept after fixes" means the crate is accepted once the named findings are fixed. The fixes are in the CHANGELOG of the crate and in the fix records.</p>
 {{reviews}}
 <a class="d-next" href="{{next_href}}"><span class="d-next-label">Next crate</span><span class="d-next-name">{{next_name}} <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
 </main>

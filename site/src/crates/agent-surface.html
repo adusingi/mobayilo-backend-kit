@@ -1,8 +1,8 @@
 <!-- title: agent-surface: one tool registry for REST, OpenAPI, MCP, UTCP and A2A
-description: A product defines each tool once; REST dispatch, OpenAPI 3.1, MCP (stateless Streamable HTTP), a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt are pure functions of that list. No I/O. -->
+description: Describe your tools once. AI agents use them through REST, OpenAPI 3.1, MCP (stateless Streamable HTTP), a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt, all made from that one list. -->
 <p class="d-crumb"><a href="/#areas">Crates</a> › Agents</p>
 <h1>agent-surface <span class="badge badge-rel">{{tag}}</span></h1>
-<p class="d-lede">A product defines each tool once: a name, a description for agents, a typed input and output, a REST binding, who may call it, what it does, and a handler. Every agent interface is a pure function of that list and of the origin that your app configures.</p>
+<p class="d-lede">Describe your tools once. AI agents use them through REST, MCP, UTCP and Agent to Agent (A2A). For each tool, you give a name, a description for agents, a typed input and output, a REST route, who may call it, what it does, and a handler. The crate makes every agent interface from that list and from the origin that your app configures.</p>
 
 <h2 id="what"><a href="#what">1. What it does</a></h2>
 <div class="table-wrap"><table class="data">
@@ -15,10 +15,10 @@ description: A product defines each tool once; REST dispatch, OpenAPI 3.1, MCP (
 <tr><td>A2A 1.0 agent card</td><td><code>/.well-known/agent-card.json</code></td></tr>
 <tr><td><code>llms.txt</code></td><td><code>/llms.txt</code></td></tr>
 </tbody></table></div>
-<p>The crate does no I/O: no <code>worker</code> crate, no HTTP client, no clock, no token lookup, no counter. Your app copies its request into <code>Request</code>, decides about the caller (<code>Admission</code>), calls <code>Registry::handle</code>, sends the <code>Response</code> and writes the <code>Report</code> to its metrics. It builds for <code>wasm32-unknown-unknown</code>.</p>
+<p>The crate does not call the network or a database. It has no <code>worker</code> crate, no HTTP client, no clock, no token lookup and no counter. Your app copies its request into <code>Request</code>, decides if the caller may call (<code>Admission</code>), calls <code>Registry::handle</code>, sends the <code>Response</code> and writes the <code>Report</code> to its metrics. It builds for <code>wasm32-unknown-unknown</code>.</p>
 <ul class="d-list">
-<li><strong>A drift check.</strong> <code>testkit::check(&amp;REGISTRY)</code> in one test checks that all five views list the same tools in the same order, that every example parses as its input, and that the schemas, the UTCP arguments and the OpenAPI parameters agree.</li>
-<li><strong>Token tools run only when admitted.</strong> No request runs a token tool without <code>Admission::Allowed</code>.</li>
+<li><strong>A test that keeps the views the same.</strong> Put <code>testkit::check(&amp;REGISTRY)</code> in one test. It checks that all five views list the same tools in the same order, that every example parses as its input, and that the schemas, the UTCP arguments and the OpenAPI parameters agree.</li>
+<li><strong>Tools that need a token run only when your app allows the caller.</strong> No request runs such a tool without <code>Admission::Allowed</code>.</li>
 </ul>
 <!-- install -->
 <h2 id="use"><a href="#use">3. Use it</a></h2>
@@ -40,27 +40,27 @@ description: A product defines each tool once; REST dispatch, OpenAPI 3.1, MCP (
 <ol class="d-steps">
 <li><strong>Registry.</strong> Define the tools and the <code>REGISTRY</code> static in a crate without <code>worker</code> types.</li>
 <li><strong>Test.</strong> One test: <code>agent_surface::testkit::check(&amp;REGISTRY).unwrap();</code>.</li>
-<li><strong>Request.</strong> Refuse a body above 64 KiB before you read it. The origin is the configured public origin, never a value from the request.</li>
-<li><strong>Caller.</strong> Rate-limit the client and read its token with <a href="/crates/rate-limit/">rate-limit</a> and <a href="/crates/api-tokens/">api-tokens</a>, and map the outcome to <code>Admission</code>.</li>
-<li><strong>Backend</strong> for this request, over the <code>D1Database</code> binding.</li>
-<li><strong>Dispatch.</strong> <code>REGISTRY.handle(&amp;request, &amp;cx)</code>. <code>None</code>: not an agent route, answer it yourself.</li>
-<li><strong>Metrics.</strong> Write the report with <code>ctx.wait_until</code>. Its <code>client</code> is caller text: treat it as untrusted.</li>
-<li><strong>Origins.</strong> Extra browser origins for <code>/mcp</code> come from a Worker variable.</li>
+<li><strong>Request.</strong> Refuse a body above 64 KiB before you read it. The origin is the public origin in your configuration, never a value from the request.</li>
+<li><strong>Caller.</strong> Limit the client with <a href="/crates/rate-limit/">rate-limit</a> and read its token with <a href="/crates/api-tokens/">api-tokens</a>. Turn the result into an <code>Admission</code>.</li>
+<li><strong>Backend.</strong> Make the backend for this request, over the <code>D1Database</code> binding.</li>
+<li><strong>Dispatch.</strong> Call <code>REGISTRY.handle(&amp;request, &amp;cx)</code>. <code>None</code> means it is not an agent route: answer it yourself.</li>
+<li><strong>Metrics.</strong> Write the report with <code>ctx.wait_until</code>. Its <code>client</code> is text from the caller: do not trust it.</li>
+<li><strong>Origins.</strong> Read the other browser origins allowed for <code>/mcp</code> from a Worker variable.</li>
 </ol>
-<div class="callout"><strong>The origin must be trusted.</strong><p>The MCP rule against DNS rebinding holds only with an origin from your configuration. Never build it from the request URL or its <code>Host</code> header.</p></div>
-<p>The conformance scripts check the views against the official MCP schemas, the A2A card, the UTCP library and an OpenAPI validator; CI does not run them. The full steps are in the <a href="{{repo}}/blob/main/crates/agent-surface/README.md">README</a>.</p>
+<div class="callout"><strong>Use an origin that you trust.</strong><p>The MCP protection against DNS rebinding works only with an origin from your configuration. Never build it from the request URL or its <code>Host</code> header.</p></div>
+<p>The conformance scripts check the views against the official MCP schemas, the A2A card, the UTCP library and an OpenAPI validator. CI does not run them. The full steps are in the <a href="{{repo}}/blob/main/crates/agent-surface/README.md">README</a>.</p>
 
 <h2 id="measure"><a href="#measure">4. Measurements</a></h2>
-<p>A <code>cdylib</code> with the six-tool test registry and one <code>handle</code> call is 597 KB raw, 195 KB gzip as Wasm, with <code>serde_json</code> and <code>schemars</code> (local, release with LTO, 2026-12-22). Native time per call: REST <code>get_item</code> 5.3 µs, MCP <code>tools/call</code> 4.6 µs, MCP <code>tools/list</code> 64 µs, <code>/utcp</code> 57 µs, OpenAPI 46 µs. A measurement on a deployed Worker is still open.</p>
+<p>A <code>cdylib</code> with the test registry of six tools and one <code>handle</code> call is 597 KB raw, 195 KB gzip as Wasm, with <code>serde_json</code> and <code>schemars</code> (local machine, release build with LTO, 2026-12-22). Native time per call: REST <code>get_item</code> 5.3 µs, MCP <code>tools/call</code> 4.6 µs, MCP <code>tools/list</code> 64 µs, <code>/utcp</code> 57 µs, OpenAPI 46 µs. We have not measured on a deployed Worker yet.</p>
 
 <h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
 <ol class="d-steps d-risks">
-<li><strong>The crate trusts the admission.</strong> A host that gives <code>Allowed</code> without a check opens every token tool.</li>
+<li><strong>The crate trusts your <code>Admission</code>.</strong> If your app gives <code>Allowed</code> without a check, anyone can call every tool that needs a token.</li>
 <li><strong>Loopback origins may call <code>/mcp</code> from a browser.</strong> They get nothing that a direct request would not get.</li>
-<li><strong>Public tools have open CORS.</strong> Any page may read their answers.</li>
-<li><strong>A2A clients find no A2A interface.</strong> Only the extensions point at MCP, UTCP and OpenAPI.</li>
-<li><strong>Schema limits are hints.</strong> Only the backend enforces them.</li>
-<li><strong>No JSON-RPC batches.</strong> A batch would pass the rate limit, so it is refused (400); a 2025-03-26 client that sends one fails.</li>
-<li><strong>The client name of a report is caller text.</strong></li>
-<li><strong>Discovery documents are built on each request</strong> (about 50–65 µs natively for six tools). Cache them at the edge if the tool count grows.</li>
+<li><strong>Public tools allow every origin (open CORS).</strong> Any web page may read their answers.</li>
+<li><strong>A2A clients find no A2A interface.</strong> Only the extensions of the agent card point to MCP, UTCP and OpenAPI.</li>
+<li><strong>The limits in the schemas are hints.</strong> Only your backend enforces them.</li>
+<li><strong>No JSON-RPC batches.</strong> A batch would get past the rate limit, so it is refused (400). A 2025-03-26 client that sends a batch fails.</li>
+<li><strong>The client name in a report is text from the caller.</strong> Do not trust it.</li>
+<li><strong>The discovery documents are built again on each request</strong> (about 50–65 µs natively for six tools). If you add many tools, cache them at the edge.</li>
 </ol>
