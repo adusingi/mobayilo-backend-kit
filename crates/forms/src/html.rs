@@ -52,7 +52,24 @@ impl Form {
             "<form method=\"post\" action=\"{}\" class=\"{p}form\" accept-charset=\"utf-8\">",
             escape(page.action)
         );
-        let first_problem = entry.problems().next().map(|(field, _)| field.name);
+        // A problem of a hidden value has no field to show it at: it is an
+        // error at the start of the form, never silent.
+        for (field, problem) in entry.problems() {
+            if field.kind == Kind::Hidden {
+                out.push_str(&format!(
+                    "<p class=\"{p}error\" id=\"{}-{}-error\">This page sent a value that \
+                     is not valid ({}): {} Open the page again from its link.</p>",
+                    self.name(),
+                    field.name,
+                    field.name,
+                    escape(&problem.text())
+                ));
+            }
+        }
+        let first_problem = entry
+            .problems()
+            .find(|(field, _)| field.kind != Kind::Hidden)
+            .map(|(field, _)| field.name);
         for field in self.fields() {
             let value = entry.value(field.name).unwrap_or("");
             let problem = entry.problem(field.name).map(|problem| problem.text());

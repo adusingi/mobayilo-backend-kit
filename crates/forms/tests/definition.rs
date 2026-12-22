@@ -127,3 +127,19 @@ fn the_body_limit_covers_every_field_at_its_longest() {
     assert!(ONE.max_body_bytes() >= 100 * 12 + 2_048 * 3 + 111);
     assert!(ONE.max_body_bytes() < 16 * 1024);
 }
+
+#[test]
+fn the_most_value_bytes_count_four_bytes_for_each_character() {
+    const ONE: Form = Form::new(
+        "one",
+        &[
+            Field::text("t", "T").chars(0, 100),
+            Field::line("l", "L").chars(0, 20),
+        ],
+    );
+    // A host checks its message size at build time, in one line.
+    const _: () = assert!(ONE.max_value_bytes() <= 16 * 1024);
+    assert_eq!(ONE.max_value_bytes(), 480);
+    // The longest character of UTF-8 has 4 bytes.
+    assert_eq!("😀".repeat(120).len(), ONE.max_value_bytes());
+}

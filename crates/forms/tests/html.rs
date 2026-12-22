@@ -165,3 +165,57 @@ fn the_turnstile_widget_is_there_only_with_a_site_key() {
         "<div class=\"cf-turnstile\" data-sitekey=\"1x00000000000000000000AA\" data-action=\"contact\"></div><button"
     ));
 }
+
+#[test]
+fn the_problem_of_a_hidden_value_is_an_error_at_the_start_of_the_form() {
+    // A hidden value is visitor input: a changed page can send anything.
+    let answer = receive(
+        &post(NOW - 10, |f| {
+            set(f, "page", &"x".repeat(201));
+            set(f, "email", "nope");
+        }),
+        NOW,
+    );
+    let Err(Refusal::Invalid(entry)) = answer else {
+        panic!("invalid");
+    };
+    let stamp = new_stamp();
+    let html = CONTACT.html(&page(&stamp), &entry);
+    let error = "<p class=\"c-error\" id=\"contact-page-error\">This page sent a value that is not valid (page): Use at most 200 characters. Open the page again from its link.</p>";
+    let at = html.find(error);
+    let first_label = html.find("<label");
+    assert!(
+        matches!((at, first_label), (Some(a), Some(b)) if a < b),
+        "the error comes before the fields: {html}"
+    );
+    assert_eq!(html.matches("autofocus").count(), 1);
+    assert!(
+        html.contains("id=\"contact-email\" name=\"email\" class=\"c-control\" required aria-describedby=\"contact-email-error\" aria-invalid=\"true\" autofocus"),
+        "the focus goes to the first field that a person can see"
+    );
+}
+
+#[test]
+fn the_focus_skips_a_hidden_field_that_comes_first() {
+    const ASK: forms::Form = forms::Form::new(
+        "ask",
+        &[
+            forms::Field::hidden("from"),
+            forms::Field::line("name", "Name").required(),
+        ],
+    );
+    let stamp = keys().stamp(&ASK, NOW).unwrap_or_else(|e| panic!("{e}"));
+    let typed = body(&[
+        ("from", "x".repeat(201)),
+        ("name", String::new()),
+        (STAMP_FIELD, stamp.as_str().to_owned()),
+    ]);
+    let answer = ASK.receive(&keys(), &typed, NOW + 10, forms::StampPolicy::DEFAULT);
+    let Ok(Err(Refusal::Invalid(entry))) = answer else {
+        panic!("invalid");
+    };
+    let html = ASK.html(&page(&stamp), &entry);
+    assert!(html.contains("id=\"ask-from-error\""));
+    assert!(html.contains("name=\"name\" class=\"c-control\" required aria-describedby=\"ask-name-error\" aria-invalid=\"true\" autofocus"), "{html}");
+    assert_eq!(html.matches("autofocus").count(), 1);
+}

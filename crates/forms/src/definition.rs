@@ -44,8 +44,13 @@ pub enum Kind {
     Text,
     /// One of a fixed list: `<select>`.
     Choice(&'static [Choice]),
-    /// A value that the app sets and the person does not see:
-    /// `<input type="hidden">`. It is checked like the others.
+    /// A value that the app puts in the page and the person does not see:
+    /// `<input type="hidden">`. It comes back in the `POST`, so it is
+    /// **visitor input**: a visitor can send any value. It is checked like
+    /// the others (lengths, links). Never trust it to route or label a
+    /// message: use a [`Kind::Choice`] for a fixed list, or check it
+    /// yourself. [`crate::Form::html`] shows its problem as an error at the
+    /// start of the form.
     Hidden,
 }
 
@@ -114,7 +119,8 @@ impl Field {
         Self::new(name, label, Kind::Choice(choices), 200)
     }
 
-    /// A hidden value that the app sets, at most 200 characters.
+    /// A hidden value, at most 200 characters. It is visitor input: see
+    /// [`Kind::Hidden`].
     pub const fn hidden(name: &'static str) -> Self {
         Self::new(name, name, Kind::Hidden, 200)
     }

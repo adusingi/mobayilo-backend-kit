@@ -109,6 +109,21 @@ impl Form {
         total
     }
 
+    /// The most bytes of UTF-8 that the checked values can have together:
+    /// each field at its longest, 4 bytes for each character. Compare it
+    /// with the size limit of the message that carries the values, for
+    /// example in a `const` assertion against
+    /// `mail_delivery::MAX_MESSAGE_BYTES`.
+    pub const fn max_value_bytes(&self) -> usize {
+        let mut total = 0;
+        let mut index = 0;
+        while index < self.fields.len() {
+            total += self.fields[index].max_chars as usize * 4;
+            index += 1;
+        }
+        total
+    }
+
     /// The field called `name`, if the form has one.
     pub fn field(&self, name: &str) -> Option<&'static Field> {
         self.fields.iter().find(|field| field.name == name)
