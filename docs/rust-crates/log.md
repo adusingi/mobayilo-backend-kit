@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Review 19b (`agent-surface`, fresh agent): no Critical, no High, 4 Medium, 8 Low; accept after fixes. No probe ran a token tool without `Admission::Allowed`; a one-minute fuzz loop gave no panic. Fixes start test-first.
 - Review 19a fixed test-first: `admit` takes the parse result of the host, so a malformed key counts at the outer level and the crate never sees the text of a key; the README steps are compiled and tested against `api-tokens`; one display-text rule for sender name, subject and brand; a blank `EMAIL_FROM_NAME` counts as absent; README corrections in `api-tokens`. CTO review: all gates and the starter e2e run again and pass. The second review is still to do.
 - Review 19a (tickets 16 to 18, fresh agent): 1 High, 1 Medium, 5 Low; the High and the Medium are in the README sample and the token parameter of `rate-limit`. No crate is rejected. Fixes come test-first in a branch of their own.
 - Ticket 15 resolved: new crate `agent-surface` (one tool registry; REST, OpenAPI 3.1, MCP in four revisions, UTCP 1.0, A2A 1.0 card, `llms.txt`; `testkit::check`). CTO review: all gates and the conformance scripts run again and pass (official MCP schemas and TypeScript client, `a2a-sdk`, `python-utcp`).
