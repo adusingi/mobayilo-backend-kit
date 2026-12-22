@@ -2,10 +2,11 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T22:50:37+09:00" }
 ---
 
 # mail-delivery
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 `mail-delivery` sends one transactional email over HTTP. It never uses SMTP.
 

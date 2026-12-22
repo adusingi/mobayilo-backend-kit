@@ -3,10 +3,11 @@ type: Readme
 title: "The site of mobayilo-backend-kit"
 description: How to build, preview, check and deploy the static site of the kit at kit.mobayilo.com.
 tags: [site, static, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:19:11+09:00" }
 ---
 
 # The site of mobayilo-backend-kit
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 A static site: the home page, one page for each released crate, and a 404 page. It
 has no external requests (fonts, styles and script are served from the site) and it

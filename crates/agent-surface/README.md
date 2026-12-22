@@ -3,10 +3,11 @@ type: Guide
 title: agent-surface
 description: One tool registry, every agent interface — each tool is defined once, and REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt are generated from it.
 tags: [rust, mcp, utcp, a2a, openapi, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:27:49+09:00" }
 ---
 
 # agent-surface
+
+Maintained by adusingi. AI tools wrote much of the code.
 
 A product defines each tool once: a name, a title, a description for agents, a typed
 input and output (serde and `schemars`), a REST binding, who may call it, what it does to
