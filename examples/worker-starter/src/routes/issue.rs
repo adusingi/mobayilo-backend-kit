@@ -12,6 +12,7 @@ use passwordless_auth::sql::{self, SendSubject};
 use passwordless_auth::{
     ChallengePolicy, PENDING_COOKIE, SendDecision, SendLimits, issue, session_digest,
 };
+use rate_limit::ClientKey;
 use worker::{Request, Response, Result};
 
 /// Issues a challenge for the posted address and emails it.
@@ -57,7 +58,10 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     )
     .map_err(|e| e.to_string())?;
     let address_digest = keys.limit_subject(&config.app, "address", &address);
-    let client_digest = keys.limit_subject(&config.app, "client", &http::client(req));
+    // The client of the send limits: `CF-Connecting-IP`, an IPv6 address
+    // cut to its /64, one shared client without the header (stricter).
+    let client = ClientKey::from_address(http::header(req, "cf-connecting-ip").as_deref());
+    let client_digest = keys.limit_subject(&config.app, "client", client.as_str());
     let previous = cookie(req, PENDING_COOKIE).map(|token| session_digest(&token));
     let subject = SendSubject {
         limits: SendLimits::default(),
