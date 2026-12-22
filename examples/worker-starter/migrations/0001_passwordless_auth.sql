@@ -1,6 +1,6 @@
--- passwordless-auth storage contract: `passwordless_auth::sql::SCHEMA`.
--- Do not edit by hand. The Worker build fails when this file stops
--- ending with SCHEMA (src/store.rs, `MIGRATION_MATCHES_SCHEMA`).
+-- passwordless-auth storage contract of 0.1.0 and 0.2.0: `sql::SCHEMA` of
+-- those releases. Never change the SQL: deployed databases ran it.
+-- 0002_passwordless_auth_0_3.sql brings it to the schema of 0.3.0.
 
 CREATE TABLE IF NOT EXISTS passwordless_challenges (
     app TEXT NOT NULL,

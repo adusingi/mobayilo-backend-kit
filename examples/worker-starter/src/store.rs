@@ -10,13 +10,16 @@ use worker::js_sys::Uint8Array;
 use worker::wasm_bindgen::JsValue;
 use worker::{D1Database, D1PreparedStatement, D1Result, Result};
 
-/// The D1 migration that `wrangler d1 migrations apply` runs.
-const MIGRATION: &str = include_str!("../migrations/0001_passwordless_auth.sql");
+/// The second D1 migration that `wrangler d1 migrations apply` runs, after
+/// `0001_passwordless_auth.sql` (the schema of 0.2.0, never edited).
+const MIGRATION: &str = include_str!("../migrations/0002_passwordless_auth_0_3.sql");
 
-/// The build fails when the migration no longer ends with the crate's schema:
-/// a new crate version with a new schema needs a new migration.
-const MIGRATION_MATCHES_SCHEMA: () = assert!(ends_with(MIGRATION, sql::SCHEMA));
-const _: () = MIGRATION_MATCHES_SCHEMA;
+/// The build fails when the newest migration no longer ends with the
+/// crate's migration to 0.3.0: a new crate version with a new schema needs
+/// a new migration file (the test `migration.rs` of `passwordless-sqlite`
+/// checks that the schema of 0.2.0 and this migration give `sql::SCHEMA`).
+const MIGRATION_MATCHES_CRATE: () = assert!(ends_with(MIGRATION, sql::MIGRATION_0_3));
+const _: () = MIGRATION_MATCHES_CRATE;
 
 const fn ends_with(text: &str, suffix: &str) -> bool {
     let (text, suffix) = (text.as_bytes(), suffix.as_bytes());

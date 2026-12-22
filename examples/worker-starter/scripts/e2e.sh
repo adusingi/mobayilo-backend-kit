@@ -8,60 +8,28 @@
 # .wrangler/e2e (git-ignored); your own .dev.vars is never read or changed.
 #
 # Usage: bash scripts/e2e.sh        (from examples/worker-starter)
+# Ports: see scripts/serve.sh (E2E_PORT, E2E_INSPECTOR_PORT, E2E_MAILPIT_PORT,
+# E2E_SMTP_PORT).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PORT="${E2E_PORT:-8790}"
-MAILPIT_PORT="${E2E_MAILPIT_PORT:-18025}"
-ORIGIN="https://localhost:${PORT}"
 WORK=".wrangler/e2e"
-MAILPIT="http://127.0.0.1:${MAILPIT_PORT}"
-command -v mailpit >/dev/null || { echo "Mailpit is not installed (brew install mailpit)"; exit 1; }
-
-rm -rf "$WORK" && mkdir -p "$WORK/jars"
+source scripts/serve.sh
+mkdir -p "$WORK/jars"
 TIMES="$WORK/times.tsv"
 : > "$TIMES"
-PIDS=()
-cleanup() { for pid in "${PIDS[@]}"; do kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true; done; }
-trap cleanup EXIT
-set -m # each background job gets its own process group, so cleanup stops its children
-
-write_vars() { # $1 = file, $2 = with mail (yes/no)
-  {
-    echo "APP_DEPLOYMENT=development"
-    echo "APP_ORIGIN=${ORIGIN}"
-    echo "AUTH_MASTER_KEY=$(openssl rand -hex 32)"
-    echo 'EMAIL_FROM_NAME="Worker Starter"'
-    if [ "$2" = yes ]; then
-      echo "MAILPIT_ENABLED=true"
-      echo "MAILPIT_URL=${MAILPIT}"
-    fi
-  } > "$1"
-}
-
-start_worker() { # $1 = vars file; the log is $WORK/wrangler-<vars file name>.log
-  npx wrangler dev --local-protocol https --port "$PORT" --env-file "$1" \
-    --persist-to "$WORK/state" --test-scheduled --show-interactive-dev-session=false > "$WORK/wrangler-$(basename "$1").log" 2>&1 &
-  PIDS+=("$!")
-  for _ in $(seq 1 120); do
-    curl -sk -o /dev/null "$ORIGIN/" && return 0
-    sleep 1
-  done
-  echo "wrangler dev did not start; see $WORK/wrangler-$(basename "$1").log"; exit 1
-}
-
-stop_worker() { local pid="${PIDS[${#PIDS[@]}-1]}"; kill -- "-$pid" 2>/dev/null || true; unset 'PIDS[${#PIDS[@]}-1]'; sleep 2; }
 
 PASS=0
 check() { # $1 = name, $2 = expected, $3 = actual
   if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); echo "ok   $1"; else echo "FAIL $1: expected '$2', got '$3'"; exit 1; fi
 }
 
-# request JAR METHOD PATH [curl args...]: prints "<status> <location>", body in $WORK/body
+# request JAR METHOD PATH [curl args...]: prints "<status> <location>", body in $WORK/body,
+# headers in $WORK/headers
 request() {
   local jar="$WORK/jars/$1" method="$2" path="$3"; shift 3
   local out
-  out=$(curl -sk -X "$method" -b "$jar" -c "$jar" -o "$WORK/body" \
+  out=$(curl -sk -X "$method" -b "$jar" -c "$jar" -o "$WORK/body" -D "$WORK/headers" \
     -w '%{http_code} %{redirect_url} %{time_total}' "$@" "$ORIGIN$path")
   printf '%s\t%s\t%s\n' "$method ${path%%\?*}" "${out##* }" "${out%% *}" >> "$TIMES"
   echo "${out% *}"
@@ -75,6 +43,7 @@ post() {
 }
 status() { echo "${1%% *}"; }
 body_has() { grep -qF -- "$1" "$WORK/body" && echo yes || echo no; }
+referrer_policy() { tr -d '\r' < "$WORK/headers" | sed -n 's/^referrer-policy: //Ip'; }
 field() { python3 -I -c 'import re,sys,html; m=re.search(r"name=\"%s\" value=\"([^\"]*)\"" % sys.argv[1], open(sys.argv[2]).read()); print(html.unescape(m.group(1)) if m else "")' "$1" "$WORK/body"; }
 
 # mail TO KIND: the code ("code"), the link ("link"), the sender name ("from-name"), or
@@ -106,11 +75,9 @@ PY
 }
 
 # --- start Mailpit and the Worker -------------------------------------------
-mailpit --listen "127.0.0.1:${MAILPIT_PORT}" --smtp "127.0.0.1:$((MAILPIT_PORT + 1))" \
-  --database "$WORK/mailpit.db" > "$WORK/mailpit.log" 2>&1 &
-PIDS+=("$!")
+start_mailpit
 write_vars "$WORK/vars" yes
-CI=true npx wrangler d1 migrations apply DB --local --persist-to "$WORK/state" > "$WORK/migrate.log" 2>&1
+migrate
 start_worker "$WORK/vars"
 echo "Worker on $ORIGIN, Mailpit on $MAILPIT"
 
@@ -215,6 +182,9 @@ write_vars "$WORK/vars-nomail" no
 start_worker "$WORK/vars-nomail"
 r=$(post n /sign-in email=reader.none@example.com)
 check "no mail provider: sign-in is refused" 503 "$(status "$r")"
+check "error page Referrer-Policy" strict-origin "$(referrer_policy)"
+r=$(request n GET /missing)
+check "not-found page Referrer-Policy" strict-origin "$(referrer_policy)"
 check "no mail provider: no pending cookie" no "$(grep -q '__Host-sign-in-pending' "$WORK/jars/n" 2>/dev/null && echo yes || echo no)"
 
 echo "All $PASS checks passed. Request times: $TIMES"

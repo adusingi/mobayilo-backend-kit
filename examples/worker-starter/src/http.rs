@@ -93,6 +93,11 @@ fn decode(text: &str) -> Option<String> {
 
 /// A page with the headers that every response of this Worker carries.
 /// `script_nonce` allows one inline script (the confirm page only).
+///
+/// `Referrer-Policy: strict-origin`: a `Referer` holds only the origin
+/// (never the link token of the confirm page), and a browser still sends
+/// `Origin` on a form `POST`. `no-referrer` makes Chromium send
+/// `Origin: null`, and `request_is_same_origin` then refuses every form.
 pub fn page(status: u16, html: String, script_nonce: Option<&str>) -> Result<Response> {
     let script = script_nonce.map_or(String::new(), |n| format!(" script-src 'nonce-{n}';"));
     let csp = format!(
@@ -102,7 +107,7 @@ pub fn page(status: u16, html: String, script_nonce: Option<&str>) -> Result<Res
     let headers = Headers::new();
     headers.set("content-type", "text/html; charset=utf-8")?;
     headers.set("content-security-policy", &csp)?;
-    headers.set("referrer-policy", "no-referrer")?;
+    headers.set("referrer-policy", "strict-origin")?;
     headers.set("cache-control", "no-store")?;
     headers.set("x-content-type-options", "nosniff")?;
     Ok(Response::from_html(html)?
