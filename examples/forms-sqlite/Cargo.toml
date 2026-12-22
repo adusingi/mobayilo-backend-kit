@@ -1,0 +1,19 @@
+[package]
+name = "forms-sqlite"
+description = "Reference SQLx/SQLite host for forms: the record statement (one send per stamp and the daily limits) and the prune, as separate atomic units, as on D1."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+forms.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

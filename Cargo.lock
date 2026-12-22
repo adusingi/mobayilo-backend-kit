@@ -313,6 +313,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "forms"
+version = "0.3.1"
+dependencies = [
+ "form_urlencoded",
+ "getrandom 0.4.3",
+ "hkdf",
+ "hmac",
+ "mail-delivery",
+ "passwordless-auth",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "forms-sqlite"
+version = "0.3.1"
+dependencies = [
+ "forms",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
