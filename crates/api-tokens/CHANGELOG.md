@@ -3,10 +3,52 @@ type: Changelog
 title: api-tokens changelog
 description: Changes of the api-tokens crate, newest first.
 tags: [rust, auth, api-keys, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # Changelog
+
+## 0.3.0 — 2026-12-22
+
+### Changed (breaking)
+
+- **The replace is guarded.** `CreateMode::Replace` is now
+  `CreateMode::Replace { newest_seen: Option<i64> }`: the id of the newest active
+  token that the owner saw, or `None` when the page showed no active token. The batch
+  is `[INSERT_REPLACING_TOKEN, REVOKE_REPLACED_TOKENS]`: the insert happens only while
+  the newest active token is still `newest_seen`, and the revoke changes only tokens
+  older than the new one, only when the insert happened. Else nothing is stored and
+  nothing is revoked. Before, of two replaces at the same time both returned a token
+  and one of the two was revoked at once.
+- **`sql::create` returns a `Create`** (was `Vec<Statement>`): `statements()` for the
+  batch, and the reader `stored_id(&ids)`, which takes the `id` values of each result
+  and reads result 0 for both modes; a list with another number of results (for
+  example only the last result, as a host of 0.2.0 read the replace) is
+  `Error::InvalidInput`, not "no row". The id is in result 0 for both modes (it was
+  the last for the replace).
+- **After an unknown outcome:** `Create::find_new()` (`FIND_NEW_TOKEN`) and
+  `Create::found_new_id` find the new token by the digest of the host's own token:
+  "stored and active" or "not stored". A second run of the same batch gives no row and
+  no error, so its "no row" means "maybe stored". The README of 0.2.0 said that the
+  unique digest makes such a retry fail; that was false.
+- New constants `INSERT_REPLACING_TOKEN` and `REVOKE_REPLACED_TOKENS`.
+  `REVOKE_PRINCIPAL_TOKENS` is unchanged; it is no longer part of the replace.
+  No schema change.
+
+### Upgrade from 0.2.0
+
+1. Where the host builds `CreateMode::Replace`, pass `newest_seen`: the `id` of the
+   first row of `sql::list` with `revoked_at` `NULL`, as the page showed it (for
+   example a hidden form field), or `None` when it showed no active token.
+2. `let create = sql::create(..)?;` run `create.statements()` as one batch, and read
+   the results with `create.stored_id(&ids)?` (the `id` values of each result, in
+   order); do not read a result yourself.
+3. `None` from a batch whose outcome is known: the keys changed since the page was
+   shown, nothing was stored or revoked. Show no token, and show the list again ("Your
+   keys changed. Check them and try again.").
+4. After an unknown outcome do not retry the batch: run `create.find_new()` and read it
+   with `create.found_new_id(&ids)?`. `Some`: show the token once. `None`: show no
+   token, and the list with "Your keys may have changed".
 
 ## 0.2.0 — 2026-12-22
 

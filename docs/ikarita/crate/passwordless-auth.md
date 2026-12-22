@@ -86,7 +86,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `passwordless-auth::issue`](passwordless-auth/issue.md) · Challenge issuance: random code, link token, identifier and the pending session of the asking browser. · uses 2, used by 2
 - [module `passwordless-auth::keys`](passwordless-auth/keys.md) · Key derivation and keyed digests (RustCrypto `hkdf`, `hmac`, `sha2`). · uses 0, used by 2
-- [module `passwordless-auth::limits`](passwordless-auth/limits.md) · The fail-closed policy for sign-in emails: per address and client, per client, and per address and principal, per hour and per day, and the ration of emails that carry a code (review 10, finding M1). · uses 0, used by 1
+- [module `passwordless-auth::limits`](passwordless-auth/limits.md) · The fail-closed policy for sign-in emails: per address and client, per client, per network, and per address and principal, per hour and per day, and the ration of emails that carry a code (review 10, finding M1). · uses 0, used by 1
 - [module `passwordless-auth::random`](passwordless-auth/random.md) · Secret generation from the platform random source (`getrandom`). · uses 0, used by 4
 - [module `passwordless-auth::request`](passwordless-auth/request.md) · Parsing of the raw request parts of the link confirm flow (review 10, finding L3): the query string of the `GET`, the form body of the `POST` (`application/x-www-form-urlencoded`) and the `Cookie` header. · uses 0, used by 1
 - [module `passwordless-auth::web`](passwordless-auth/web.md) · Browser-facing helpers: the cookie headers of the sign-in flow and the same-origin check of its forms. · uses 0, used by 1

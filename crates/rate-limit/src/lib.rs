@@ -22,7 +22,10 @@
 //! "within", "over" or "failed", so a [`Refusal`] carries the seconds for
 //! `Retry-After` and no "remaining" number.
 //!
-//! Modules: `key` makes the keys that a counter receives, `level` holds a
+//! [`NetworkKey`] is the network of a client (an IPv6 /48), for a limit
+//! of a whole network.
+//!
+//! Modules: `key` makes the keys that a counter receives and the network key, `level` holds a
 //! limit and what a counter failure means, `admit` is the order and the check of one level.
 
 mod admit;
@@ -30,5 +33,5 @@ mod key;
 mod level;
 
 pub use admit::{Admitted, Count, Counter, Denied, Refusal, admit, check_client};
-pub use key::{ClientKey, Key, MAX_ADDRESS_BYTES, TokenKey};
+pub use key::{ClientKey, Key, MAX_ADDRESS_BYTES, NetworkKey, TokenKey};
 pub use level::{Level, Levels, OnFailure, Period};

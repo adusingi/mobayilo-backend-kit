@@ -8,6 +8,7 @@
 mod confirm;
 mod known_answers;
 mod limits;
+mod network;
 mod policy;
 mod request;
 mod request_limits;

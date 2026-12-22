@@ -3,7 +3,7 @@ type: Guide
 title: "passwordless-auth: send limits and takeover bounds"
 description: The default send limits of passwordless-auth, the bounds they give in any 24-hour window, and the worst-case number of account takeovers for an application of N accounts.
 tags: [rust, auth, passwordless, limits]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:46:04+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
 ---
 
 # Send limits and takeover bounds
@@ -11,7 +11,7 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T07:46:04+09:00" 
 Part of the [passwordless-auth README](../README.md).
 
 `SendLimits::default()`: per address **and** client 3 an hour and 10 a day; per client
-10 an hour and 50 a day; **R = 3 emails with a code per address and per principal a
+10 an hour and 50 a day; 200 a day per network (an IPv6 /48 or one IPv4 address); **R = 3 emails with a code per address and per principal a
 day**; **C = 1 000 emails with a code per hour for the whole app**; **50 emails per
 address a day**. All windows slide (the last 3 600 or 86 400 seconds); one guarded
 `INSERT` applies them all, as step 1 of the issue batch. Past a code ration (or on an
@@ -30,6 +30,7 @@ issued in (w − L, w + 86 400): per address at most 2 · R of them, for the app
 | Compared code guesses for the whole app | ≤ 25 · C · A = 125 000 | ≤ 24 · C · A = 120 000 |
 | Emails per address | ≤ 50, of which ≤ 3 with a code | ≤ 50, ≤ 3 with a code |
 | Emails per client | ≤ 50 | ≤ 50 |
+| Emails per network | ≤ 200 | ≤ 200 |
 
 **Worst-case takeovers for an app of N accounts**, under a constant attack:
 

@@ -35,7 +35,11 @@ fn valid_brand(brand: &Branding<'_>) -> bool {
 /// subject): no control character, no U+2028 or U+2029, no invisible
 /// character (U+00AD, U+180E, U+200B, U+2060 to U+2064, U+FEFF), no Arabic
 /// letter mark U+061C, and no bidi embedding, override or isolate (U+202A
-/// to U+202E, U+2066 to U+2069). The joiners U+200C and U+200D and the
+/// to U+202E, U+2066 to U+2069); since review 20 (L4) the Hangul fillers
+/// (U+115F, U+1160, U+3164, U+FFA0), U+206A to U+206F, U+FFF9 to U+FFFB,
+/// the Braille blank U+2800 and the tags U+E0000 to U+E007F. It is the rule
+/// of `mail_delivery::is_display_text`; a test of `mail-delivery` keeps the
+/// two equal for every character. The joiners U+200C and U+200D and the
 /// marks U+200E and U+200F stay: real languages and emoji sequences need
 /// them. The HTML escapes the rest. The rule is a list, not a look-alike
 /// check.
@@ -54,6 +58,14 @@ fn display_text(value: &str) -> bool {
                     | '\u{FEFF}'
                     | '\u{202A}'..='\u{202E}'
                     | '\u{2066}'..='\u{2069}'
+                    | '\u{115F}'
+                    | '\u{1160}'
+                    | '\u{3164}'
+                    | '\u{FFA0}'
+                    | '\u{206A}'..='\u{206F}'
+                    | '\u{FFF9}'..='\u{FFFB}'
+                    | '\u{2800}'
+                    | '\u{E0000}'..='\u{E007F}'
             )
     })
 }

@@ -8,8 +8,8 @@ use api_tokens::{NewToken, PresentedToken, TokenDigest, TokenFormat};
 use sqlx::{Row, SqlitePool};
 
 /// Makes a token for `principal` and stores it with `mode`, as one unit.
-/// `Ok(None)`: the limit is reached; nothing was stored and nothing may be
-/// shown. `Ok(Some((id, token)))`: show [`NewToken::reveal`] once.
+/// `Ok(None)`: the limit is reached, or (for a replace) the active tokens
+/// changed; nothing was stored and nothing may be shown. `Ok(Some((id, token)))`: show [`NewToken::reveal`] once.
 pub async fn create_token(
     pool: &SqlitePool,
     format: &TokenFormat,
@@ -20,17 +20,15 @@ pub async fn create_token(
     now: i64,
 ) -> Result<Option<(i64, NewToken)>, HostError> {
     let token = format.generate()?;
-    let batch = sql::create(app, principal, &token, name, mode, now)?;
-    let results = run_batch(pool, &batch).await?;
-    let inserted = results.last().ok_or(HostError::Unavailable)?;
-    match inserted.as_slice() {
-        [] => Ok(None),
-        [row] => {
-            let id = row.try_get("id").map_err(|_| HostError::Unavailable)?;
-            Ok(Some((id, token)))
-        }
-        _ => Err(HostError::Unavailable),
-    }
+    let create = sql::create(app, principal, &token, name, mode, now)?;
+    let results = run_batch(pool, create.statements()).await?;
+    let ids = results
+        .iter()
+        .map(|rows| rows.iter().map(|row| row.try_get("id")).collect())
+        .collect::<Result<Vec<Vec<i64>>, sqlx::Error>>()
+        .map_err(|_| HostError::Unavailable)?;
+    let ids: Vec<&[i64]> = ids.iter().map(Vec::as_slice).collect();
+    Ok(create.stored_id(&ids)?.map(|id| (id, token)))
 }
 
 /// Finds the active token that `presented` names in `app` (one statement).

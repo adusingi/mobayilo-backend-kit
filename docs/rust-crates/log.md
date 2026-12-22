@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Ticket 20 resolved and version 0.3.0 prepared: a daily limit of sign-in emails for one network with a D1 migration, a guarded replace of an API key with a reader for its results, `NetworkKey`, `Referrer-Policy: strict-origin` on the sign-in pages (with `no-referrer` no form worked in Chromium), a wider display-text rule, and an old index fault of the send statement (51 607 rows read before, 3 609 after). Review 20 by a fresh agent: 1 High, 3 Medium, 5 Low, all corrected. By decision of the owner no second review; the CTO ran all gates again.
 - Site for `v0.2.0` deployed to `kit.mobayilo.com` from `a208226`: every page checked live at 390, 768 and 1440 pixels. Cloudflare adds its Web Analytics script and its agent-search tags to the HTML; the content security policy of the site blocks the script.
 - Released: tag `v0.2.0` on `961ba2c`, with green CI and the acceptance of the owner. Ticket 19 is resolved.
 - Site prepared for `v0.2.0` (not deployed): `api-tokens`, `rate-limit` and `agent-surface` released with their own pages; `passwordless-email` and `mail-delivery` pages describe the 0.2.0 changes. Deploy only after the tag `v0.2.0` exists.

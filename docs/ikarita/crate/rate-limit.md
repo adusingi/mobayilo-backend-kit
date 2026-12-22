@@ -43,7 +43,10 @@ The doc comment:
 > "within", "over" or "failed", so a [`Refusal`] carries the seconds for
 > `Retry-After` and no "remaining" number.
 >
-> Modules: `key` makes the keys that a counter receives, `level` holds a
+> [`NetworkKey`] is the network of a client (an IPv6 /48), for a limit
+> of a whole network.
+>
+> Modules: `key` makes the keys that a counter receives and the network key, `level` holds a
 > limit and what a counter failure means, `admit` is the order and the check of one level.
 
 ## Entry points and pages
@@ -85,5 +88,5 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 2
 
-- [module `rate-limit::key`](rate-limit/key.md) · The keys that a counter receives: the client of a request, from the address that the host trusts, and a token that the host found. · uses 0, used by 1
+- [module `rate-limit::key`](rate-limit/key.md) · The keys that a counter receives: the client of a request, from the address that the host trusts, and a token that the host found; and the network of the client, for a limit of a whole network. · uses 0, used by 1
 - [module `rate-limit::level`](rate-limit/level.md) · A level: one limit for one kind of caller, and what a counter failure means at that level. · uses 0, used by 1

@@ -74,6 +74,9 @@ pub struct IssueRequest<'a> {
     pub address: &'a str,
     /// The normalized client identifier, for the send limits.
     pub client: &'a str,
+    /// The network of the client, for the send limits: the text of
+    /// `rate_limit::NetworkKey` (an IPv6 /48, or the IPv4 address).
+    pub network: &'a str,
     /// The pending cookie that the browser already holds, if any.
     pub previous_pending_token: Option<&'a str>,
     /// Unix seconds.
@@ -113,10 +116,12 @@ pub async fn issue_challenge(
     .map_err(|_| unavailable)?;
     let address = keys.limit_subject(request.app, "address", request.address);
     let client = keys.limit_subject(request.app, "client", request.client);
+    let network = keys.limit_subject(request.app, "network", request.network);
     let send = SendSubject {
         limits: request.limits,
         address_digest: &address,
         client_digest: &client,
+        network_digest: &network,
     };
     let previous = request.previous_pending_token.map(session_digest);
     let with_code = issue_batch(pool, &sql::issue(new.record(), &send, previous.as_ref())).await;
@@ -136,7 +141,7 @@ pub async fn issue_challenge(
 /// Runs the issue batch as a D1 `batch` does (one transaction, no branch)
 /// and returns the `with_code` values of step 1. A challenge count that
 /// does not follow step 1 is an error.
-async fn issue_batch(
+pub(crate) async fn issue_batch(
     pool: &SqlitePool,
     batch: &[Statement<'_>; 3],
 ) -> Result<Vec<i64>, StorageError> {

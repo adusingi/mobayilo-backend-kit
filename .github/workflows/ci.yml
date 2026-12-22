@@ -105,6 +105,17 @@ jobs:
           raw=$(wc -c < build/index_bg.wasm)
           gz=$(gzip -9 -c build/index_bg.wasm | wc -c)
           echo "index_bg.wasm: ${raw} bytes, ${gz} bytes gzip -9" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Mailpit for the browser test (pinned release, checked digest)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/mailpit.tar.gz" \
+            https://github.com/axllent/mailpit/releases/download/v1.31.4/mailpit-linux-amd64.tar.gz
+          echo "30942c4605c2ca8b9f759b1bb4e3ab6a12bdfdf66e5c94644ec2c75ac41e88e7  $RUNNER_TEMP/mailpit.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/mailpit" && tar -xzf "$RUNNER_TEMP/mailpit.tar.gz" -C "$RUNNER_TEMP/mailpit" mailpit
+          echo "$RUNNER_TEMP/mailpit" >> "$GITHUB_PATH"
+      - name: Chromium for Playwright (the version of package-lock.json)
+        run: npx playwright install --with-deps chromium
+      - name: Browser test (code and link in Chromium, scripts/browser.sh)
+        run: bash scripts/browser.sh
 
   site:
     name: Site build and link check

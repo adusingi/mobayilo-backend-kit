@@ -11,7 +11,7 @@ description: API keys with a readable prefix and 192 random bits, stored only as
 <li><strong>Shape first.</strong> Anything that is not the prefix and exactly 32 base64url characters is refused before a hash or a lookup. The digest of the found row is compared again with <code>subtle</code>.</li>
 <li><strong>One token per request.</strong> <code>Authorization: Bearer</code> and <code>X-API-Key</code> are read; two different tokens in one request are refused.</li>
 <li><strong>Shown once.</strong> <code>NewToken</code> has no <code>Debug</code>, <code>Display</code>, <code>Clone</code> or serialization; only <code>reveal</code> gives the text. No error holds a token, a digest, a principal or a bound value.</li>
-<li><strong>Limits that hold under load.</strong> The limit of active tokens is counted inside the insert. <code>Replace</code> revokes and inserts in one batch.</li>
+<li><strong>Limits that hold under load.</strong> The limit of active tokens is counted inside the insert. <code>Replace</code> inserts the new token and revokes the older ones in one batch, only while the newest active token is the one that the owner saw.</li>
 <li><strong>Revoke is scoped</strong> to the id and the principal. A revoked token is never found.</li>
 <li><strong>"Last used"</strong> costs at most one write an hour (<code>TouchInterval</code>).</li>
 <li><strong>Import</strong> of digests from another system with the same rule (<code>TokenDigest::from_hex</code>). A second run changes nothing.</li>

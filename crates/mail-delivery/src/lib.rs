@@ -15,7 +15,8 @@
 //! Modules: `endpoint` validates URLs, `message` validates content,
 //! `zeptomail` and `mailpit` build the provider requests, `request` holds the
 //! prepared request, `response` classifies answers, `transport` applies the
-//! selection rule, `mailbox` checks addresses, `display` checks the sender
+//! selection rule, `mailbox` checks addresses, `display` holds the rule for
+//! display text ([`is_display_text`], [`clean_display_text`]) and checks the sender
 //! name and the subject.
 
 #![forbid(unsafe_code)]
@@ -34,6 +35,7 @@ mod response;
 mod transport;
 mod zeptomail;
 
+pub use display::{clean_display_text, is_display_text};
 pub use endpoint::ZeptoMailEndpoint;
 pub use mailpit::MailpitConfig;
 pub use message::Message;
@@ -79,8 +81,10 @@ pub enum InvalidInput {
     /// [`MAX_SENDER_NAME_BYTES`], has a space at either end, or breaks the
     /// rule for display text: a control character, U+2028, U+2029, an
     /// invisible character (U+00AD, U+180E, U+200B, U+2060 to U+2064,
-    /// U+FEFF), U+061C, or a bidi embedding, override or isolate (U+202A to
-    /// U+202E, U+2066 to U+2069).
+    /// U+FEFF), U+061C, a bidi embedding, override or isolate (U+202A to
+    /// U+202E, U+2066 to U+2069), a blank-looking character (U+115F,
+    /// U+1160, U+3164, U+FFA0, U+206A to U+206F, U+FFF9 to U+FFFB, U+2800)
+    /// or a tag character (U+E0000 to U+E007F).
     SenderName,
     /// The subject is empty, longer than 998 bytes, or breaks the rule for
     /// display text of [`Self::SenderName`].

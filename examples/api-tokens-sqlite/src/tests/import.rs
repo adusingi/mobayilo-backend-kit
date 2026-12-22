@@ -115,7 +115,14 @@ async fn an_import_may_pass_the_limit_and_the_limit_then_refuses() {
         NOW,
     );
     assert!(refused.await.unwrap().is_none());
-    made(&fixture.first, APP, "user-1", CreateMode::Replace).await;
+    let newest = crate::list_tokens(&fixture.first, APP, "user-1")
+        .await
+        .unwrap()[0]
+        .id;
+    let mode = CreateMode::Replace {
+        newest_seen: Some(newest),
+    };
+    made(&fixture.first, APP, "user-1", mode).await;
     assert_eq!(active_count(&fixture.first, APP, "user-1").await, 1);
 }
 

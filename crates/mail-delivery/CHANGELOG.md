@@ -2,13 +2,39 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # Changelog
 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
+
+## 0.3.0 — 2026-12-22
+
+### Added
+
+- `is_display_text`: the rule for display text of the subject and the sender name, as
+  a public function (no length limit; an empty text is true).
+- `clean_display_text(text, max_bytes)`: removes what the rule refuses, trims white
+  space and cuts to at most `max_bytes` at a character boundary. A non-empty result
+  with `max_bytes` at most `MAX_SENDER_NAME_BYTES` is a valid sender name and subject.
+
+### Changed (review 20, L4)
+
+- **The rule for display text refuses more.** Also the characters that show as
+  nothing (the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, U+206A to U+206F,
+  U+FFF9 to U+FFFB, the Braille blank U+2800) and the tag characters U+E0000 to
+  U+E007F. **A change for callers:** a subject or a sender name (also
+  `EMAIL_FROM_NAME`) that 0.2.0 accepted with one of them is now refused, also one with the flag of England, Scotland or Wales (U+1F3F4 with tags;
+  other flags are pairs of regional indicators and stay). `clean_display_text`
+  removes them, so of such a flag only U+1F3F4 (a black flag) stays.
+
+### Upgrade from 0.2.0
+
+The API of 0.2.0 is the same. Check `EMAIL_FROM_NAME` and the subjects for the
+characters above: with such an `EMAIL_FROM_NAME`, `MailTransport::from_vars` returns
+`InvalidInput::SenderName`.
 
 ## 0.2.0 — 2026-12-22
 

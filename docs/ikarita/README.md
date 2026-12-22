@@ -28,11 +28,11 @@ ikarita writes the files in this folder from the code, at each commit. Do not ed
 ## Languages that the map cannot read
 
 - Python: 4 files
-- Shell: 1 file
+- Shell: 3 files
 
 ## Descriptions
 
-2 of 113 parts have no description in the code.
+2 of 114 parts have no description in the code.
 
 The description of a part is its doc comment in the code.
 

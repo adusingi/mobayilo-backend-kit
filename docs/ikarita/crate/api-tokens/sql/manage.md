@@ -26,16 +26,14 @@ None.
 
 ## Used by
 
-- [module `api-tokens::sql::create`](create.md) · approximate · `use` line · [`crates/api-tokens/src/sql/create.rs:4`](../../../../../crates/api-tokens/src/sql/create.rs#L4)
+None.
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
   crate__api_tokens__check["module check"]:::outside
-  crate__api_tokens__sql__create["module create"]
   crate__api_tokens__sql__manage["module manage"]:::this
-  crate__api_tokens__sql__create -.-> crate__api_tokens__sql__manage
   crate__api_tokens__sql__manage -.-> crate__api_tokens__check
   classDef this stroke-width:3px
   classDef outside stroke-dasharray:4 3

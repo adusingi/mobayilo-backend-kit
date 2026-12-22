@@ -16,7 +16,7 @@ pub const REVOKE_TOKEN: &str = "UPDATE api_tokens SET revoked_at = ?4 \
 WHERE id = ?1 AND app = ?2 AND principal = ?3 AND revoked_at IS NULL";
 
 /// Revokes every active token of one principal. `?1` app, `?2` principal,
-/// `?3` now. Also step 1 of [`super::CreateMode::Replace`].
+/// `?3` now.
 pub const REVOKE_PRINCIPAL_TOKENS: &str = "UPDATE api_tokens SET revoked_at = ?3 \
 WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL";
 

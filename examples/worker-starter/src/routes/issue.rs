@@ -10,9 +10,9 @@ use crate::{http, pages};
 use mail_delivery::DeliveryOutcome;
 use passwordless_auth::sql::{self, SendSubject};
 use passwordless_auth::{
-    ChallengePolicy, PENDING_COOKIE, SendDecision, SendLimits, issue, session_digest,
+    ChallengePolicy, PENDING_COOKIE, SendDecision, SendLimits, SendRefusal, issue, session_digest,
 };
-use rate_limit::ClientKey;
+use rate_limit::{ClientKey, NetworkKey};
 use worker::{Request, Response, Result};
 
 /// Issues a challenge for the posted address and emails it.
@@ -59,14 +59,19 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     .map_err(|e| e.to_string())?;
     let address_digest = keys.limit_subject(&config.app, "address", &address);
     // The client of the send limits: `CF-Connecting-IP`, an IPv6 address
-    // cut to its /64, one shared client without the header (stricter).
-    let client = ClientKey::from_address(http::header(req, "cf-connecting-ip").as_deref());
+    // cut to its /64, one shared client without the header (stricter). Its
+    // network: the IPv6 /48, or the IPv4 address.
+    let address_header = http::header(req, "cf-connecting-ip");
+    let client = ClientKey::from_address(address_header.as_deref());
     let client_digest = keys.limit_subject(&config.app, "client", client.as_str());
+    let network = NetworkKey::from_address(address_header.as_deref());
+    let network_digest = keys.limit_subject(&config.app, "network", network.as_str());
     let previous = cookie(req, PENDING_COOKIE).map(|token| session_digest(&token));
     let subject = SendSubject {
         limits: SendLimits::default(),
         address_digest: &address_digest,
         client_digest: &client_digest,
+        network_digest: &network_digest,
     };
     let stored = batch(
         &ctx.db,
@@ -82,7 +87,15 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     let delivery = match new.decide(stored.as_deref().map_err(|_| ())) {
         SendDecision::Send(delivery) => delivery,
         // A limit is reached: send nothing, show the same neutral page.
-        SendDecision::Refuse(_) => return redirect("/sign-in/code"),
+        SendDecision::Refuse(SendRefusal::LimitReached) => return redirect("/sign-in/code"),
+        // The limiter failed (storage error, or an unexpected result; for example
+        // migration 0002 not applied). It does not depend on the address, so the
+        // 503 page shows nothing about an account; the log line has no value.
+        SendDecision::Refuse(SendRefusal::LimiterUnavailable) => {
+            worker::console_error!("send limit: storage failed");
+            let text = "Email is unavailable. Try again in a few minutes.";
+            return page(503, pages::notice(brand, "Email unavailable", text), None);
+        }
     };
     let record = delivery.record();
     let link = format!(

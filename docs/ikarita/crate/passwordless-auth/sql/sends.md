@@ -22,7 +22,7 @@ None.
 
 ## Uses
 
-- [module `passwordless-auth::issue`](../issue.md) · approximate · path in the code · [`crates/passwordless-auth/src/sql/sends.rs:109`](../../../../../crates/passwordless-auth/src/sql/sends.rs#L109)
+- [module `passwordless-auth::issue`](../issue.md) · approximate · path in the code · [`crates/passwordless-auth/src/sql/sends.rs:127`](../../../../../crates/passwordless-auth/src/sql/sends.rs#L127)
 - [module `passwordless-auth::limits`](../limits.md) · approximate · `use` line · [`crates/passwordless-auth/src/sql/sends.rs:4`](../../../../../crates/passwordless-auth/src/sql/sends.rs#L4)
 
 ## Used by

@@ -11,7 +11,7 @@ x-ikarita-format: "1"
 
 - Kind: email service
 - Role: outside service
-- Code: [`crates/mail-delivery/src/lib.rs:53`](../../../crates/mail-delivery/src/lib.rs#L53)
+- Code: [`crates/mail-delivery/src/lib.rs:55`](../../../crates/mail-delivery/src/lib.rs#L55)
 
 ## Used for
 
@@ -35,7 +35,7 @@ None.
 
 ## Used by
 
-- [crate `mail-delivery`](../crate/mail-delivery.md) · approximate · address `api.zeptomail.com` · [`crates/mail-delivery/src/lib.rs:53`](../../../crates/mail-delivery/src/lib.rs#L53)
+- [crate `mail-delivery`](../crate/mail-delivery.md) · approximate · address `api.zeptomail.com` · [`crates/mail-delivery/src/lib.rs:55`](../../../crates/mail-delivery/src/lib.rs#L55)
 
 ## Neighbours
 

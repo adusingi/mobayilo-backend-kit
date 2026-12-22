@@ -37,7 +37,8 @@ The doc comment:
 > Modules: `endpoint` validates URLs, `message` validates content,
 > `zeptomail` and `mailpit` build the provider requests, `request` holds the
 > prepared request, `response` classifies answers, `transport` applies the
-> selection rule, `mailbox` checks addresses, `display` checks the sender
+> selection rule, `mailbox` checks addresses, `display` holds the rule for
+> display text ([`is_display_text`], [`clean_display_text`]) and checks the sender
 > name and the subject.
 
 ## Entry points and pages
@@ -46,7 +47,7 @@ None.
 
 ## Uses
 
-- [email service `ZeptoMail`](../outside-service/service-zeptomail.md) · approximate · address `api.zeptomail.com` · [`crates/mail-delivery/src/lib.rs:53`](../../../crates/mail-delivery/src/lib.rs#L53)
+- [email service `ZeptoMail`](../outside-service/service-zeptomail.md) · approximate · address `api.zeptomail.com` · [`crates/mail-delivery/src/lib.rs:55`](../../../crates/mail-delivery/src/lib.rs#L55)
 
 ## Used by
 

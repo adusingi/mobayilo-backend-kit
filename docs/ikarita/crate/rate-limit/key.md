@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module rate-limit::key"
-description: "The keys that a counter receives: the client of a request, from the address that the host trusts, and a token that the host found."
+description: "The keys that a counter receives: the client of a request, from the address that the host trusts, and a token that the host found; and the network of the client, for a limit of a whole network."
 x-ikarita-format: "1"
 ---
 
@@ -15,7 +15,8 @@ x-ikarita-format: "1"
 ## What it does
 
 > The keys that a counter receives: the client of a request, from the
-> address that the host trusts, and a token that the host found.
+> address that the host trusts, and a token that the host found; and the
+> network of the client, for a limit of a whole network.
 
 ## Entry points and pages
 

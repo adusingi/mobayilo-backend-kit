@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module passwordless-auth::limits"
-description: "The fail-closed policy for sign-in emails: per address and client, per client, and per address and principal, per hour and per day, and the ration of emails that carry a code (review 10, finding M1)."
+description: "The fail-closed policy for sign-in emails: per address and client, per client, per network, and per address and principal, per hour and per day, and the ration of emails that carry a code (review 10, finding M1)."
 x-ikarita-format: "1"
 ---
 
@@ -15,8 +15,8 @@ x-ikarita-format: "1"
 ## What it does
 
 > The fail-closed policy for sign-in emails: per address and client, per
-> client, and per address and principal, per hour and per day, and the
-> ration of emails that carry a code (review 10, finding M1).
+> client, per network, and per address and principal, per hour and per
+> day, and the ration of emails that carry a code (review 10, finding M1).
 
 ## Entry points and pages
 

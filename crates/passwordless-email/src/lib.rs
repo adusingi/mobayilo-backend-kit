@@ -49,7 +49,9 @@ pub struct Branding<'a> {
     /// [`MAX_BRAND_BYTES`] bytes, no control character, no U+2028, U+2029,
     /// U+00AD, U+061C, U+180E, U+200B, U+2060 to U+2064 or U+FEFF, and no
     /// bidi embedding, override or isolate (U+202A to U+202E, U+2066 to
-    /// U+2069).
+    /// U+2069), no blank-looking character (U+115F, U+1160, U+3164, U+FFA0,
+    /// U+206A to U+206F, U+FFF9 to U+FFFB, U+2800) and no tag character
+    /// (U+E0000 to U+E007F).
     pub name: &'a str,
     /// Six hexadecimal digits, without a leading '#'.
     pub accent: &'a str,

@@ -3,13 +3,26 @@ type: Changelog
 title: passwordless-email changelog
 description: Notable changes to the passwordless-email crate, newest first.
 tags: [rust, email, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:30:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
 ---
 
 # Changelog
 
 All notable changes to `passwordless-email` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
+
+## 0.3.0 — 2026-12-22
+
+### Changed (review 20, L4)
+
+- **The rule for display text refuses more.** Also the characters that show as
+  nothing (the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, U+206A to U+206F,
+  U+FFF9 to U+FFFB, the Braille blank U+2800) and the tag characters U+E0000 to
+  U+E007F. **A change for callers:** a brand name that 0.2.0 accepted with one of
+  them is now refused, also one with the flag of England, Scotland or Wales (U+1F3F4 with tags;
+  other flags are pairs of regional indicators and stay). The rule is the one
+  of `mail_delivery::is_display_text`; a test of `mail-delivery` keeps the two equal.
+
 
 ## 0.2.0 — 2026-12-22
 

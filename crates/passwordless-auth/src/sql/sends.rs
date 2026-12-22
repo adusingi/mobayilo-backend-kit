@@ -13,18 +13,27 @@ use crate::{ChallengeRecord, Error, SendLimits};
 /// `?7` address and client per hour, `?8` address and client per day,
 /// `?9` client per hour, `?10` client per day, `?11` code mails per address
 /// and per principal per day, `?12` mails per address per day, `?13` code
-/// mails of the whole app per hour. With [`crate::CodePolicy::LinkOnly`]
+/// mails of the whole app per hour, `?14` network digest, `?15` mails per
+/// network per day. With [`crate::CodePolicy::LinkOnly`]
 /// the builder binds 0 for `?11` and `?13`, so no send carries a code.
 /// Returns `with_code`: no row means "refuse"; see [`crate::IssuedChallenge::decide`].
+///
+/// The unary `+` in `+with_code = 1` of the two code counts per address and
+/// per principal keeps SQLite from the index `passwordless_sends_codes`
+/// there (review 20, H1): without statistics (D1 runs no `ANALYZE` by
+/// itself) it ties with the address and principal indexes, and SQLite took
+/// it, so each send read every code mail of the app in the last day. The
+/// app-wide count keeps that index.
 pub const RECORD_SEND: &str = "INSERT INTO passwordless_sends \
-(app, address_digest, client_digest, principal_digest, sent_at, challenge_id, with_code) \
+(app, address_digest, client_digest, principal_digest, sent_at, challenge_id, with_code, \
+network_digest) \
 SELECT ?1, ?2, ?3, ?6, ?4, ?5, \
 (SELECT count(*) FROM passwordless_sends WHERE app = ?1 AND address_digest = ?2 \
-AND with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
+AND +with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
 AND (SELECT count(*) FROM passwordless_sends WHERE app = ?1 AND principal_digest = ?6 \
-AND with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
+AND +with_code = 1 AND sent_at > ?4 - 86400) < ?11 \
 AND (SELECT count(*) FROM passwordless_sends WHERE app = ?1 \
-AND with_code = 1 AND sent_at > ?4 - 3600) < ?13 \
+AND with_code = 1 AND sent_at > ?4 - 3600) < ?13, ?14 \
 WHERE (SELECT count(*) FROM passwordless_sends \
 WHERE app = ?1 AND address_digest = ?2 AND client_digest = ?3 AND sent_at > ?4 - 3600) < ?7 \
 AND (SELECT count(*) FROM passwordless_sends \
@@ -35,6 +44,8 @@ AND (SELECT count(*) FROM passwordless_sends \
 WHERE app = ?1 AND client_digest = ?3 AND sent_at > ?4 - 86400) < ?10 \
 AND (SELECT count(*) FROM passwordless_sends \
 WHERE app = ?1 AND address_digest = ?2 AND sent_at > ?4 - 86400) < ?12 \
+AND (SELECT count(*) FROM passwordless_sends \
+WHERE app = ?1 AND network_digest = ?14 AND sent_at > ?4 - 86400) < ?15 \
 RETURNING with_code";
 
 /// Housekeeping: deletes challenges that expired before `?1`. A replay of a
@@ -58,7 +69,7 @@ pub const PRUNE_BROWSER_SESSIONS: &str =
 
 /// Who causes one sign-in email, for the send limits of the issue batch.
 /// Make the digests with [`crate::ChallengeKeys::limit_subject`], with the
-/// kinds `address` and `client`. The principal's digest is made by
+/// kinds `address`, `client` and `network`. The principal's digest is made by
 /// [`crate::issue`] itself, so the code cap holds per principal however the
 /// host normalizes the address.
 pub struct SendSubject<'a> {
@@ -68,6 +79,11 @@ pub struct SendSubject<'a> {
     pub address_digest: &'a [u8; 32],
     /// The keyed digest of the client (for example an IP address or prefix).
     pub client_digest: &'a [u8; 32],
+    /// The keyed digest of the network of the client, with the kind
+    /// `network`: for example the text of `rate_limit::NetworkKey` (an IPv6
+    /// /48, or the IPv4 address). All clients of one network share the
+    /// limit [`SendLimits::network_per_day`].
+    pub network_digest: &'a [u8; 32],
 }
 
 /// [`RECORD_SEND`] with its parameters; [`super::issue`] puts it first.
@@ -95,6 +111,8 @@ pub(crate) fn record_send<'a>(
             code(limits.code_mails_per_day()),
             limit(limits.mails_per_address_per_day()),
             code(limits.app_code_mails_per_hour()),
+            Value::Blob(send.network_digest),
+            limit(limits.network_per_day()),
         ],
     )
 }

@@ -44,7 +44,7 @@ impl Store {
     /// `sql::create`; `revoked` marks it revoked at once. Returns its id.
     pub fn insert(&self, app: &str, principal: &str, token: &NewToken, revoked: bool) -> i64 {
         let batch = sql::create(app, principal, token, "CI", CreateMode::AtMost(10), 1).unwrap();
-        let [insert] = batch.as_slice() else {
+        let [insert] = batch.statements() else {
             panic!("AtMost is one statement");
         };
         assert_eq!(insert.sql(), sql::CREATE_TOKEN);

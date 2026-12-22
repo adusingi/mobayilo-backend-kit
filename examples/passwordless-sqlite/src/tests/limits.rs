@@ -42,6 +42,7 @@ async fn record_send(
         limits,
         address,
         client,
+        network: client,
         previous_pending_token: None,
         now: at,
     };

@@ -13,9 +13,13 @@
 //! 1. **Create** is one statement ([`create`] with [`CreateMode::AtMost`]):
 //!    the insert counts the active tokens of the principal in its own
 //!    `WHERE`, so two requests at the same time cannot pass the limit.
-//!    [`CreateMode::Replace`] is one batch: revoke every active token of
-//!    the principal, then insert. Of two `Replace` batches at the same
-//!    time, the second revokes the token of the first: one stays active.
+//!    [`CreateMode::Replace`] is one batch: insert the new token only while
+//!    the newest active token is the one that the owner saw, then revoke
+//!    the older active tokens only when the insert happened. Of two
+//!    `Replace` batches of the same page, the second stores nothing and
+//!    revokes nothing. [`Create::stored_id`] reads the results of both
+//!    modes; after an unknown outcome [`Create::find_new`] finds the new
+//!    token by its digest.
 //! 2. **Find** ([`find_active`]) looks a token up by app and digest, and
 //!    the crate compares the stored digest again with `subtle`
 //!    ([`FindActive::accepted`]). A revoked token is never found.
@@ -37,11 +41,16 @@
 //! number from 1 to its parameter count.
 
 mod create;
+mod created;
 mod lookup;
 mod manage;
 mod schema;
 
-pub use create::{CREATE_TOKEN, CreateMode, IMPORT_TOKEN, MAX_ACTIVE_LIMIT, create, import};
+pub use create::{
+    CREATE_TOKEN, CreateMode, IMPORT_TOKEN, INSERT_REPLACING_TOKEN, MAX_ACTIVE_LIMIT,
+    REVOKE_REPLACED_TOKENS, create, import,
+};
+pub use created::{Create, FIND_NEW_TOKEN};
 pub use lookup::{
     ActiveToken, DEFAULT_TOUCH_INTERVAL, FIND_ACTIVE_TOKEN, FindActive, FoundRow,
     MAX_TOUCH_INTERVAL, TOUCH_TOKEN, TouchInterval, find_active, touch,

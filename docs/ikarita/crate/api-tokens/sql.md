@@ -29,9 +29,13 @@ x-ikarita-format: "1"
 > 1. **Create** is one statement ([`create`] with [`CreateMode::AtMost`]):
 >    the insert counts the active tokens of the principal in its own
 >    `WHERE`, so two requests at the same time cannot pass the limit.
->    [`CreateMode::Replace`] is one batch: revoke every active token of
->    the principal, then insert. Of two `Replace` batches at the same
->    time, the second revokes the token of the first: one stays active.
+>    [`CreateMode::Replace`] is one batch: insert the new token only while
+>    the newest active token is the one that the owner saw, then revoke
+>    the older active tokens only when the insert happened. Of two
+>    `Replace` batches of the same page, the second stores nothing and
+>    revokes nothing. [`Create::stored_id`] reads the results of both
+>    modes; after an unknown outcome [`Create::find_new`] finds the new
+>    token by its digest.
 > 2. **Find** ([`find_active`]) looks a token up by app and digest, and
 >    the crate compares the stored digest again with `subtle`
 >    ([`FindActive::accepted`]). A revoked token is never found.
@@ -58,7 +62,7 @@ None.
 
 ## Uses
 
-- [module `api-tokens::check`](check.md) · approximate · 3 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:8`](../../../../crates/api-tokens/src/sql/create.rs#L8)
+- [module `api-tokens::check`](check.md) · approximate · 4 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:8`](../../../../crates/api-tokens/src/sql/create.rs#L8)
 - [module `api-tokens::digest`](digest.md) · approximate · 2 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:6`](../../../../crates/api-tokens/src/sql/create.rs#L6)
 - [module `api-tokens::format`](format.md) · approximate · 1 relation of a part inside · [`crates/api-tokens/src/sql/create.rs:7`](../../../../crates/api-tokens/src/sql/create.rs#L7)
 
@@ -84,7 +88,7 @@ flowchart TB
 
 ## Inside
 
-This part has 4 parts inside, 3 related parts outside and 7 relations.
+This part has 5 parts inside, 3 related parts outside and 8 relations.
 
 ```mermaid
 flowchart TB
@@ -93,6 +97,7 @@ flowchart TB
   crate__api_tokens__format["module format"]:::outside
   subgraph crate__api_tokens__sql ["module sql"]
     crate__api_tokens__sql__create["module create"]
+    crate__api_tokens__sql__created["module created"]
     crate__api_tokens__sql__lookup["module lookup"]
     crate__api_tokens__sql__manage["module manage"]
     crate__api_tokens__sql__schema["module schema"]
@@ -100,7 +105,8 @@ flowchart TB
   crate__api_tokens__sql__create -.-> crate__api_tokens__check
   crate__api_tokens__sql__create -.-> crate__api_tokens__digest
   crate__api_tokens__sql__create -.-> crate__api_tokens__format
-  crate__api_tokens__sql__create -.-> crate__api_tokens__sql__manage
+  crate__api_tokens__sql__create -.-> crate__api_tokens__sql__created
+  crate__api_tokens__sql__created -.-> crate__api_tokens__check
   crate__api_tokens__sql__lookup -.-> crate__api_tokens__check
   crate__api_tokens__sql__lookup -.-> crate__api_tokens__digest
   crate__api_tokens__sql__manage -.-> crate__api_tokens__check
@@ -111,10 +117,11 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 1
 
-- [module `api-tokens::sql::create`](sql/create.md) · Statements that insert a token: create (with a limit or a replace) and import. · uses 4, used by 0
+- [module `api-tokens::sql::create`](sql/create.md) · Statements that insert a token: create (with a limit or a guarded replace) and import. · uses 4, used by 0
 - [module `api-tokens::sql::lookup`](sql/lookup.md) · Statements for a request with a token: find it, then touch "last used". · uses 2, used by 0
+- [module `api-tokens::sql::manage`](sql/manage.md) · Statements for the owner of tokens: list and revoke. · uses 1, used by 0
 - [module `api-tokens::sql::schema`](sql/schema.md) · The schema of the storage contract. · uses 0, used by 0
 
 ### Row 2
 
-- [module `api-tokens::sql::manage`](sql/manage.md) · Statements for the owner of tokens: list and revoke. · uses 1, used by 1
+- [module `api-tokens::sql::created`](sql/created.md) · The statements of one create and the reader of their results (review 20, L1 and M3). · uses 1, used by 1

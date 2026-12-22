@@ -41,6 +41,7 @@ async fn asking_again_from_the_same_browser_supersedes_its_challenge() {
             limits: SendLimits::default(),
             address: "principal-a",
             client: "client-1",
+            network: "client-1",
             previous_pending_token: Some(old.pending.token()),
             now: now_unix_seconds(),
         },

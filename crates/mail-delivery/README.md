@@ -2,7 +2,7 @@
 type: Reference
 title: mail-delivery
 description: Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the answer; the host sends it with its own HTTP client.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:28:59+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:07:49+09:00" }
 ---
 
 # mail-delivery
@@ -88,6 +88,21 @@ Both are optional. A caller that uses neither sends the same JSON as before.
 Both count in the message bound of 16 KiB. The field names follow the ZeptoMail
 "Send email" API reference and the Mailpit send API (checked on 2026-12-22).
 
+**The rule for display text as functions.** `is_display_text(text)` says whether a text
+passes the rule of the subject and the sender name (below, "Security notes"), without
+their length limits. `clean_display_text(text, max_bytes)` removes what the rule refuses
+(a line break is removed, not replaced: `"A\nB"` gives `"AB"`), trims white space at
+both ends and cuts to at most `max_bytes` at a character boundary. Use it for a name that
+a user typed and that becomes a sender name or a subject:
+
+```rust
+let name = mail_delivery::clean_display_text(&typed, mail_delivery::MAX_SENDER_NAME_BYTES);
+let config = if name.is_empty() { config } else { config.with_sender_name(&name)? };
+```
+
+The cut can split a sequence that shows as one sign (for example an emoji with a
+joiner); check the result when that matters.
+
 The ZeptoMail endpoint is code configuration, not a variable:
 `MailConfig::with_endpoint(ZeptoMailEndpoint::parse(url)?)`. A variable could
 send the token to another host after one wrong setting.
@@ -170,7 +185,7 @@ connect timeout and at most 8 s in total. It is HTTPS only, except for an
   sink, also when the sink is on the same host (a sidecar or host network).
 - Sender and recipient must be canonical lowercase mailboxes on a real domain.
   `localhost`, `.test` and `.invalid` are refused. Open and click tracking are off.
-- **One rule for display text**, the sender name and the subject: no control character, no line or paragraph separator (U+2028, U+2029), no invisible character (the soft hyphen U+00AD, U+180E, the zero-width space U+200B, the word joiner and invisible operators U+2060 to U+2064, the byte order mark U+FEFF), no Arabic letter mark (U+061C), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069). So the
+- **One rule for display text**, the sender name and the subject: no control character, no line or paragraph separator (U+2028, U+2029), no invisible character (the soft hyphen U+00AD, U+180E, the zero-width space U+200B, the word joiner and invisible operators U+2060 to U+2064, the byte order mark U+FEFF), no Arabic letter mark (U+061C), and no bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), no a blank-looking character (U+115F, U+1160, U+3164, U+FFA0, U+206A to U+206F, U+FFF9 to U+FFFB, U+2800) or a tag character (U+E0000 to U+E007F). So the
   text cannot add a header line or hide what a reader sees. The joiners U+200C and
   U+200D and the marks U+200E and U+200F stay, because real languages and emoji
   sequences need them. The rule is a list, not a look-alike check: it does not catch

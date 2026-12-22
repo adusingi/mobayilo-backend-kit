@@ -27,7 +27,7 @@ None.
 
 ## Used by
 
-- [module `api-tokens::sql`](sql.md) · approximate · 3 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:8`](../../../../crates/api-tokens/src/sql/create.rs#L8)
+- [module `api-tokens::sql`](sql.md) · approximate · 4 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:8`](../../../../crates/api-tokens/src/sql/create.rs#L8)
 
 ## Neighbours
 

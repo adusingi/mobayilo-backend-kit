@@ -13,6 +13,9 @@ mod defaults;
 mod guards;
 mod limits;
 mod lockout;
+mod migration;
+mod network;
+mod plans;
 mod policy_source;
 mod races;
 mod rations;
@@ -110,6 +113,7 @@ async fn ask(pool: &SqlitePool, principal: &str, policy: ChallengePolicy) -> Iss
             limits: SendLimits::new(100, 100, 100, 100, 100, 100).unwrap(),
             address: principal,
             client: "client-1",
+            network: "client-1",
             previous_pending_token: None,
             now: now_unix_seconds(),
         },
