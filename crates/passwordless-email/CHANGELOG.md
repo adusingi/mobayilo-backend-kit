@@ -3,13 +3,17 @@ type: Changelog
 title: passwordless-email changelog
 description: Notable changes to the passwordless-email crate, newest first.
 tags: [rust, email, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T22:28:33+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T23:04:25+09:00" }
 ---
 
 # Changelog
 
 All notable changes to `passwordless-email` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
+
+## 0.3.1 — 2026-12-22
+
+No change; the version follows the workspace.
 
 ## 0.3.0 — 2026-12-22
 
