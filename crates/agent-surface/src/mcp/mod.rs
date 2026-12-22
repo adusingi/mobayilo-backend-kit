@@ -9,10 +9,20 @@
 //! - **Legacy** (2025-11-25, 2025-06-18, 2025-03-26): `initialize`, then
 //!   plain requests. No session is minted (`Mcp-Session-Id` is ignored).
 //!
+//! `Mcp-Method` and `Mcp-Name` must match the body whenever they are present,
+//! in both eras, and each MCP header may appear once.
+//!
 //! One JSON-RPC message per POST, answered with one JSON object (no SSE);
-//! notifications get 202; batches are refused. `GET` and `DELETE` get 405.
-//! A browser `Origin` must be the own origin, a loopback origin or in the
-//! allowlist (DNS rebinding defence), else 403.
+//! notifications get 202 and run nothing. Batches are refused (400,
+//! `-32600`), although 2025-03-26 says that a server MUST receive them: a
+//! batch would let one request that the host counted and checked run many
+//! calls. `GET` and `DELETE` get 405.
+//!
+//! A browser `Origin` must be the own origin ([`Request::origin`]), a
+//! loopback origin or in the allowlist, else 403. This defence against DNS
+//! rebinding holds only when `Request::origin` is the configured public
+//! origin of the service: an origin built from the `Host` header is the
+//! attacker's own origin in a rebinding attack.
 
 mod envelope;
 mod era;

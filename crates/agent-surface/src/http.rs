@@ -23,9 +23,12 @@ pub const SURFACE_HEADER: &str = "X-Agent-Surface";
 pub struct Request {
     /// The method, in capitals (`GET`). Pass the real method, not a default.
     pub method: String,
-    /// The origin of the request URL, for example `https://example.com`:
-    /// the links of the views point there, and it is the own origin of the
-    /// browser origin rule.
+    /// The configured public origin of the service, for example
+    /// `https://example.com`: the links and commands of the views point
+    /// there, and it is the own origin of the MCP browser origin rule. Never
+    /// build it from the request URL or the `Host` header: in DNS rebinding
+    /// the `Host` is the attacker's name, so the rule would accept the
+    /// attacker's page.
     pub origin: String,
     /// The path, still percent-encoded, for example `/api/v1/items/42`.
     pub path: String,

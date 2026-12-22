@@ -20,7 +20,9 @@ pub struct TokenHelp {
     /// Where and how to get a token, in one or two sentences.
     pub how: &'static str,
     /// The variable that holds the token in a UTCP client and in the
-    /// `curl` examples of `llms.txt`, for example `EXAMPLE_TOKEN`.
+    /// `curl` examples of `llms.txt`, for example `EXAMPLE_TOKEN`. Use a
+    /// shell variable name (`A-Z`, `0-9`, `_`): the `curl` lines read it
+    /// as `${EXAMPLE_TOKEN}` inside double quotes.
     pub variable: &'static str,
     /// The `WWW-Authenticate` value of a 401 for a token tool that was
     /// called without a credential, for example `Bearer realm="example"`.
@@ -28,7 +30,7 @@ pub struct TokenHelp {
     pub challenge: &'static str,
 }
 
-/// The paths where the views are served, on the origin of the request.
+/// The paths where the views are served, on [`Request::origin`](crate::Request::origin).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Paths {
     /// Prefix of the REST routes; a request under it that matches no tool is a 404.
@@ -58,7 +60,8 @@ impl Paths {
     };
 }
 
-/// What the service is. The origin is not here: it comes with each request.
+/// What the service is. The origin is not here: the host gives its configured
+/// origin with each request ([`Request::origin`](crate::Request::origin)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Service {
     /// Technical name: MCP `serverInfo.name`, the UTCP call template name.
