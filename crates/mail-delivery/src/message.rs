@@ -1,6 +1,7 @@
 //! Private message content and its validation.
 
 use crate::InvalidInput;
+use crate::display::display_text;
 use crate::mailbox::{bounded_opaque, canonical_production_mailbox};
 
 const MAX_MESSAGE_ID_BYTES: usize = 128;
@@ -70,7 +71,7 @@ impl Message {
         }
         if self.subject.is_empty()
             || self.subject.len() > MAX_SUBJECT_BYTES
-            || self.subject.chars().any(char::is_control)
+            || !display_text(&self.subject)
         {
             return Err(InvalidInput::Subject);
         }

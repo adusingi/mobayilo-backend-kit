@@ -118,7 +118,8 @@ fn email_from_name_sets_the_name_for_both_providers() {
 
 #[test]
 fn a_present_but_invalid_email_from_name_is_an_error() {
-    for bad in ["", "  ", "Example\nSupport"] {
+    let long = "n".repeat(MAX_SENDER_NAME_BYTES + 1);
+    for bad in ["Example\nSupport", "Ac\u{202e}me", long.as_str()] {
         let pairs = [
             ("ZEPTOMAIL_SEND_MAIL_TOKEN", TOKEN),
             ("EMAIL_FROM", SENDER),
@@ -126,6 +127,39 @@ fn a_present_but_invalid_email_from_name_is_an_error() {
         ];
         let result = MailTransport::from_vars(vars(&pairs), NAMESPACE, Deployment::Production);
         assert_eq!(result.err(), Some(InvalidInput::SenderName), "{bad:?}");
+    }
+}
+
+/// Compose files pass an empty value for a variable that is listed but not
+/// set: that is no name, not an error.
+#[test]
+fn an_empty_or_blank_email_from_name_counts_as_absent() {
+    for blank in ["", "  ", "\t", " \n "] {
+        let zepto = [
+            ("ZEPTOMAIL_SEND_MAIL_TOKEN", TOKEN),
+            ("EMAIL_FROM", SENDER),
+            ("EMAIL_FROM_NAME", blank),
+        ];
+        let transport = MailTransport::from_vars(vars(&zepto), NAMESPACE, Deployment::Production);
+        let request = transport.unwrap().prepare(&message()).unwrap();
+        assert_eq!(
+            body(&request)["from"],
+            json!({ "address": SENDER }),
+            "{blank:?}"
+        );
+        let pit = [
+            ("MAILPIT_ENABLED", "true"),
+            ("MAILPIT_URL", "http://127.0.0.1:8025"),
+            ("EMAIL_FROM", SENDER),
+            ("EMAIL_FROM_NAME", blank),
+        ];
+        let transport = MailTransport::from_vars(vars(&pit), NAMESPACE, Deployment::Development);
+        let request = transport.unwrap().prepare(&message()).unwrap();
+        assert_eq!(
+            body(&request)["From"],
+            json!({ "Email": SENDER }),
+            "{blank:?}"
+        );
     }
 }
 

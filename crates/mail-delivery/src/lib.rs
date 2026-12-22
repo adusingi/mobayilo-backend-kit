@@ -15,12 +15,14 @@
 //! Modules: `endpoint` validates URLs, `message` validates content,
 //! `zeptomail` and `mailpit` build the provider requests, `request` holds the
 //! prepared request, `response` classifies answers, `transport` applies the
-//! selection rule, `mailbox` checks addresses.
+//! selection rule, `mailbox` checks addresses, `display` checks the sender
+//! name and the subject.
 
 #![forbid(unsafe_code)]
 
 use std::fmt;
 
+mod display;
 mod endpoint;
 mod mailbox;
 mod mailpit;
@@ -74,10 +76,13 @@ pub enum InvalidInput {
     /// The reply-to mailbox fails the check of [`Self::Recipient`].
     ReplyTo,
     /// The sender display name is empty, longer than
-    /// [`MAX_SENDER_NAME_BYTES`], has a space at either end, or has a
-    /// control character or a line break.
+    /// [`MAX_SENDER_NAME_BYTES`], has a space at either end, or breaks the
+    /// rule for display text: a control character, U+2028, U+2029, U+200B,
+    /// U+FEFF, or a bidi embedding, override or isolate (U+202A to U+202E,
+    /// U+2066 to U+2069).
     SenderName,
-    /// The subject is empty, longer than 998 bytes or has a control character.
+    /// The subject is empty, longer than 998 bytes, or breaks the rule for
+    /// display text of [`Self::SenderName`].
     Subject,
     /// The text body is empty or contains a NUL byte.
     Text,

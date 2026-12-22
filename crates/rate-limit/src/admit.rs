@@ -43,8 +43,8 @@ pub enum Denied<E> {
     /// Over a limit, or a counter failure at a level that refuses: answer
     /// `429 Too Many Requests` with `Retry-After`.
     Limited(Refusal),
-    /// A token was presented and the host did not find it: answer
-    /// `401 Unauthorized`.
+    /// A token was presented and it is malformed, or the host did not
+    /// find it: answer `401 Unauthorized`.
     UnknownToken,
     /// The token lookup failed; the host's own error.
     Lookup(E),
@@ -79,11 +79,22 @@ impl Refusal {
 ///
 /// 1. `client` at `levels.outer`. A refusal stops here: `lookup` does not
 ///    run, so a refused request costs no database read.
-/// 2. `token` is `None`: `client` at `levels.anonymous`.
-/// 3. `token` is `Some(text)`: `lookup(text)`. `Ok(Some((key, value)))`:
-///    `key` at `levels.token`, then [`Admitted::Token`] with `value`.
-///    `Ok(None)`: [`Denied::UnknownToken`]; the anonymous level is never
-///    used for a presented token. `Err(e)`: [`Denied::Lookup`].
+/// 2. `presented` is `Ok(None)` (no token): `client` at
+///    `levels.anonymous`.
+/// 3. `presented` is `Err(_)` (a token of the wrong shape, or two
+///    different tokens): [`Denied::UnknownToken`]. Only the outer level
+///    counted it, so a flood of malformed tokens is limited there.
+/// 4. `presented` is `Ok(Some(token))`: `lookup(token)`.
+///    `Ok(Some((key, value)))`: `key` at `levels.token`, then
+///    [`Admitted::Token`] with `value`. `Ok(None)`:
+///    [`Denied::UnknownToken`]; the anonymous level is never used for a
+///    presented token. `Err(e)`: [`Denied::Lookup`].
+///
+/// `presented` is what the host parser of the request headers gave, as it
+/// gave it (for example `TokenFormat::from_headers` of `api-tokens`): the
+/// crate never sees the text of a token. Pass the parse result itself,
+/// not an `Ok` built after a `?`, so that a malformed token still counts at
+/// the outer level. The parse error is dropped: the answer is one 401.
 ///
 /// A [`Count::Failed`] continues or refuses as the level says
 /// ([`OnFailure`]).
@@ -91,27 +102,31 @@ impl Refusal {
 /// # Errors
 ///
 /// [`Denied`] when the request must stop.
-pub async fn admit<C, T, E, L>(
+pub async fn admit<C, P, F, T, E, L>(
     counter: &C,
     levels: &Levels,
     client: &ClientKey,
-    token: Option<&str>,
+    presented: Result<Option<P>, F>,
     lookup: L,
 ) -> Result<Admitted<T>, Denied<E>>
 where
     C: Counter + ?Sized,
-    L: AsyncFnOnce(&str) -> Result<Option<(TokenKey, T)>, E>,
+    L: AsyncFnOnce(P) -> Result<Option<(TokenKey, T)>, E>,
 {
     check(counter, &levels.outer, Key::Client(client))
         .await
         .map_err(Denied::Limited)?;
-    let Some(text) = token else {
-        check(counter, &levels.anonymous, Key::Client(client))
-            .await
-            .map_err(Denied::Limited)?;
-        return Ok(Admitted::Anonymous);
+    let token = match presented {
+        Ok(Some(token)) => token,
+        Ok(None) => {
+            check(counter, &levels.anonymous, Key::Client(client))
+                .await
+                .map_err(Denied::Limited)?;
+            return Ok(Admitted::Anonymous);
+        }
+        Err(_) => return Err(Denied::UnknownToken),
     };
-    let Some((key, value)) = lookup(text).await.map_err(Denied::Lookup)? else {
+    let Some((key, value)) = lookup(token).await.map_err(Denied::Lookup)? else {
         return Err(Denied::UnknownToken);
     };
     check(counter, &levels.token, Key::Token(&key))

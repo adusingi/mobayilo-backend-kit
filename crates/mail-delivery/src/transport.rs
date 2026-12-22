@@ -58,8 +58,8 @@ impl MailTransport {
     /// 4. Else [`MailTransport::NotConfigured`].
     ///
     /// With a provider, `EMAIL_FROM_NAME` (optional) is the sender display
-    /// name; a value that is present but blank or invalid is
-    /// [`InvalidInput::SenderName`].
+    /// name. An empty or blank value counts as absent; any other invalid
+    /// value is [`InvalidInput::SenderName`].
     ///
     /// A setting that is present but invalid is an error, never a
     /// fall-through to the next provider.
@@ -78,7 +78,9 @@ impl MailTransport {
             return Err(InvalidInput::MailpitInProduction);
         }
         let sender = present(EMAIL_FROM_VAR).filter(|value| !value.is_empty());
-        let name = present(EMAIL_FROM_NAME_VAR);
+        // Compose files pass an empty value for a listed variable that is
+        // not set: an empty or blank name is no name.
+        let name = present(EMAIL_FROM_NAME_VAR).filter(|value| !value.is_empty());
         if let Some(token) = present(ZEPTOMAIL_TOKEN_VAR) {
             let token = strip_prefix(&token);
             if token.is_empty() {

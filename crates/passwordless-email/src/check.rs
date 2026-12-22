@@ -26,9 +26,30 @@ fn https(value: &str) -> Result<Url, InvalidInput> {
 fn valid_brand(brand: &Branding<'_>) -> bool {
     !brand.name.trim().is_empty()
         && brand.name.len() <= MAX_BRAND_BYTES
-        && !brand.name.chars().any(char::is_control)
+        && display_text(brand.name)
         && brand.accent.len() == 6
         && brand.accent.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The one rule for host display text (the brand, which is also in the
+/// subject): no control character, no U+2028 or U+2029, no zero-width
+/// space U+200B, no byte order mark U+FEFF, and no bidi embedding,
+/// override or isolate (U+202A to U+202E, U+2066 to U+2069). The joiners
+/// U+200C and U+200D and the marks U+200E and U+200F stay: real languages
+/// and emoji sequences need them. The HTML escapes the rest.
+fn display_text(value: &str) -> bool {
+    !value.chars().any(|c| {
+        c.is_control()
+            || matches!(
+                c,
+                '\u{2028}'
+                    | '\u{2029}'
+                    | '\u{200B}'
+                    | '\u{FEFF}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2066}'..='\u{2069}'
+            )
+    })
 }
 
 /// Checks everything except the code, and returns the parsed link: HTTPS

@@ -1,7 +1,8 @@
 //! The prepared HTTP request that a host sends with its own client, and the
 //! checks that every provider shares.
 
-use crate::mailbox::{bounded_opaque, canonical_production_mailbox, display_name};
+use crate::display::display_name;
+use crate::mailbox::{bounded_opaque, canonical_production_mailbox};
 use crate::response::{classify_mailpit_response, classify_response};
 use crate::{
     DeliveryOutcome, InvalidInput, MAX_MESSAGE_BYTES, MAX_REQUEST_BYTES, MAX_SENDER_NAME_BYTES,
