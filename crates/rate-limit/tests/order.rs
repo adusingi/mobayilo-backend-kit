@@ -1,58 +1,14 @@
 //! The order of the checks of one request, with a fake counter that
 //! records its calls and a lookup that records whether it ran.
 
+mod support;
+
 use rate_limit::{
     Admitted, ClientKey, Count, Counter, Denied, Key, Level, Levels, OnFailure, Period, TokenKey,
     admit,
 };
-use std::cell::{Cell, RefCell};
-use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
-
-/// Runs a future that never waits (the fake counter and lookups are ready).
-fn run<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    match future
-        .as_mut()
-        .poll(&mut Context::from_waker(Waker::noop()))
-    {
-        Poll::Ready(output) => output,
-        Poll::Pending => panic!("the fake counter never waits"),
-    }
-}
-
-/// Answers per level name, and the calls as `(level, key)`.
-#[derive(Default)]
-struct Fake {
-    answers: Vec<(&'static str, Count)>,
-    calls: RefCell<Vec<(&'static str, String)>>,
-}
-
-impl Fake {
-    fn answering(answers: &[(&'static str, Count)]) -> Self {
-        Self {
-            answers: answers.to_vec(),
-            ..Self::default()
-        }
-    }
-
-    fn calls(&self) -> Vec<(&'static str, String)> {
-        self.calls.borrow().clone()
-    }
-}
-
-impl Counter for Fake {
-    async fn count(&self, level: &Level, key: Key<'_>) -> Count {
-        self.calls
-            .borrow_mut()
-            .push((level.name(), key.as_str().to_owned()));
-        self.answers
-            .iter()
-            .find(|(name, _)| *name == level.name())
-            .map_or(Count::Within, |(_, count)| *count)
-    }
-}
+use std::cell::Cell;
+use support::{Fake, run};
 
 fn levels(on_failure: OnFailure) -> Levels {
     Levels {

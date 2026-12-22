@@ -102,20 +102,45 @@ where
     C: Counter + ?Sized,
     L: AsyncFnOnce(&str) -> Result<Option<(TokenKey, T)>, E>,
 {
-    check(counter, &levels.outer, Key::Client(client)).await?;
+    check(counter, &levels.outer, Key::Client(client))
+        .await
+        .map_err(Denied::Limited)?;
     let Some(text) = token else {
-        check(counter, &levels.anonymous, Key::Client(client)).await?;
+        check(counter, &levels.anonymous, Key::Client(client))
+            .await
+            .map_err(Denied::Limited)?;
         return Ok(Admitted::Anonymous);
     };
     let Some((key, value)) = lookup(text).await.map_err(Denied::Lookup)? else {
         return Err(Denied::UnknownToken);
     };
-    check(counter, &levels.token, Key::Token(&key)).await?;
+    check(counter, &levels.token, Key::Token(&key))
+        .await
+        .map_err(Denied::Limited)?;
     Ok(Admitted::Token(value))
 }
 
-/// Counts `key` at `level`; `Err` when the request must stop.
-async fn check<C, E>(counter: &C, level: &Level, key: Key<'_>) -> Result<(), Denied<E>>
+/// Counts `client` at `level`, for a route with one limit and no token,
+/// for example a web page or the sign-in form. A [`Count::Failed`]
+/// continues or refuses as the level says ([`OnFailure`]).
+///
+/// Use [`admit`] instead on a route that accepts a token: it keeps the
+/// outer level before the lookup and never counts a presented token as
+/// anonymous.
+///
+/// # Errors
+///
+/// [`Refusal`] when the request must stop.
+pub async fn check_client<C>(counter: &C, level: &Level, client: &ClientKey) -> Result<(), Refusal>
+where
+    C: Counter + ?Sized,
+{
+    check(counter, level, Key::Client(client)).await
+}
+
+/// Counts `key` at `level`; `Err` when the request must stop. The one
+/// failure rule of the crate.
+async fn check<C>(counter: &C, level: &Level, key: Key<'_>) -> Result<(), Refusal>
 where
     C: Counter + ?Sized,
 {
@@ -125,10 +150,10 @@ where
         Count::Failed => level.on_failure() == OnFailure::Refuse,
     };
     if refused {
-        return Err(Denied::Limited(Refusal {
+        return Err(Refusal {
             level: level.name(),
             retry_after: level.period().seconds(),
-        }));
+        });
     }
     Ok(())
 }
