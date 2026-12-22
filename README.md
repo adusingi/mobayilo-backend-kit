@@ -3,7 +3,7 @@ type: Readme
 title: "mobayilo-backend-kit"
 description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T08:44:23+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:01:51+09:00" }
 ---
 
 # mobayilo-backend-kit
@@ -26,6 +26,7 @@ PostgreSQL support is the next work.
 - [`stripe-protocol`](crates/stripe-protocol/README.md) — Stripe webhook signature check and request building.
 - [`topup-payments`](crates/topup-payments/README.md) — one-time purchases of credit, with refunds and disputes.
 - [`subscription-payments`](crates/subscription-payments/README.md) — subscriptions and the access decision.
+- [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
 
 ## Use a crate
 

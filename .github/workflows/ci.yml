@@ -40,7 +40,7 @@ jobs:
         run: >-
           cargo clippy --locked --lib --target wasm32-unknown-unknown
           -p passwordless-auth -p mail-delivery -p stripe-protocol
-          -p topup-payments -p subscription-payments -- -D warnings
+          -p topup-payments -p subscription-payments -p rate-limit -- -D warnings
       - run: cargo test --workspace --all-features --locked
 
   supply-chain:
