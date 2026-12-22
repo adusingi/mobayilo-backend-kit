@@ -24,6 +24,11 @@
 //! ([`Admission`]), calls [`Registry::handle`] and sends the [`Response`] of
 //! the [`Answer`]; the [`Report`] of the answer feeds its usage metrics.
 
+// The unit tests of `testkit` include the neutral registry of `tests/`,
+// which names this crate by its name.
+#[cfg(all(test, feature = "testkit"))]
+extern crate self as agent_surface;
+
 mod binding;
 mod error;
 mod http;
