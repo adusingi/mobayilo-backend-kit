@@ -53,7 +53,9 @@ fn debug_of_every_answer_shows_no_value() {
         set(f, forms::STAMP_FIELD, &format!("{stamp}x"))
     });
     let refusal = receive(&posted, NOW).err().map(|r| format!("{r:?}"));
-    assert_eq!(refusal.as_deref(), Some("BadStamp"));
+    let refusal = refusal.unwrap_or_default();
+    assert!(refusal.starts_with("BadStamp(Entry"), "{refusal}");
+    assert_clean(&refusal);
 }
 
 #[test]

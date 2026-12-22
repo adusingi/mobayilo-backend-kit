@@ -20,7 +20,7 @@ fn a_stamp_of_the_right_age_is_accepted() {
 #[test]
 fn a_missing_or_changed_stamp_is_refused() {
     let missing = body(&valid());
-    assert!(matches!(receive(&missing, NOW), Err(Refusal::BadStamp)));
+    assert!(matches!(receive(&missing, NOW), Err(Refusal::BadStamp(_))));
     let good = stamp(&CONTACT, NOW - 60);
     let mut changed = Vec::new();
     // Each part of the stamp: the version, the time, the nonce and the MAC.
@@ -35,7 +35,7 @@ fn a_missing_or_changed_stamp_is_refused() {
     for text in changed {
         let posted = post(NOW, |fields| set(fields, STAMP_FIELD, &text));
         assert!(
-            matches!(receive(&posted, NOW), Err(Refusal::BadStamp)),
+            matches!(receive(&posted, NOW), Err(Refusal::BadStamp(_))),
             "a changed stamp is refused"
         );
     }
@@ -45,14 +45,14 @@ fn a_missing_or_changed_stamp_is_refused() {
 fn the_stamp_of_another_form_or_key_is_refused() {
     let other_form = stamp(&FEEDBACK, NOW - 60);
     let posted = post(NOW, |fields| set(fields, STAMP_FIELD, &other_form));
-    assert!(matches!(receive(&posted, NOW), Err(Refusal::BadStamp)));
+    assert!(matches!(receive(&posted, NOW), Err(Refusal::BadStamp(_))));
     let other_keys = FormKeys::new(&[8; 32]).unwrap_or_else(|e| panic!("{e}"));
     let other_key = other_keys
         .stamp(&CONTACT, NOW - 60)
         .map(|s| s.as_str().to_owned());
     let other_key = other_key.unwrap_or_else(|e| panic!("{e}"));
     let posted = post(NOW, |fields| set(fields, STAMP_FIELD, &other_key));
-    assert!(matches!(receive(&posted, NOW), Err(Refusal::BadStamp)));
+    assert!(matches!(receive(&posted, NOW), Err(Refusal::BadStamp(_))));
 }
 
 #[test]
@@ -117,4 +117,20 @@ fn milliseconds_and_short_keys_are_refused() {
     let answer = CONTACT.receive(&keys, b"", NOW * 1000, StampPolicy::DEFAULT);
     assert_eq!(answer.err(), Some(forms::Error::InvalidTime));
     assert!(FormKeys::new(&[7; 31]).is_err());
+}
+
+#[test]
+fn a_bad_stamp_keeps_the_typed_values_and_their_problems() {
+    // A page that was open during a change of the master key.
+    let posted = post(NOW - 60, |fields| {
+        set(fields, STAMP_FIELD, "1.0.0.0");
+        set(fields, "email", "not an address");
+    });
+    let Err(Refusal::BadStamp(entry)) = receive(&posted, NOW) else {
+        panic!("a bad stamp is refused with the entry");
+    };
+    assert_eq!(entry.value("name"), Some("Uwase Mukamana"));
+    assert_eq!(entry.value("email"), Some("not an address"));
+    assert!(entry.problem("email").is_some(), "the problem stays");
+    assert!(entry.problem("name").is_none());
 }

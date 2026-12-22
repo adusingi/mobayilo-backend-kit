@@ -21,12 +21,15 @@ pub enum Refusal {
     TooLarge,
     /// A field comes twice. Status 400.
     Malformed,
-    /// The trap field has a value. Status 400. Say that the message was not
-    /// sent, and how to reach the site in another way.
-    Trap,
-    /// The stamp is missing, changed, or of another form. Status 400. Say
-    /// that the message was not sent, and link to the form.
-    BadStamp,
+    /// The trap field has a value. A password manager can do this for a
+    /// person: show the values again with a new stamp (and an empty trap),
+    /// and say that the message was not sent. Status 400.
+    Trap(Entry),
+    /// The stamp is missing, changed, of another form or of another key
+    /// (for example a page that was open during a change of the master
+    /// key). Show the values again with a new stamp, and say that the
+    /// message was not sent. Status 400.
+    BadStamp(Entry),
     /// The form came back less than the shortest time after the page was
     /// made. Not proof of a bot: show the values again with a new stamp and
     /// ask the person to send again. Status 422.
@@ -45,7 +48,7 @@ impl Refusal {
         match self {
             Self::CrossSite => 403,
             Self::TooLarge => 413,
-            Self::Malformed | Self::Trap | Self::BadStamp => 400,
+            Self::Malformed | Self::Trap(_) | Self::BadStamp(_) => 400,
             Self::TooFast(_) | Self::TooOld(_) | Self::Invalid(_) => 422,
         }
     }
@@ -53,7 +56,11 @@ impl Refusal {
     /// The typed values, for the refusals that show the form again.
     pub fn entry(&self) -> Option<&Entry> {
         match self {
-            Self::TooFast(entry) | Self::TooOld(entry) | Self::Invalid(entry) => Some(entry),
+            Self::Trap(entry)
+            | Self::BadStamp(entry)
+            | Self::TooFast(entry)
+            | Self::TooOld(entry)
+            | Self::Invalid(entry) => Some(entry),
             _ => None,
         }
     }
@@ -123,25 +130,25 @@ impl Form {
             Err(ReadError::TooLarge) => return Ok(Err(Refusal::TooLarge)),
             Err(ReadError::Repeated) => return Ok(Err(Refusal::Malformed)),
         };
-        if posted
+        let trapped = posted
             .trap
             .as_deref()
-            .is_some_and(|value| !value.is_empty())
-        {
-            return Ok(Err(Refusal::Trap));
-        }
+            .is_some_and(|value| !value.is_empty());
         let stamp = posted.stamp.as_deref().unwrap_or("");
         let checked = keys.check_stamp(self.name(), stamp, now, policy);
         // The typed values stay for the page, with the problems of the
-        // fields also when the stamp is the reason.
+        // fields, whatever the reason of a refusal.
         let typed = posted.values.clone();
         let fields = read::check(self, posted.values);
         let entry = |fields: Result<Checked, Entry>| match fields {
             Err(entry) => entry,
             Ok(_) => Entry::from_parts(self, typed, vec![None; self.fields().len()]),
         };
+        if trapped {
+            return Ok(Err(Refusal::Trap(entry(fields))));
+        }
         Ok(match (checked, fields) {
-            (StampCheck::Invalid, _) => Err(Refusal::BadStamp),
+            (StampCheck::Invalid, fields) => Err(Refusal::BadStamp(entry(fields))),
             (StampCheck::TooFast, fields) => Err(Refusal::TooFast(entry(fields))),
             (StampCheck::TooOld, fields) => Err(Refusal::TooOld(entry(fields))),
             (StampCheck::Valid(_), Err(entry)) => Err(Refusal::Invalid(entry)),
