@@ -1,0 +1,85 @@
+/* The frame of each page: the column, the bar with its links, the buttons,
+   and the footer. */
+
+.in {
+  width: min(var(--wrap), 100%);
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+/* The bar. On a phone it keeps the name and "Get started". */
+.bar { position: relative; z-index: 2; }
+.bar .in { display: flex; align-items: center; gap: var(--s-4); min-height: 80px; }
+.tag {
+  margin-left: 2px;
+  padding: 1px 7px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.nav { display: flex; align-items: center; gap: 32px; margin-left: auto; font-size: 15px; }
+.nav a:not(.btn) { color: var(--soft); text-decoration: none; }
+.nav a:not(.btn):hover { color: var(--strong); text-decoration: underline; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-quiet { background: transparent; border-color: var(--line-bright); color: var(--strong); }
+.btn-quiet:hover { background: var(--panel); border-color: var(--muted); }
+.bar .btn { min-height: 40px; padding: 0 18px; font-size: 15px; }
+
+.arrow { flex: none; color: var(--accent-strong); font-size: 20px; line-height: 1; transition: transform 0.12s; }
+
+/* The footer. */
+.foot { border-top: 1px solid var(--line); }
+.foot .in {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  gap: var(--s-4) var(--gap);
+  padding-block: 64px 72px;
+}
+.foot-brand p { margin-top: var(--s-2); color: var(--muted); font-size: 15px; }
+.foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+.foot h2 { margin-bottom: var(--s-2); color: var(--strong); font-size: 15px; font-weight: 650; letter-spacing: 0; }
+.foot ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.foot a:not(.name) { color: var(--muted); font-size: 15px; text-decoration: none; }
+.foot a:not(.name):hover { color: var(--strong); text-decoration: underline; }
+
+/* A page of one calm column: the 404 page. */
+.page { padding-block: clamp(56px, 8vw, 112px) var(--s-section); }
+.page .in > * { max-width: 680px; }
+.page h1 { font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.035em; }
+.page .message { margin-top: var(--s-3); color: var(--soft); font-size: 19px; }
+.page .ways { display: grid; gap: 12px; margin-top: var(--s-4); padding: 0; list-style: none; }
+.page .back { display: inline-flex; align-items: center; gap: 10px; color: var(--strong); font-weight: 650; text-decoration: none; }
+.page .back:hover { color: var(--accent-strong); }
+.page .back:hover .arrow { transform: translateX(3px); }
+
+@media (max-width: 860px) {
+  .nav a.wide { display: none; }
+  .nav { gap: 20px; }
+  .foot .in { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .bar .in { gap: var(--s-2); min-height: 68px; }
+  .name .word { font-size: 20px; }
+  .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-4); }
+  .foot .in { padding-block: 48px 56px; }
+}

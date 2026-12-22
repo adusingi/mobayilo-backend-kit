@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- mobayilo-backend-kit (https://github.com/adusingi/mobayilo-backend-kit): the site of the kit. Its text, script and style have the licence Apache-2.0; its two fonts have the licence OFL-1.1 (/fonts/). Built by site/build.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="bar">
+<div class="in">
+<a class="name" href="/" aria-label="backend-kit, home"><svg class="mark" viewBox="0 0 15 15" aria-hidden="true"><rect x="0" y="0" width="7" height="7"/><rect x="0" y="8" width="7" height="7"/><rect x="8" y="8" width="7" height="7"/></svg><span class="word">backend-kit</span><span class="tag">{{tag}}</span></a>
+<nav class="nav" aria-label="Main">
+<a class="wide" href="/#areas">Crates</a>
+<a class="wide" href="/#reviews">Reviews</a>
+<a class="wide" href="{{repo}}">GitHub</a>
+<a class="btn" href="/crates/passwordless-auth/">Get started</a>
+</nav>
+</div>
+</header>
+{{body}}
+<footer class="foot">
+<div class="in">
+<div class="foot-brand">
+<a class="name" href="/" aria-label="backend-kit, home"><svg class="mark" viewBox="0 0 15 15" aria-hidden="true"><rect x="0" y="0" width="7" height="7"/><rect x="0" y="8" width="7" height="7"/><rect x="8" y="8" width="7" height="7"/></svg><span class="word">backend-kit</span></a>
+<p>Backend building blocks in Rust, from Mobayilo.</p>
+</div>
+<div class="foot-cols">
+<nav aria-labelledby="foot-get"><h2 id="foot-get">Get it</h2><ul><li><a href="{{repo}}">GitHub</a></li><li><a href="{{repo}}/releases/tag/{{tag}}">Release {{tag}}</a></li><li><a href="{{repo}}/tree/main/examples">Examples</a></li></ul></nav>
+<nav aria-labelledby="foot-read"><h2 id="foot-read">Read</h2><ul><li><a href="/crates/passwordless-auth/">Crate pages</a></li><li><a href="{{repo}}/tree/main/docs/rust-crates/reviews">Security reviews</a></li><li><a href="{{repo}}/blob/main/LICENSE">Licence: <span class="nw">Apache-2.0</span></a></li></ul></nav>
+<nav aria-labelledby="foot-project"><h2 id="foot-project">Project</h2><ul><li><a href="{{repo}}/blob/main/SECURITY.md">Report a weakness</a></li><li><a href="{{repo}}/blob/main/CONTRIBUTING.md">Contributing</a></li></ul></nav>
+</div>
+</div>
+</footer>
+</body>
+</html>

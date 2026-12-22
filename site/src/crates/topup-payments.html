@@ -1,0 +1,60 @@
+<!-- title: topup-payments: Stripe Checkout top-ups, credited at most once
+description: One-time Stripe Checkout top-ups for Rust and Cloudflare Workers, with the D1 and SQLite storage contract that credits a payment at most once and takes the credit back on a refund or dispute. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Payments</p>
+<h1>topup-payments <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">A customer buys a pack of credits with Stripe Checkout. The crate prepares the purchase row and the exact Checkout request, chooses the only safe next step, and gives the exact SQL that stores every verified event.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>It is pure (no HTTP, no database dependency) and builds for <code>wasm32-unknown-unknown</code>. The host runs the SQL with its own driver: <code>db.batch(..)</code> on D1, one transaction on SQLite. PostgreSQL is not supported in this release.</p>
+<ul class="d-list">
+<li><strong>Never credited twice.</strong> Each event is one batch, and the guard is on the purchase row. A Stripe retry, <code>checkout.session.completed</code> plus <code>async_payment_succeeded</code>, and the host's own lookup credit at most once, in any order, interleaved or in parallel. The ledger sum of a purchase always equals its <code>granted_units</code>.</li>
+<li><strong>No credit kept after a refund.</strong> <code>charge.refunded</code> reverses the refunded share, rounded in favour of the merchant. A refund that arrives before the completion is stored, so the completion credits nothing.</li>
+<li><strong>Disputes.</strong> An open or lost dispute withdraws the credit; a won dispute (or a closed inquiry) restores it. A dispute the crate cannot read is stored as open.</li>
+<li><strong>Contradictions never credit.</strong> A session whose target, customer, amount, currency, mode, session or PaymentIntent differs from the row flags the row for review. A paid purchase never moves back.</li>
+<li><strong>Not ours is 2xx.</strong> Another application's session, an unknown event type, a refund or dispute without a PaymentIntent: nothing is stored.</li>
+<li><strong>Money records are kept.</strong> Refund, dispute and failed-refund rows are never pruned. A held credit can be released by an operator, in one batch.</li>
+</ul>
+<p>The proof is <code>examples/payments-sqlite</code>: real SQLite, D1 style. It runs every interleaving of retries, two event types, a lookup and a refund, and six concurrent connections.</p>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<p>In Stripe, add a webhook endpoint with API version <code>2024-06-20</code> and the Checkout, charge, refund and dispute events that the <a href="{{repo}}/blob/main/crates/topup-payments/README.md">README</a> lists. Use a separate endpoint and secret for subscriptions. Then, in short:</p>
+<ol class="d-steps">
+<li><strong>Schema.</strong> Put <code>sql::SCHEMA</code> in a D1 migration.</li>
+<li><strong>Configuration.</strong> The Stripe secret key and the <code>whsec_…</code> secrets as Worker secrets; call <code>stripe_protocol::check_secrets</code> at start.</li>
+<li><strong>Prepare.</strong> After sign-in, look up the price and the units yourself, then <code>prepare_purchase(…)</code> and run <code>sql::insert_purchase(&amp;record)</code>.</li>
+<li><strong>Send.</strong> <code>checkout_action(&amp;record, now, config)</code> gives the exact request, with its <code>Stripe-Version</code> and <code>Idempotency-Key</code>. On a lost response, call it again: it resends the same request inside the safe window.</li>
+<li><strong>Bind the session.</strong> <code>parse_session_from_own_stripe_call(…)</code> with the body your own HTTPS call received, then <code>sql::plan_lookup(…)</code> as one batch.</li>
+<li><strong>Webhook.</strong> <code>verify_topup_event(…)</code>, then <code>sql::plan_event(&amp;event, now)</code>: <code>Ignore</code> gives 200; <code>Store(batch)</code> is one <code>db.batch</code>, then 200; a failed batch gives 500 and Stripe retries.</li>
+<li><strong>Success page.</strong> Never credit from the redirect.</li>
+<li><strong>Balance.</strong> <code>sql::select_balance(target, product)</code>.</li>
+<li><strong>Review.</strong> From a cron trigger, run <code>SELECT_REVIEW</code>, <code>SELECT_RECEIPT_REVIEW</code> and <code>SELECT_HELD_PURCHASES</code> and alert on any row.</li>
+<li><strong>Prune.</strong> Once a day, <code>sql::prune(…)</code> as one batch. It deletes old receipts only.</li>
+</ol>
+<figure class="code" aria-label="The webhook answer">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">step 6, a sketch</span></div>
+<pre><code><span class="k">let</span> event = <span class="k">match</span> verify_topup_event(raw, header, secrets, now, version, OWNER) {
+    Ok(event) =&gt; event,
+    Err(e) =&gt; <span class="k">return</span> answer(<span class="k">if</span> e.answer() == Answer::Reject { <span class="s">400</span> } <span class="k">else</span> { <span class="s">500</span> }),
+};
+<span class="k">match</span> sql::plan_event(&amp;event, now)? {
+    Plan::Ignore(_) =&gt; answer(<span class="s">200</span>),
+    Plan::Store(batch) =&gt; <span class="c">/* one db.batch of batch.statements(), then 200; on failure 500 */</span>
+}</code></pre>
+</figure>
+<div class="callout"><strong>Run each batch as one unit.</strong><p>One D1 <code>batch</code> or one SQLite transaction; never split it. Never take the target, the price or the units from the browser. Spend credits in your own table (balance = ledger sum − spent).</p></div>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>Not measured yet: no Wasm size or timing of this crate is recorded.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>A stale Stripe answer.</strong> The crate trusts what Stripe's API and events say.</li>
+<li><strong>The bytes of "your own" call.</strong> If your code passes a body that a browser sent, a forged body can credit units.</li>
+<li><strong>An unreadable top-up session gets 5xx</strong>, and Stripe retries until it stops. Watch the rate of <code>Retry</code> answers.</li>
+<li><strong>Storage grows.</strong> Refund and dispute rows of every payment on the Stripe account are kept for good. The rows are small.</li>
+<li><strong>Operator work.</strong> A charge or dispute shape the crate cannot read holds the credit. A person must check it in Stripe and release it.</li>
+<li><strong>An operator's close stands until Stripe speaks.</strong> If no readable event ever comes, a wrong close by the operator is final.</li>
+<li><strong>A lost dispute stays a review row</strong> for good. Mark it handled in your own table.</li>
+<li><strong>A negative balance.</strong> A refund or a lost dispute after the credits were spent can take the balance below zero. You decide what that means.</li>
+<li><strong>PostgreSQL is not supported.</strong></li>
+</ol>

@@ -1,0 +1,56 @@
+<!-- title: subscription-payments: Stripe subscriptions with one access rule
+description: Checkout for one monthly price, the customer and billing-portal requests and the webhook lifecycle for Rust and Cloudflare Workers: decide on a fresh lookup, one access rule, D1 and SQLite. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Payments</p>
+<h1>subscription-payments <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">Checkout for one monthly price, the customer and billing-portal requests, and the webhook lifecycle. Every decision uses a fresh answer of Stripe, and one rule says who has access.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>It is pure (no HTTP, no database dependency) and builds for <code>wasm32-unknown-unknown</code>. It pins Stripe API version <code>2026-08-26.dahlia</code>. D1 and SQLite are supported; PostgreSQL is not supported in this release.</p>
+<ul class="d-list">
+<li><strong>Verify before anything.</strong> <code>verify_subscription_event</code> checks the signature and the ownership marker without the database. The host never parses an unverified body.</li>
+<li><strong>Fresh state only.</strong> <code>decide_lifecycle</code> takes a <code>FetchedSubscription</code>, made only from Stripe's answer to the host's own <code>GET /v1/subscriptions/{id}</code>. The event's snapshot is never stored.</li>
+<li><strong>Cancellation is final.</strong> A terminal status (<code>canceled</code>, <code>incomplete_expired</code>) always applies and is never overwritten. A stale or repeated event cannot restore access.</li>
+<li><strong>Ordered by facts, never by a clock.</strong> Each row has a <code>revision</code>, read before the fetch; the types allow no other order with the crate's own lookup request. If nothing decides, the row is <code>unsettled</code> and <code>access</code> answers <code>RefreshFirst</code>, never <code>Denied</code>.</li>
+<li><strong>A refresh always ends.</strong> <code>decide_refresh</code> gives <code>Apply</code> or <code>Hold</code> for every 2xx answer; an error answer writes nothing.</li>
+<li><strong>One access rule.</strong> <code>access(rows, now, grace, PastDuePolicy)</code>: <code>active</code> and <code>trialing</code> grant; <code>past_due</code> grants only inside the owner's window, 7 days by default (or <code>Deny</code>; at most 31 days).</li>
+<li><strong>Requests and trials.</strong> Return URLs are paths on the configured origin, with stable idempotency keys. A trial is offered only if the user flag, every local row and the whole customer history show no trial.</li>
+</ul>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<p>In Stripe, add a webhook endpoint with API version <code>2026-08-26.dahlia</code> for the five <code>customer.subscription.*</code> events: not the top-up endpoint. In the customer portal, do not allow quantity changes, and allow only the prices of <code>known_prices</code>. Then, in short:</p>
+<ol class="d-steps">
+<li><strong>Schema.</strong> Put <code>sql::SCHEMA</code> in a D1 migration.</li>
+<li><strong>Customer.</strong> <code>plan_customer(…)</code>; for <code>Create(req)</code>, send it, then <code>sql::insert_customer(…)</code>.</li>
+<li><strong>Checkout.</strong> Read the customer's whole subscription history, then <code>plan_checkout(…)</code> with an attempt id that never repeats. Store the attempt, then send it.</li>
+<li><strong>Webhook.</strong> <code>verify_subscription_event(…)</code>; run <code>sql::select_customer(…)</code> before the fetch; send <code>subscription_lookup_request(binding)</code>; parse it with <code>parse_subscription_from_own_stripe_call(…)</code>; then <code>decide_lifecycle(…)</code>. <code>Apply(batch)</code> is one <code>db.batch</code>.</li>
+<li><strong>Access.</strong> On each request, <code>access(&amp;rows, now, grace, PastDuePolicy::default())</code>. On <code>RefreshFirst</code>, fetch and <code>decide_refresh(…)</code>, then check again, once. If the refresh fails, show a temporary error, not a denial.</li>
+<li><strong>Portal.</strong> <code>portal_request(PortalRequest { … })</code>.</li>
+<li><strong>Prune.</strong> Once a day, <code>sql::prune_subscriptions(…)</code>.</li>
+<li><strong>Monitor.</strong> Alert on the rate of <code>Retry</code> answers: a revoked API key makes every subscription event fail.</li>
+</ol>
+<figure class="code" aria-label="The access check">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">step 5, a sketch</span></div>
+<pre><code><span class="k">let</span> rows = <span class="c">/* run sql::select_user_subscriptions(user) */</span>;
+<span class="k">match</span> access(&amp;rows, now, grace, PastDuePolicy::default()) {
+    <span class="c">// Granted or Denied: answer from the stored rows.</span>
+    <span class="c">// RefreshFirst: fetch from Stripe, decide_refresh, run its batch, check once more.</span>
+}</code></pre>
+</figure>
+<div class="callout"><strong>Pass only your own call's answer.</strong><p>The lookup parser cannot prove where its bytes came from. Pass the status and body that your own HTTPS call for <code>pending.request()</code> received, never the event's <code>data.object</code>.</p></div>
+<p>The full steps, the order of reads and the access rule are in the <a href="{{repo}}/blob/main/crates/subscription-payments/README.md">README</a>.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>Not measured yet: no Wasm size or timing of this crate is recorded.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>A stale Stripe answer.</strong> An answer of Stripe's API that is itself out of date is not modelled.</li>
+<li><strong>An extra Stripe call.</strong> When two changes of one period cross, the next access check makes one Stripe call to settle the row.</li>
+<li><strong>The grace window is late by the delivery delay.</strong> It starts when your database stores the failure, not when the card failed.</li>
+<li><strong>A held row is judged as stored.</strong> A row that was unsettled can grant on its stale state until its stored period ends. Alert on held rows.</li>
+<li><strong>A lost recovery costs up to a day.</strong> Refresh on a support request ("I paid").</li>
+<li><strong>A failed refresh is retried by you.</strong> Without a throttle of your own, an outage of Stripe costs one call per access check.</li>
+<li><strong>Two clocks.</strong> A fixed, replayed or skewed <code>now</code> moves the grace window and the recheck.</li>
+<li><strong>The bytes of "your own" call.</strong> Send the lookup only after the binding was read, and pass only its own answer.</li>
+<li><strong>PostgreSQL is not supported.</strong></li>
+</ol>

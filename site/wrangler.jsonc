@@ -1,0 +1,20 @@
+// The site of mobayilo-backend-kit: a Worker with static assets only (no Worker code).
+// Build first (python3 build.py), then deploy from this folder: npx wrangler deploy
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mobayilo-backend-kit-site",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": "./dist",
+    // dist/404.html for every path that has no file, with status 404.
+    "not_found_handling": "404-page",
+    // /crates/x answers 307 to /crates/x/, which serves crates/x/index.html.
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [
+    { "pattern": "kit.mobayilo.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

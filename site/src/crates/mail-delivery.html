@@ -1,0 +1,46 @@
+<!-- title: mail-delivery: transactional email over HTTP for Rust and Cloudflare Workers
+description: Prepares one email request for the ZeptoMail HTTP API or a loopback Mailpit and classifies the answer; your app sends it with its own HTTP client. Never SMTP. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Messaging</p>
+<h1>mail-delivery <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">One transactional email over HTTP, never SMTP: the ZeptoMail HTTP API in production, a local Mailpit in development. The crate prepares the request and reads the answer; your app sends it.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>The crate does no I/O by default. The transport port has three steps:</p>
+<ol class="d-steps">
+<li><strong><code>MailTransport::prepare(&amp;message)</code></strong> checks the message and returns a <code>PreparedRequest</code>: URL, headers and a bounded JSON body.</li>
+<li><strong>Your host sends that <code>POST</code></strong> with its own client: a Worker <code>fetch</code>, the <code>native</code> feature, or a test fake.</li>
+<li><strong><code>PreparedRequest::classify(status, content_length, body)</code></strong> returns <code>Accepted</code> (with the provider id), <code>Rejected</code> (HTTP status only) or <code>Unknown</code> (with a reason). <code>Unknown</code> is not safe to resend.</li>
+</ol>
+<ul class="d-list">
+<li><strong>A selection rule that fails closed.</strong> Your code declares <code>Deployment::Production</code> or <code>Development</code>. In production <code>MAILPIT_ENABLED=true</code> is an error. ZeptoMail when <code>ZEPTOMAIL_SEND_MAIL_TOKEN</code> is set; else Mailpit only with the switch and a URL; else <code>NotConfigured</code>, so mail is never dropped in silence. An invalid setting never falls through to the next provider.</li>
+<li><strong>Endpoints on an allowlist.</strong> <code>https</code> and a plain path; <code>http</code> only on a loopback host. Mailpit accepts only a loopback base URL.</li>
+<li><strong>No secret in output.</strong> The token has no <code>Display</code>; <code>Message</code> and <code>PreparedRequest</code> have no <code>Debug</code>; errors name the field, never the value. Open and click tracking are off.</li>
+<li><strong>Bounded sizes.</strong> Message, request and response are at most 16 KiB.</li>
+</ul>
+<p>Default features build for <code>wasm32-unknown-unknown</code> with no Workers dependency. The <code>native</code> feature adds <code>NativeTransport</code> (reqwest with rustls). Reply-to and a sender name (<code>EMAIL_FROM_NAME</code>) are on <code>main</code>, not in {{tag}}.</p>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<p>Settings: <code>ZEPTOMAIL_SEND_MAIL_TOKEN</code> (a secret), <code>EMAIL_FROM</code> (a sender verified in ZeptoMail), and for development <code>MAILPIT_URL</code> with <code>MAILPIT_ENABLED=true</code>. In a Worker:</p>
+<figure class="code" aria-label="Send one email from a Worker">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">a Worker, abridged from the README</span></div>
+<pre><code><span class="k">let</span> var = |name: &amp;str| env.secret(name).or_else(|_| env.var(name)).ok().map(|v| v.to_string());
+<span class="k">let</span> transport = MailTransport::from_vars(var, <span class="s">"my-app"</span>, Deployment::Production)?;
+<span class="k">let</span> request = transport.prepare(message)?;
+<span class="c">// POST request.body() to request.endpoint() with request.headers(),
+// RequestRedirect::Manual: a redirect must never carry the token.</span>
+<span class="k">let</span> outcome = request.classify(status, length, &amp;body);</code></pre>
+</figure>
+<div class="callout"><strong>Never resend after <code>Unknown</code>.</strong><p>After a timeout or an unclear answer the provider may have sent the email. Keep a durable record of each message id. A resend can deliver it twice; no resend can lose it.</p></div>
+<p>The host keeps the token in a secret store, declares the <code>Deployment</code> in code, lowercases and trims the recipient, and never logs a <code>PreparedRequest</code>. The native example and the full Worker code are in the <a href="{{repo}}/blob/main/crates/mail-delivery/README.md">README</a>.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The crate adds {{wasm:mail-delivery}} to a Worker's Wasm (<code>examples/worker-starter</code>, local, 2026-12-22). Selection, <code>prepare</code> and <code>classify</code> of one sign-in email are part of the {{us_sign_in}} of <code>POST /sign-in</code> as Wasm on V8. A measurement on a deployed Worker is still open.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong><code>Unknown</code> is not safe to resend.</strong> After a timeout or an unclear answer the email may be sent. A resend can deliver it twice; no resend can lose it.</li>
+<li><strong>No idempotency key.</strong> <code>client_reference</code> correlates; ZeptoMail does not deduplicate on it.</li>
+<li><strong>A reply-to mailbox is not verified.</strong> A contact form that sets the visitor's address lets anyone choose where a reply goes. Do not send a reply automatically.</li>
+<li><strong>The sender name is shown as it is given.</strong> Look-alike characters, <code>&lt;</code>, <code>&gt;</code>, <code>@</code>, commas and quotes are not refused. Choose the name in your configuration; never take it from user input.</li>
+<li><strong>The token stays in memory</strong> as a plain <code>String</code>.</li>
+</ol>

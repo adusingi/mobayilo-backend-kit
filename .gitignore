@@ -8,3 +8,6 @@ build/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+
+# site: build output of site/build.py
+site/dist/
