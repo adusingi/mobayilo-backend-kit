@@ -187,4 +187,20 @@ r=$(request n GET /missing)
 check "not-found page Referrer-Policy" strict-origin "$(referrer_policy)"
 check "no mail provider: no pending cookie" no "$(grep -q '__Host-sign-in-pending' "$WORK/jars/n" 2>/dev/null && echo yes || echo no)"
 
+# --- 8. a database without migration 0002: the send limit fails, loudly -------------
+# Review 20, M1: a Worker of 0.3.0 on the schema of 0.2.0 (migration forgotten, or the
+# Worker deployed first). Every send fails in the limiter; the user gets the 503 page,
+# not "check your email", and the log has one line without values.
+stop_worker
+CI=true npx wrangler d1 execute DB --local --persist-to "$WORK/state-0001" \
+  --file migrations/0001_passwordless_auth.sql > "$WORK/migrate-0001.log" 2>&1
+write_vars "$WORK/vars-0001" yes
+start_worker "$WORK/vars-0001" "$WORK/state-0001"
+r=$(post old /sign-in email=reader.old@example.com)
+check "schema of 0.2.0: sign-in gives the 503 page" 503 "$(status "$r")"
+check "schema of 0.2.0: no pending cookie" no "$(grep -q '__Host-sign-in-pending' "$WORK/jars/old" 2>/dev/null && echo yes || echo no)"
+sleep 1
+check "schema of 0.2.0: one log line" 1 "$(grep -c 'send limit: storage failed' "$WORK/wrangler-vars-0001.log" || true)"
+check "schema of 0.2.0: the log line has no address" 0 "$(grep -c 'reader.old' "$WORK/wrangler-vars-0001.log" || true)"
+
 echo "All $PASS checks passed. Request times: $TIMES"

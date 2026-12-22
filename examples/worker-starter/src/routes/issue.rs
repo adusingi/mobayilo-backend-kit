@@ -10,7 +10,7 @@ use crate::{http, pages};
 use mail_delivery::DeliveryOutcome;
 use passwordless_auth::sql::{self, SendSubject};
 use passwordless_auth::{
-    ChallengePolicy, PENDING_COOKIE, SendDecision, SendLimits, issue, session_digest,
+    ChallengePolicy, PENDING_COOKIE, SendDecision, SendLimits, SendRefusal, issue, session_digest,
 };
 use rate_limit::{ClientKey, NetworkKey};
 use worker::{Request, Response, Result};
@@ -87,7 +87,15 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     let delivery = match new.decide(stored.as_deref().map_err(|_| ())) {
         SendDecision::Send(delivery) => delivery,
         // A limit is reached: send nothing, show the same neutral page.
-        SendDecision::Refuse(_) => return redirect("/sign-in/code"),
+        SendDecision::Refuse(SendRefusal::LimitReached) => return redirect("/sign-in/code"),
+        // The limiter failed (storage error, or an unexpected result; for example
+        // migration 0002 not applied). It does not depend on the address, so the
+        // 503 page shows nothing about an account; the log line has no value.
+        SendDecision::Refuse(SendRefusal::LimiterUnavailable) => {
+            worker::console_error!("send limit: storage failed");
+            let text = "Email is unavailable. Try again in a few minutes.";
+            return page(503, pages::notice(brand, "Email unavailable", text), None);
+        }
     };
     let record = delivery.record();
     let link = format!(
