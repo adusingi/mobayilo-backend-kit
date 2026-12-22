@@ -13,6 +13,7 @@ use serde_json::value::RawValue;
 use crate::binding::{Access, Effects, Rest};
 use crate::error::ToolError;
 use crate::schema::root_schema;
+use crate::text::cut;
 
 /// A tool call in progress: a boxed, single-threaded future (a Worker runs on
 /// one thread) of the output JSON, serialized once in struct field order.
@@ -175,7 +176,7 @@ fn parse_erased<B: ?Sized, T: Tool<B>>(input: Value) -> Result<(), String> {
 fn call_erased<B: ?Sized, T: Tool<B>>(backend: &B, input: Value) -> ToolFuture<'_> {
     Box::pin(async move {
         let input: T::Input = serde_json::from_value(input)
-            .map_err(|e| ToolError::invalid(format!("Invalid input: {e}")))?;
+            .map_err(|e| ToolError::invalid(format!("Invalid input: {}", cut(&e.to_string()))))?;
         let output = T::call(backend, input).await?;
         serde_json::value::to_raw_value(&output).map_err(|_| ToolError::internal())
     })

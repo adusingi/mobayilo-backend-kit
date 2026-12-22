@@ -19,6 +19,7 @@ use crate::http::{
     Admission, Answer, Context, Interface, Report, Request, Response, SURFACE_HEADER,
 };
 use crate::registry::Registry;
+use crate::text::cut;
 
 /// `{ "success": false, "error": { "code", "message" } }`, in this order.
 #[derive(Serialize)]
@@ -111,7 +112,8 @@ pub(crate) async fn handle<B: ?Sized>(
         Route::NotFound => {
             let err = ToolError::not_found(format!(
                 "No API route at {}; see {}",
-                req.path, registry.service.paths.openapi
+                cut(&req.path),
+                registry.service.paths.openapi
             ));
             let res = match cx.admission {
                 Admission::RateLimited { .. } => refusal(cx.admission).map(|(_, res)| res),

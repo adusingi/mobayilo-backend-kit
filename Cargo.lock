@@ -7,9 +7,11 @@ name = "agent-surface"
 version = "0.1.0"
 dependencies = [
  "agent-surface",
+ "api-tokens",
  "base64 0.23.1",
  "form_urlencoded",
  "percent-encoding",
+ "rate-limit",
  "schemars",
  "serde",
  "serde_json",

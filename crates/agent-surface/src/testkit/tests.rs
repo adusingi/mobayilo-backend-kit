@@ -152,3 +152,54 @@ fn an_invalid_example_fails() {
     );
     assert_eq!(found.len(), 2, "{found:?}");
 }
+
+/// Review 19b L8: the output schema of every view and the UTCP call
+/// template are compared with the registry.
+#[test]
+fn a_view_with_another_output_schema_fails() {
+    let mut d = docs();
+    let ok = &mut d.openapi["paths"]["/api/v1/items"]["get"]["responses"]["200"];
+    ok["content"]["application/json"]["schema"]["properties"]["data"] = json!({ "type": "string" });
+    assert_eq!(
+        problems(&d),
+        ["list_items: the OpenAPI output schema differs"]
+    );
+
+    let mut d = docs();
+    let created = &mut d.openapi["paths"]["/api/v1/items"]["post"]["responses"]["201"];
+    created["content"]["application/json"]["schema"]["properties"]["data"] =
+        json!({ "type": "object" });
+    assert_eq!(
+        problems(&d),
+        ["save_item: the OpenAPI output schema differs"]
+    );
+
+    let mut d = docs();
+    d.mcp[2]["outputSchema"] = json!({ "type": "object" });
+    assert_eq!(problems(&d), ["get_item: the MCP output schema differs"]);
+
+    let mut d = docs();
+    d.utcp["tools"][3]["outputs"]["properties"]["data"] = json!({ "type": "object" });
+    assert_eq!(problems(&d), ["list_tags: the UTCP output schema differs"]);
+}
+
+#[test]
+fn a_utcp_template_off_the_rest_binding_fails() {
+    let mut d = docs();
+    d.utcp["tools"][5]["tool_call_template"]["http_method"] = json!("POST");
+    assert_eq!(
+        problems(&d),
+        [
+            "rename_item: the UTCP call is POST https://registry.test/api/v1/items/{id}, not PATCH https://registry.test/api/v1/items/{id}"
+        ]
+    );
+
+    let mut d = docs();
+    d.utcp["tools"][0]["tool_call_template"]["url"] = json!("https://registry.test/api/v1/item");
+    assert_eq!(
+        problems(&d),
+        [
+            "list_items: the UTCP call is GET https://registry.test/api/v1/item, not GET https://registry.test/api/v1/items"
+        ]
+    );
+}

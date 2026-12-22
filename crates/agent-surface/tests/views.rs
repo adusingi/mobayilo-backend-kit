@@ -136,7 +136,7 @@ fn openapi_shape() {
 fn llms_txt_shape() {
     let text = REGISTRY.llms_txt(ORIGIN);
     assert!(text.starts_with("# Catalog\n\n> A catalog of items for agents.\n"));
-    assert!(text.contains("claude mcp add --transport http catalog https://catalog.test/mcp"));
+    assert!(text.contains("claude mcp add --transport http 'catalog' 'https://catalog.test/mcp'"));
     assert!(text.contains("curl -s 'https://catalog.test/api/v1/items?limit=2&tag=tools'"));
     assert!(text.contains("curl -s -X PATCH 'https://catalog.test/api/v1/items/1' -H \"Authorization: Bearer ${CATALOG_TOKEN}\""));
     assert!(text.contains("## Tokens\n\nSome tools need a token: Make one at /tokens."));

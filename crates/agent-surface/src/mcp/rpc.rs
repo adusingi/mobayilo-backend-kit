@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::{Era, PROTOCOL_VERSIONS};
 use crate::http::Response;
+use crate::text::cut;
 
 /// Invalid JSON.
 pub const PARSE_ERROR: i64 = -32700;
@@ -53,6 +54,7 @@ impl RpcError {
 
     /// `-32022` with the versions this server speaks.
     pub fn unsupported_version(requested: &str) -> Self {
+        let requested = cut(requested);
         Self {
             data: Some(json!({ "supported": PROTOCOL_VERSIONS, "requested": requested })),
             ..Self::new(

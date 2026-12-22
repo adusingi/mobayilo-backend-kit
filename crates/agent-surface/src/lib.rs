@@ -7,8 +7,8 @@
 //! product). [`ToolDef::of`] erases the types, and a [`Registry`] holds the
 //! list with the [`Service`] that it belongs to.
 //!
-//! Every interface is a pure function of the registry and the origin of
-//! the request:
+//! Every interface is a pure function of the registry and of the origin
+//! that the host gives with the request ([`Request::origin`]):
 //!
 //! - REST dispatch: path and query parameters or a JSON body, the
 //!   `success` envelope ([`Registry::handle`]).
@@ -37,6 +37,7 @@ mod registry;
 pub mod rest;
 mod schema;
 mod serve;
+mod text;
 mod tool;
 mod views;
 

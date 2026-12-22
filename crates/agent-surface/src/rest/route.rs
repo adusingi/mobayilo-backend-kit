@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::binding::{Method, Param, ParamKind, RestInput};
 use crate::error::{ErrorKind, ToolError};
 use crate::http::MAX_BODY_BYTES;
+use crate::text::cut;
 use crate::tool::ToolDef;
 
 /// Where a request goes.
@@ -75,16 +76,26 @@ fn insert(input: &mut Map<String, Value>, param: &Param, raw: &str) -> Result<()
         ParamKind::Integer => {
             let n: u64 = raw.parse().map_err(|_| {
                 ToolError::invalid(format!(
-                    "{} must be a whole number, got {raw:?}",
-                    param.name
+                    "{} must be a whole number, got {:?}",
+                    param.name,
+                    cut(raw)
                 ))
             })?;
             (param.name, Value::from(n))
         }
-        ParamKind::IdOrSlug => match raw.parse::<u64>() {
-            Ok(n) if raw.bytes().all(|b| b.is_ascii_digit()) => ("id", Value::from(n)),
-            _ => ("slug", Value::String(raw.to_owned())),
-        },
+        ParamKind::IdOrSlug => {
+            // The path names the record: an `id` or `slug` from the body
+            // could name another one.
+            if let Some(key) = ["id", "slug"].into_iter().find(|k| input.contains_key(*k)) {
+                return Err(ToolError::invalid(format!(
+                    "{key} comes from the path; leave id and slug out of the body"
+                )));
+            }
+            match raw.parse::<u64>() {
+                Ok(n) if raw.bytes().all(|b| b.is_ascii_digit()) => ("id", Value::from(n)),
+                _ => ("slug", Value::String(raw.to_owned())),
+            }
+        }
     };
     if input.get(key).is_some_and(|old| old != &value) {
         return Err(ToolError::invalid(format!(
@@ -120,7 +131,7 @@ pub fn build_input<B: ?Sized>(
                 ToolError::new(
                     ErrorKind::InvalidInput,
                     "invalid_json",
-                    format!("Body is not valid JSON: {e}"),
+                    format!("Body is not valid JSON: {}", cut(&e.to_string())),
                 )
             })?;
             let Value::Object(map) = value else {

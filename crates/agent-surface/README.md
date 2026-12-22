@@ -3,7 +3,7 @@ type: Guide
 title: agent-surface
 description: One tool registry, every agent interface — each tool is defined once, and REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt are generated from it.
 tags: [rust, mcp, utcp, a2a, openapi, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:21:53+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:01:00+09:00" }
 ---
 
 # agent-surface
@@ -11,13 +11,13 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:21:53+09:00" 
 A product defines each tool once: a name, a title, a description for agents, a typed
 input and output (serde and `schemars`), a REST binding, who may call it, what it does to
 the world, tags, an example and a handler. Every agent interface is a pure function of
-that list and of the origin of the request:
+that list and of the origin that the host configures:
 
 | View | Where (default path) |
 | --- | --- |
 | REST dispatch, `{ "success": true, "data": … }` envelope | `/api/v1/…` |
 | OpenAPI 3.1 | `/api/v1/openapi.json` |
-| MCP, stateless Streamable HTTP, revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 | `/mcp` |
+| MCP, stateless Streamable HTTP, revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 (no batches, see "Risks you accept") | `/mcp` |
 | UTCP 1.0 manual (HTTP call templates on the REST routes) | `/utcp` |
 | A2A 1.0 agent card (skills = tools) | `/.well-known/agent-card.json` |
 | `llms.txt` | `/llms.txt` |
@@ -68,29 +68,109 @@ registry with six tools is `tests/common/registry.rs`.
 Rules that the views rely on: an input type refuses unknown fields
 (`#[serde(deny_unknown_fields)]`); a body tool with path parameters has an input without
 `$defs` (flat fields); a query or path parameter has the name of its input field
-(`ParamKind::IdOrSlug` fills `id` or `slug`).
+(`ParamKind::IdOrSlug` fills `id` or `slug`). The path alone names the record of an
+`IdOrSlug` route: a body or query that also has `id` or `slug` is a 400.
 
 ## Use it in a Worker with D1
 
 1. **Registry.** Define the tools and the `REGISTRY` static as above, in a crate without
    `worker` types, so that tests and a command line can use it too.
 2. **Test.** Add `agent-surface = { …, features = ["testkit"] }` to `[dev-dependencies]`
-   and one test: `agent_surface::testkit::check(&REGISTRY).unwrap();`. It checks unique
-   names and routes, valid examples (the REST router maps each back to itself),
-   self-contained schemas, and no drift between the views.
+   and one test: `agent_surface::testkit::check(&REGISTRY).unwrap();`. It checks:
+   - names (unique, 1 to 64 of `a-z`, `0-9`, `_`), unique method and path pairs under
+     the API prefix, titles and descriptions, path parameters in their paths;
+   - examples: they parse as the input, and the REST router maps each back to it;
+   - schemas: self-contained objects, every `$ref` resolves, no number format that
+     clients refuse, no `$defs` in a body tool with path parameters;
+   - views: all five list the same tools in the same order; the MCP input schema; the
+     UTCP arguments against the OpenAPI parameters (type, description, required) and
+     the UTCP body against the OpenAPI body; body and path parameters are the input;
+     the output schema in OpenAPI (200, and 201 for `JsonCreated`), MCP and UTCP; the
+     UTCP method and URL against the REST binding; the token rule in UTCP, the card and
+     OpenAPI. It does not check the hints, the examples of parameters and skills, or
+     the text of `llms.txt` beyond one section per tool; the crate's tests do.
 3. **Request.** In the `fetch` handler, refuse a `Content-Length` above
    `MAX_BODY_BYTES` (64 KiB) before you read the body. Build
-   `Request { method: req.inner().method(), origin: url.origin().ascii_serialization(),
-   path: url.path(), query: url.query().unwrap_or(""), headers, body }`. Pass the real
-   method: `req.method()` of the `worker` crate turns an unknown method into `GET`.
-4. **Caller.** Rate-limit the client first (for example a Workers rate limiting binding
-   per IP) and give `Admission::RateLimited { retry_after_secs }` when it is over. Else
-   read `Authorization: Bearer …`: no header is `Admission::Anonymous`; a token that is
-   not valid is `Admission::Unauthorized { challenge }`; a valid token is
-   `Admission::Allowed`. When a token may call only some tools, ask
+   `Request { method: req.inner().method(), origin: ORIGIN.into(), path: url.path(),
+   query: url.query().unwrap_or(""), headers, body }`. `ORIGIN` is the configured public
+   origin of the service (for example `https://catalog.example.com`, from a Worker
+   variable), never a value built from the request URL or its `Host` header: the MCP
+   origin rule against DNS rebinding holds only with a trusted origin, and the views
+   put this origin in their links and commands. Pass the real method: `req.method()`
+   of the `worker` crate turns an unknown method into `GET`.
+4. **Caller.** Rate-limit the client and read its token with `rate-limit` and
+   `api-tokens`, and map the outcome to `Admission`. Give the parse result of
+   `from_headers` to `admit` as it is (see the `rate-limit` README, step 4).
+
+   ```rust
+   use agent_surface::Admission;
+   use api_tokens::sql::{self, ActiveToken};
+   use api_tokens::{PresentedToken, TokenFormat};
+   use rate_limit::{Admitted, ClientKey, Counter, Denied, TokenKey, admit};
+
+   /// The challenge for a token that is malformed, unknown or revoked.
+   const INVALID_TOKEN: &str = "Bearer error=\"invalid_token\"";
+
+   /// The lookup of `admit`: the active token of this app with this digest.
+   async fn find_token(
+       store: &Store,
+       presented: PresentedToken,
+   ) -> Result<Option<(TokenKey, ActiveToken)>, StoreError> {
+       let find = sql::find_active(APP, &presented)?;
+       let Some(row) = store.first_row(&find.statement()).await? else {
+           return Ok(None);
+       };
+       let active = find.accepted(row)?;
+       Ok(Some((TokenKey::new(&active.id().to_string()), active)))
+   }
+
+   /// The caller of one request, from the raw values of its headers: the
+   /// `Admission` for `handle` and, for a token, its row. `Err`: the lookup
+   /// failed; answer 503 yourself.
+   async fn caller(
+       counter: &impl Counter,
+       store: &Store,
+       format: &TokenFormat,
+       address: Option<&str>,
+       authorization: Option<&str>,
+       x_api_key: Option<&str>,
+   ) -> Result<(Admission, Option<ActiveToken>), StoreError> {
+       let client = ClientKey::from_address(address);
+       let presented = format.from_headers(authorization, x_api_key);
+       let admitted = admit(counter, &LEVELS, &client, presented, async |token| {
+           find_token(store, token).await
+       })
+       .await;
+       Ok(match admitted {
+           Ok(Admitted::Anonymous) => (Admission::Anonymous, None),
+           Ok(Admitted::Token(active)) => (Admission::Allowed, Some(active)),
+           Err(Denied::Limited(refusal)) => {
+               let retry_after_secs = refusal.retry_after_secs();
+               (Admission::RateLimited { retry_after_secs }, None)
+           }
+           Err(Denied::UnknownToken) => {
+               let challenge = INVALID_TOKEN.to_owned();
+               (Admission::Unauthorized { challenge }, None)
+           }
+           Err(Denied::Lookup(error)) => return Err(error),
+       })
+   }
+   ```
+
+   `LEVELS` are the levels of step 2 of the `rate-limit` README, and `counter` is its
+   adapter of step 3. `address` is the value of `CF-Connecting-IP`; `authorization` and
+   `x_api_key` are the raw values of `Authorization` and `X-API-Key`. `Store` is the
+   host's D1 adapter, as in the `rate-limit` README. A malformed, unknown or revoked key
+   is a 401 for every tool, public ones too. When a token may call only some tools, ask
    `REGISTRY.target(&request)` for the tool and give `Admission::Forbidden` for the
    others. Read no cookie here: the MCP endpoint answers any browser origin that it
    allows, so a cookie session would let pages act for the user.
+
+   `tests/readme_host` compiles this code against `api-tokens` and `rate-limit` (both
+   dev-dependencies; the crate has no dependency on them) and checks that this block is
+   equal to it. It runs `save_item` through REST and MCP `tools/call` for an anonymous
+   caller, an active key, a revoked key, a malformed key, and a caller over the outer
+   limit and over the token limit.
 5. **Backend.** Build the backend for this request over the `D1Database` binding, with
    what depends on the caller (limits, the owner of a token).
 6. **Dispatch.** `let cx = Context { backend: &backend, admission: &admission,
@@ -100,10 +180,14 @@ Rules that the views rely on: an input type refuses unknown fields
    body) into a `worker::Response`.
 7. **Metrics.** When `answer.report` is `Some`, write it (for example one Analytics
    Engine data point: `call`, `interface`, `outcome`, `client`) with `ctx.wait_until`,
-   so that a failing binding never changes the answer.
+   so that a failing binding never changes the answer. `call`, `interface` and
+   `outcome` come from the registry and the crate. `client` is free text of the caller
+   (printable ASCII, at most 64 bytes): treat it as untrusted, bind it as a parameter
+   in a query (never build a query string from it), and expect any number of distinct
+   values, or keep only the names of a host allowlist of known clients.
 8. **Origins.** `allowed_origins` are extra browser origins for `/mcp` (for example a
-   hosted inspector), from a Worker variable. The own origin and loopback origins are
-   always allowed.
+   hosted inspector), from a Worker variable. The own origin (`Request::origin`, the
+   configured origin of step 3) and loopback origins are always allowed.
 
 ## What the host must do itself
 
@@ -111,14 +195,22 @@ Rules that the views rely on: an input type refuses unknown fields
   counts nothing and trusts the `Admission` that it gets.
 - Refuse a large body before reading it; the crate refuses one above 64 KiB only after
   the host has read it.
-- Pass the real method, the own origin and the raw query string.
+- Pass the real method, the configured public origin (never one from `Host`) and the
+  raw query string.
+- Put a shared cache in front of the documents only if its key holds the host: they
+  are `public, max-age=3600` and their links use `Request::origin`.
 - Check domain rules in the backend: `schemars` limits (`range`, `length`) are in the
   schemas but serde does not enforce them.
 - Serve routes that are not tools (a file download, token introspection) before
   `Registry::handle`; they do not appear in the OpenAPI document.
 - Run OAuth, if MCP clients must get tokens by themselves: the crate only sends the
   `WWW-Authenticate` challenge that `TokenHelp` or `Admission::Unauthorized` gives.
-- Log nothing secret: the crate never sees a token, and a `Report` holds no argument.
+- Log nothing secret. The `Request` holds the `Authorization` header; its `Debug` form
+  shows the header names, the query names and the body length, never a value. The
+  `Debug` form of a `Response` shows the body length only, because a tool output can
+  hold a secret. A `Report` holds no argument. Error messages repeat at most 100
+  characters of the caller's text (then `… [cut]`), and every header value loses its
+  control characters, a challenge of the host included.
 
 ## Move an existing product
 
@@ -160,7 +252,13 @@ URIs: `https://github.com/adusingi/mobayilo-backend-kit/agent-surface/extensions
    OpenAPI.
 5. **Schema limits are hints.** Agents see `minimum`, `maxLength` and so on; only the
    backend enforces them.
-6. **Discovery documents are built on each request** (about 50–65 µs natively for six
+6. **No JSON-RPC batches.** Revision 2025-03-26 says that a server MUST support
+   receiving batches; this server refuses them (400, `-32600`), because a batch would
+   let one counted request run many tool calls past the rate limit and the `target`
+   check. A 2025-03-26 client that sends a batch fails.
+7. **The client name of a report is caller text.** Any MCP caller chooses it (see
+   step 7): it is cleaned and cut, not checked against a list.
+8. **Discovery documents are built on each request** (about 50–65 µs natively for six
    tools, see below). Cache them at the edge if the tool count grows.
 
 ## Conformance

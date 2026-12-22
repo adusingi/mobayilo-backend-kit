@@ -23,8 +23,12 @@ serde_json = { workspace = true, features = ["raw_value"] }
 # views, unique names and paths, valid examples and self-contained schemas.
 testkit = []
 
+# README step 4 is compiled and run against api-tokens and rate-limit
+# (tests/readme_host); the crate itself has no dependency on them.
 [dev-dependencies]
 agent-surface = { path = ".", features = ["testkit"] }
+api-tokens.workspace = true
+rate-limit = { path = "../rate-limit" }
 
 [lints]
 workspace = true

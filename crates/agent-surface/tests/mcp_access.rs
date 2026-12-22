@@ -179,3 +179,20 @@ fn refusals_of_the_host_are_http_errors() {
     // A preflight is never refused.
     assert_eq!(host.call("OPTIONS", "/mcp").response.status, 204);
 }
+
+/// Review 19b G27: the CORS answer depends on `Origin`, so a shared cache
+/// must key on it.
+#[test]
+fn every_mcp_answer_varies_on_origin() {
+    let host = Host::anonymous();
+    for req in [
+        post(PING),
+        post(PING).with_header("origin", "http://localhost:6274"),
+        post("{"),
+        Request::new("OPTIONS", ORIGIN, "/mcp"),
+        Request::new("GET", ORIGIN, "/mcp"),
+    ] {
+        let res = host.send(&req).response;
+        assert_eq!(res.header_value("vary"), Some("Origin"), "{req:?}");
+    }
+}
