@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::Era;
 use super::methods::Fail;
 use super::rpc::{INVALID_PARAMS, INVALID_REQUEST, PARSE_ERROR, RpcError};
+use crate::text::cut;
 
 /// One JSON-RPC message.
 pub(super) enum Message {
@@ -39,8 +40,13 @@ pub(super) fn invalid(id: Option<&Value>, code: i64, message: impl Into<String>)
 
 /// Parse `body` as one JSON-RPC 2.0 message.
 pub(super) fn parse(body: &[u8]) -> Result<Message, Failure> {
-    let body: Value = serde_json::from_slice(body)
-        .map_err(|e| invalid(None, PARSE_ERROR, format!("Parse error: {e}")))?;
+    let body: Value = serde_json::from_slice(body).map_err(|e| {
+        invalid(
+            None,
+            PARSE_ERROR,
+            format!("Parse error: {}", cut(&e.to_string())),
+        )
+    })?;
     let Value::Object(mut msg) = body else {
         let what = if body.is_array() {
             "Batches are not supported; send one JSON-RPC message per POST"

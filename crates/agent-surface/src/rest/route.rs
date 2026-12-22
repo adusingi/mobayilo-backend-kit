@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::binding::{Method, Param, ParamKind, RestInput};
 use crate::error::{ErrorKind, ToolError};
 use crate::http::MAX_BODY_BYTES;
+use crate::text::cut;
 use crate::tool::ToolDef;
 
 /// Where a request goes.
@@ -75,8 +76,9 @@ fn insert(input: &mut Map<String, Value>, param: &Param, raw: &str) -> Result<()
         ParamKind::Integer => {
             let n: u64 = raw.parse().map_err(|_| {
                 ToolError::invalid(format!(
-                    "{} must be a whole number, got {raw:?}",
-                    param.name
+                    "{} must be a whole number, got {:?}",
+                    param.name,
+                    cut(raw)
                 ))
             })?;
             (param.name, Value::from(n))
@@ -129,7 +131,7 @@ pub fn build_input<B: ?Sized>(
                 ToolError::new(
                     ErrorKind::InvalidInput,
                     "invalid_json",
-                    format!("Body is not valid JSON: {e}"),
+                    format!("Body is not valid JSON: {}", cut(&e.to_string())),
                 )
             })?;
             let Value::Object(map) = value else {

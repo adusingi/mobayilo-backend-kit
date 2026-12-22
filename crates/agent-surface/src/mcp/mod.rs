@@ -32,6 +32,7 @@ use crate::http::{
     Admission, Answer, Context, Interface, MAX_BODY_BYTES, Report, Request, Response,
 };
 use crate::registry::Registry;
+use crate::text::cut;
 use envelope::{Failure, Message};
 use methods::{Call, Fail};
 use rpc::RpcError;
@@ -68,7 +69,7 @@ pub(crate) async fn handle<B: ?Sized>(
         && !origin::allowed(req, o, cx.allowed_origins)
     {
         // The spec's MUST: 403, a JSON-RPC error without id, no CORS headers.
-        let err = RpcError::new(INVALID_REQUEST, format!("Origin {o} is not allowed"));
+        let err = RpcError::new(INVALID_REQUEST, format!("Origin {} is not allowed", cut(o)));
         let res = err.into_response(None, Era::Modern);
         return Answer {
             response: Response { status: 403, ..res },

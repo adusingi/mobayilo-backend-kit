@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use super::rpc::{HEADER_MISMATCH, INVALID_PARAMS, RpcError};
 use super::{Era, LEGACY_VERSIONS, MODERN_VERSION};
 use crate::http::Request;
+use crate::text::cut;
 
 pub(super) const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
@@ -62,8 +63,9 @@ pub(super) fn select_era(
             Some(h) => Err(RpcError::new(
                 HEADER_MISMATCH,
                 format!(
-                    "Header mismatch: {name} header value {h:?} does not match body value {:?}",
-                    body.unwrap_or_default()
+                    "Header mismatch: {name} header value {:?} does not match body value {:?}",
+                    cut(&h),
+                    cut(body.unwrap_or_default())
                 ),
             )),
         }

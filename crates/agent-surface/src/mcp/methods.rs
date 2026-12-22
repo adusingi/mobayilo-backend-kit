@@ -11,6 +11,7 @@ use super::{Era, LEGACY_VERSIONS, PROTOCOL_VERSIONS};
 use crate::binding::Access;
 use crate::http::{Admission, Context};
 use crate::registry::Registry;
+use crate::text::cut;
 use crate::tool::ToolDef;
 
 /// How long a client may cache `tools/list` and `server/discover` (1 hour).
@@ -56,7 +57,7 @@ pub(super) async fn call<B: ?Sized>(
         _ => {
             return Err(Fail::Rpc(RpcError::new(
                 METHOD_NOT_FOUND,
-                format!("Method not found: {method}"),
+                format!("Method not found: {}", cut(method)),
             )));
         }
     };
@@ -183,7 +184,7 @@ async fn tools_call<B: ?Sized>(
         let names: Vec<&str> = c.registry.tools.iter().map(|t| t.name).collect();
         RpcError::new(
             INVALID_PARAMS,
-            format!("Unknown tool: {name}. Tools: {}", names.join(", ")),
+            format!("Unknown tool: {}. Tools: {}", cut(name), names.join(", ")),
         )
     })?;
     let arguments = match params.get("arguments") {
