@@ -3,9 +3,9 @@ type: Ticket
 title: "21 — forms: public forms with spam protection"
 description: A crate for contact and feedback forms — fields checked by one definition, a form in accessible HTML, and spam protection in layers that needs no account at another service.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["20"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T01:43:57+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T01:53:27+09:00" }
 ---
 
 # 21 — forms: public forms with spam protection
