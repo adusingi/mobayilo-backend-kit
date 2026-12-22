@@ -1,0 +1,3 @@
+# x-ikarita-format: "1"
+# ikarita writes each file of this folder. Do not edit them by hand.
+* text eol=lf merge=ikarita

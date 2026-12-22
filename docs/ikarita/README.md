@@ -1,0 +1,72 @@
+---
+type: Map
+title: "Map of this repository"
+description: "The map of the architecture of this repository, made from its code by ikarita."
+x-ikarita-format: "1"
+x-ikarita-version: "0.1.0-alpha.16"
+---
+
+# Map of this repository
+
+ikarita writes the files in this folder from the code, at each commit. Do not edit them by hand. To write them again, run `ikarita map`. Each part has a page. This page shows the parts at the top of the repository.
+
+## What the map did not look for
+
+- Rust code inside macro calls
+- Rust relations through a re-export, a glob import or a method call
+- SQL tables
+- UTCP entry points
+- calls over the network with no fixed address or path in the code
+- calls through a trait
+- entry points of frameworks with no pattern
+- outside services and databases that no package of the catalog names
+- services that the code reaches by an address from configuration or a variable
+- tests, examples, benchmarks and build scripts
+- the difference between a read and a write
+- which Rust code a cfg condition or a feature turns off
+
+## Languages that the map cannot read
+
+- Python: 4 files
+- Shell: 3 files
+
+## Descriptions
+
+2 of 114 parts have no description in the code.
+
+The description of a part is its doc comment in the code.
+
+- [JavaScript file `site/static/site.js`](js-app/site/static/site~2ejs.md) · [`site/static/site.js`](../../site/static/site.js)
+- [folder `site/static`](js-app/site/static.md) · [`site/static/site.js`](../../site/static/site.js)
+
+## The top of the repository
+
+The top of the repository has 12 parts and 3 relations.
+
+The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
+
+The rows are the rows of the interactive page. A part is above the parts that it uses, or in the same row, except in a cycle. The data stores and the outside services are in the last rows.
+
+### Row 1
+
+- [crate `agent-surface`](crate/agent-surface.md) · library · One tool registry, every agent interface: REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt, all generated from the same tool definitions. · uses 0, used by 0
+- [crate `api-tokens`](crate/api-tokens.md) · library · API keys with a readable prefix: made from 192 random bits, stored only as a SHA-256 digest, read from the request headers, with the D1 and SQLite storage contract. · uses 0, used by 0
+- [crate `mail-delivery`](crate/mail-delivery.md) · library · Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the response; optional native transport. · uses 1, used by 0
+- [crate `passwordless-auth`](crate/passwordless-auth.md) · library · Passwordless sign-in challenges: a six-digit code and a link token, kept only as keyed digests, compared only on a reserved attempt, with the D1 and SQLite storage contract. · uses 0, used by 0
+- [crate `passwordless-email`](crate/passwordless-email.md) · library · Bounded rendering of the passwordless sign-in email (subject, text, HTML), with no I/O. · uses 0, used by 0
+- [crate `rate-limit`](crate/rate-limit.md) · library · Rate limits per caller with a pluggable counter: the client key from an address, levels for outer, anonymous and token callers, one order of checks, and a refusal with Retry-After. · uses 0, used by 0
+
+### Row 2
+
+- [crate `subscription-payments`](crate/subscription-payments.md) · library · Runtime-neutral Stripe monthly-subscription checkout and lifecycle decisions. · uses 1, used by 0
+- [crate `topup-payments`](crate/topup-payments.md) · library · Runtime-neutral lifecycle contracts for one-time Stripe credit top-ups. · uses 1, used by 0
+- [Node.js program `crates/agent-surface/conformance`](js-app/crates-agent~2dsurface-conformance.md) · The official MCP TypeScript client against the example server of agent-surface. · uses 0, used by 0
+- [website `site`](js-app/site.md) · Deploy tool for the static site in dist/ (built by build.py). · uses 0, used by 0
+
+### Row 3
+
+- [crate `stripe-protocol`](crate/stripe-protocol.md) · library · Runtime-neutral Stripe protocol facts: webhook signature verification, typed events and canonical request encoding. · uses 0, used by 2
+
+### Row 4
+
+- [email service `ZeptoMail`](outside-service/service-zeptomail.md) · Email service. · uses 0, used by 1

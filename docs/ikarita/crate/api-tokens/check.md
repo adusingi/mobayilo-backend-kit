@@ -1,0 +1,40 @@
+---
+type: Part
+title: "module api-tokens::check"
+description: "Checks of the text and numbers that the host binds."
+x-ikarita-format: "1"
+---
+
+[Map](../../README.md) › [crate `api-tokens`](../api-tokens.md) › module `api-tokens::check`
+
+# module `api-tokens::check`
+
+- Kind: module
+- Code: [`crates/api-tokens/src/check.rs`](../../../../crates/api-tokens/src/check.rs)
+
+## What it does
+
+> Checks of the text and numbers that the host binds. Each check refuses
+> instead of changing the value, and no error carries the value.
+
+## Entry points and pages
+
+None.
+
+## Uses
+
+None.
+
+## Used by
+
+- [module `api-tokens::sql`](sql.md) · approximate · 4 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:8`](../../../../crates/api-tokens/src/sql/create.rs#L8)
+
+## Neighbours
+
+```mermaid
+flowchart TB
+  crate__api_tokens__check["module check"]:::this
+  crate__api_tokens__sql["module sql"]
+  crate__api_tokens__sql -.-> crate__api_tokens__check
+  classDef this stroke-width:3px
+```

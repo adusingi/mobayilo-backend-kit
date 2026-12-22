@@ -1,0 +1,33 @@
+# Written by ikarita. When you did not change this file, ikarita writes it again at a new version; else it changes only the line IKARITA_VERSION. It checks that docs/ikarita/ is the map of the code and, after a description template is chosen in ikarita.toml, that each changed part has a description.
+name: ikarita
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ikarita check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IKARITA_VERSION: "0.1.0-alpha.16"
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: ~/.cargo/bin/ikarita
+          key: ikarita-${{ env.IKARITA_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install ikarita
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install ikarita --locked --version "$IKARITA_VERSION"
+      - name: Check the map and the descriptions
+        env:
+          IKARITA_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+          IKARITA_DESCRIPTIONS: ${{ vars.IKARITA_DESCRIPTIONS }}
+        run: ikarita check
