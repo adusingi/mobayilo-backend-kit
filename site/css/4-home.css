@@ -97,7 +97,7 @@
 .pager { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .pager button { width: 40px; height: 40px; border: 1px solid var(--line-bright); border-radius: 10px; background: var(--bg); color: var(--strong); cursor: pointer; }
 .pager button:hover { border-color: var(--muted); background: var(--panel); }
-.count { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 15px; }
+.count { margin-left: auto; color: var(--soft); font-family: var(--mono); font-size: 15px; }
 .count strong { color: var(--strong); }
 /* With the script, one step shows at a time. */
 .deck-on .slide:not(.is-on) { display: none; }

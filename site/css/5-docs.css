@@ -78,6 +78,7 @@
   transition: border-color 0.12s, background-color 0.12s;
 }
 .d-next:hover { border-color: var(--accent); background: var(--panel); }
+.d-next:hover .d-next-label { color: var(--soft); }
 .d-next-label { color: var(--muted); font-size: 14px; }
 .d-next-name { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 20px; font-weight: 700; }
 .d-next:hover .arrow { transform: translateX(3px); }
@@ -85,7 +86,7 @@
 .d-toc ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
 .d-toc li { counter-increment: s; }
 .d-toc a { display: flex; gap: 8px; padding: 5px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: 14px; line-height: 1.35; text-decoration: none; }
-.d-toc a::before { content: counter(s); color: var(--line-bright); font-family: var(--mono); }
+.d-toc a::before { content: counter(s); color: var(--muted); font-family: var(--mono); }
 .d-toc a:hover { color: var(--strong); }
 .d-toc a.is-on { border-left-color: var(--accent); color: var(--strong); font-weight: 600; }
 .d-toc a.is-on::before { color: var(--accent-strong); }

@@ -11,6 +11,7 @@ files at build time, so the site never holds a second copy. The build fails on a
 fact it cannot find, on an unknown {{placeholder}} and on a broken internal link.
 """
 import html
+import os
 import re
 import shutil
 import sys
@@ -95,13 +96,9 @@ def badge(status):
             "planned": '<span class="badge badge-plan">planned</span>'}[status]
 
 
-def has_page(name):
-    return (SRC / "crates" / f"{name}.html").is_file()
-
-
 def crate_href(crate):
     if crate["status"] == "released":
-        return f"/crates/{crate['name']}/" if has_page(crate["name"]) else f"{REPO}/tree/{TAG}/crates/{crate['name']}"
+        return f"/crates/{crate['name']}/"
     if crate["status"] == "progress":
         return f"{REPO}/tree/main/crates/{crate['name']}"
     return None
@@ -207,6 +204,8 @@ def check_catalogue():
     tagged = subprocess.run(["git", "ls-tree", "--name-only", f"{TAG}:crates"], cwd=ROOT,
                             capture_output=True, text=True)
     in_tag = set(tagged.stdout.split()) if tagged.returncode == 0 else None
+    if in_tag is None and os.environ.get("CI"):
+        fail(f"the tag {TAG} is missing: check out with its tags (fetch-depth: 0)")
     for area in AREAS:
         for crate in area["crates"]:
             name, status, exists = crate["name"], crate["status"], (ROOT / "crates" / crate["name"]).is_dir()
@@ -214,6 +213,8 @@ def check_catalogue():
                 fail(f"catalogue.py: {name} is 'planned' but crates/{name} exists")
             if status != "planned" and not exists:
                 fail(f"catalogue.py: {name} is '{status}' but crates/{name} does not exist")
+            if status == "released" and not (SRC / "crates" / f"{name}.html").is_file():
+                fail(f"catalogue.py: {name} is released but src/crates/{name}.html is missing")
             if in_tag is not None and (status == "released") != (name in in_tag):
                 fail(f"catalogue.py: {name} is '{status}', but its presence in the tag {TAG} says otherwise")
 
@@ -239,7 +240,7 @@ def build():
         meta, body = split_meta(read(SRC / source), source)
         (DIST / target).write_text(page(meta, body, values, source), encoding="utf-8")
 
-    pages = [name for name in CRATE_PAGES if has_page(name)]
+    pages = CRATE_PAGES
     for i, name in enumerate(pages):
         where = f"src/crates/{name}.html"
         meta, body = split_meta(read(SRC / "crates" / f"{name}.html"), where)

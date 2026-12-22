@@ -1,4 +1,4 @@
-# The checks of README.md "Checks", and the build of the example Worker.
+# The checks of README.md "Checks", the build of the example Worker and the build of the site.
 # Actions are pinned to a commit; the toolchain comes from rust-toolchain.toml.
 name: CI
 
@@ -105,3 +105,25 @@ jobs:
           raw=$(wc -c < build/index_bg.wasm)
           gz=$(gzip -9 -c build/index_bg.wasm | wc -c)
           echo "index_bg.wasm: ${raw} bytes, ${gz} bytes gzip -9" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  site:
+    name: Site build and link check
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # build.py compares the catalogue with the release tag
+      - name: Build into dist/ and fail on a broken internal link
+        run: python3 build.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - name: Check the Worker config (no deploy, no Cloudflare login)
+        run: npx wrangler deploy --dry-run
