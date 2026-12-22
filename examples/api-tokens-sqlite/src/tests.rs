@@ -8,6 +8,7 @@
 
 mod import;
 mod races;
+mod schema;
 mod scope;
 mod touch;
 
