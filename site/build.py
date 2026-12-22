@@ -54,6 +54,18 @@ def starter_facts():
     return {"e2e": f"{e2e.group(1)} of {e2e.group(2)}", "routes": routes, "sizes": sizes}
 
 
+def review_label(verdicts, path):
+    """A plain label for a review: the released crates its verdict table names, in the
+    order of the catalogue ("passwordless-auth, mail-delivery and passwordless-email").
+    The titles of the review files use internal words (tickets, rounds), so they are
+    not shown on the site."""
+    order = [c["name"] for a in AREAS for c in a["crates"]]
+    names = sorted((c for c in verdicts if c in order), key=order.index)
+    if not names:
+        fail(f"{path.name}: its verdict table names no crate of catalogue.py")
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def reviews():
     """Every independent review (not the records of fixes), with its verdict per crate."""
     found = []
@@ -61,18 +73,11 @@ def reviews():
         if path.stem.endswith("-fixes"):
             continue
         text = read(path)
-        title = re.search(r'^title: "?(.+?)"?$', text, re.M)
         verdicts = {}
         for crate, verdict in re.findall(r"^\| `([a-z-]+)` \| \*\*(.+?)\*\*", text, re.M):
             verdicts.setdefault(crate, verdict.rstrip(". "))
         fixes = path.with_name(path.stem.split("-")[0] + "-fixes.md")
-        name = title.group(1) if title else path.stem
-        # "Security review 12: final …" and "13 — Final …" both become "Final …".
-        name = re.sub(r"^(?:Security review \w+:\s*|\w+ — (?:Security review:\s*)?)", "", name)
-        first = name.split(" ")[0].rstrip(",")
-        if not ((ROOT / "crates" / first).is_dir() or (ROOT / "examples" / first).is_dir()):
-            name = name[:1].upper() + name[1:]  # a crate name such as passwordless-auth stays as written
-        found.append({"id": path.stem.split("-")[0], "file": path.name, "title": name,
+        found.append({"id": path.stem.split("-")[0], "file": path.name, "label": review_label(verdicts, path),
                       "verdicts": verdicts, "fixes": fixes.name if fixes.exists() else None})
     if not found:
         fail("docs/rust-crates/reviews/: no review")
@@ -146,23 +151,23 @@ def review_rows(crate, all_reviews):
         if not verdict:
             continue
         fixes = f' · <a href="{REPO}/blob/main/docs/rust-crates/reviews/{r["fixes"]}">fixes</a>' if r["fixes"] else ""
-        rows.append(f'<tr><td><a href="{REPO}/blob/main/docs/rust-crates/reviews/{r["file"]}">Review {esc(r["id"])}</a>{fixes}</td>'
+        rows.append(f'<tr><td><a href="{REPO}/blob/main/docs/rust-crates/reviews/{r["file"]}">Review {esc(r["id"])}: {esc(r["label"])}</a>{fixes}</td>'
                     f'<td>{esc(verdict)}</td></tr>')
     if not rows:
-        return "<p>No independent review names this crate yet.</p>"
+        return "<p>No review of this crate yet.</p>"
     return ('<div class="table-wrap"><table class="data"><thead><tr><th scope="col">Review</th><th scope="col">Verdict</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
 def review_list(all_reviews):
     return "\n".join(f'<li><a href="{REPO}/blob/main/docs/rust-crates/reviews/{r["file"]}"><span class="rv-id">{esc(r["id"])}</span>'
-                     f'{esc(r["title"])}</a></li>' for r in all_reviews)
+                     f'{esc(r["label"])}</a></li>' for r in all_reviews)
 
 
 def route_table(facts):
     rows = "".join(f"<tr><td><code>{esc(route)}</code> <span class=\"what\">{esc(what)}</span></td><td>{native}</td><td>{wasm}</td></tr>"
                    for route, what, native, wasm in facts["routes"])
-    return ('<table class="data"><thead><tr><th scope="col">Crate work per route</th><th scope="col">Native</th>'
+    return ('<table class="data"><thead><tr><th scope="col">Time in the crates, per route</th><th scope="col">Native</th>'
             f'<th scope="col">Wasm on V8</th></tr></thead><tbody>{rows}</tbody></table>')
 
 
