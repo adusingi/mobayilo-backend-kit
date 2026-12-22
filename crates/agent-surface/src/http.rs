@@ -2,6 +2,8 @@
 //! decision and the usage report. No HTTP library: the host copies its own
 //! request into [`Request`] and its answer out of [`Response`].
 
+use std::fmt;
+
 use serde::Serialize;
 
 /// Largest request body that the crate reads (64 KiB): far above any real
@@ -13,7 +15,11 @@ pub const MAX_BODY_BYTES: usize = 64 * 1024;
 pub const SURFACE_HEADER: &str = "X-Agent-Surface";
 
 /// An HTTP request, as the host received it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` form shows the method, the origin, the path, the header
+/// names, the query parameter names and the body length, never a header
+/// value, a query value or the body: they can hold a token.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Request {
     /// The method, in capitals (`GET`). Pass the real method, not a default.
     pub method: String,
@@ -78,8 +84,36 @@ impl Request {
     }
 }
 
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let headers: Vec<&str> = self.headers.iter().map(|(k, _)| k.as_str()).collect();
+        // A part without `=` is a value too (a bare token), so it is left out.
+        let query: Vec<String> = self
+            .query
+            .split('&')
+            .filter_map(|part| part.split_once('='))
+            .map(|(name, _)| {
+                form_urlencoded::parse(name.as_bytes())
+                    .map(|(k, _)| k)
+                    .collect()
+            })
+            .collect();
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("origin", &self.origin)
+            .field("path", &self.path)
+            .field("query_names", &query)
+            .field("header_names", &headers)
+            .field("body_len", &self.body.len())
+            .finish()
+    }
+}
+
 /// An HTTP response for the host to send as it is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` form shows the status, the headers and the body length,
+/// never the body: a tool output can hold a secret.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Response {
     /// The status.
     pub status: u16,
@@ -130,6 +164,16 @@ impl Response {
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.as_str())
+    }
+}
+
+impl fmt::Debug for Response {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Response")
+            .field("status", &self.status)
+            .field("headers", &self.headers)
+            .field("body_len", &self.body.len())
+            .finish()
     }
 }
 
