@@ -3,7 +3,7 @@ type: Guide
 title: agent-surface
 description: One tool registry, every agent interface — each tool is defined once, and REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt are generated from it.
 tags: [rust, mcp, utcp, a2a, openapi, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:26:40+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:27:49+09:00" }
 ---
 
 # agent-surface
@@ -80,7 +80,8 @@ example puts the `id` or `slug` of the example in the path only.
 2. **Test.** Add `agent-surface = { …, features = ["testkit"] }` to `[dev-dependencies]`
    and one test: `agent_surface::testkit::check(&REGISTRY).unwrap();`. It checks:
    - names (unique, 1 to 64 of `a-z`, `0-9`, `_`), unique method and path pairs under
-     the API prefix, titles and descriptions, path parameters in their paths;
+     the API prefix, titles and descriptions, path parameters in their paths; the token
+     variable is a shell variable name when a tool needs a token;
    - examples: they parse as the input, and the REST router turns the `curl` line of
      `llms.txt` (method, URL and body, as the shell reads them) back into it;
    - schemas: self-contained objects, every `$ref` resolves, no number format that

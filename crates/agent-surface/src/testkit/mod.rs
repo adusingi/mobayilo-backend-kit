@@ -25,6 +25,8 @@ use views::Documents;
 ///
 /// - Names are unique, 1 to 64 characters of `a-z`, `0-9` and `_`; every
 ///   method and path pair is unique; every path is under the API prefix.
+/// - When a tool needs a token, [`TokenHelp::variable`](crate::TokenHelp)
+///   is a shell variable name.
 /// - Every example is a JSON object that parses as the tool input, and the
 ///   REST router turns the `curl` line of `llms.txt` back into the same
 ///   input.
@@ -60,6 +62,13 @@ fn rules<B: ?Sized>(registry: &Registry<B>, problems: &mut Vec<String>) {
     let prefix = format!("{}/", registry.service.paths.api);
     if registry.tools.is_empty() {
         problems.push("the registry has no tool".into());
+    }
+    let variable = registry.service.token.variable;
+    if registry.has_token_tools() && !is_shell_name(variable) {
+        problems.push(format!(
+            "the token variable {variable:?} is not a shell variable name \
+             (a-z, A-Z, 0-9 and _, not a digit first)"
+        ));
     }
     for t in registry.tools {
         let well_formed = (1..=64).contains(&t.name.len())
@@ -111,4 +120,10 @@ fn example<B: ?Sized>(t: &ToolDef<B>, problems: &mut Vec<String>) -> bool {
         problems.push(format!("{}: the example is not a valid input: {e}", t.name));
     }
     true
+}
+
+/// A POSIX shell name: ASCII letters, digits and `_`, not a digit first.
+fn is_shell_name(name: &str) -> bool {
+    name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && name.bytes().next().is_some_and(|b| !b.is_ascii_digit())
 }
