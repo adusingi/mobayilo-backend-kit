@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Ticket 16 resolved: new crate `api-tokens` (prefix and 192 random bits, only the SHA-256 digest stored, header reading, D1 and SQLite contract for create with a limit or replace, find, touch, list, revoke and import) and `examples/api-tokens-sqlite`. CTO review: all gates run again and pass.
+- Ticket 18 resolved: `render_link_only` in `passwordless-email`; reply-to and sender name in `mail-delivery`; the starter sends the link-only email with HTML. CTO review: all gates run again and pass. No real ZeptoMail send yet.
 - Work on `v0.2.0` starts: tickets 15 to 19 opened (agent surface, API tokens, rate limit, mail gaps, review and release). Decision of the owner: the rate-limit counters are in the Cloudflare binding, not in D1 or a Durable Object.
 - Release `v0.1.0`: six crates, D1 and SQLite. Ticket 05 resolved; first CI run on GitHub green. Open after the release: PostgreSQL, CPU time on a deployed Worker, a link-only email template, the e2e script in CI.
 - Ticket 05 worked (not resolved: CI not run on GitHub, no deployed CPU measurement): `examples/worker-starter`, a Rust Worker on D1 with code and link sign-in, session, `/account`, sign-out (everywhere) and mail through mail-delivery; `scripts/e2e.sh` passes 38 of 38 checks under `wrangler dev` with Mailpit. Wasm 678 KB raw, 245 KB gzip; crate work 0.3–12.5 µs per route as Wasm on V8 (`examples/sign-in-bench`). CI workflow written. README fixes: the real method with the `worker` crate, link-only mail, D1 BLOBs.

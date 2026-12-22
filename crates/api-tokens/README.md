@@ -1,0 +1,147 @@
+---
+type: Guide
+title: api-tokens
+description: API keys for Rust and Cloudflare Workers — a readable prefix and 192 random bits, stored only as a SHA-256 digest, read from Authorization Bearer or X-API-Key, with the D1 and SQLite storage contract for create, find, touch, list, revoke and import.
+tags: [rust, auth, api-keys, cloudflare-workers, d1, sqlite]
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:03:06+09:00" }
+---
+
+# api-tokens
+
+API keys for scripts, agents and other programs that call an API for a user. A token
+looks like `app_live_` and 32 base64url characters. The crate is pure (no I/O, no
+database dependency). It makes and checks tokens, reads them from the request headers,
+and gives the exact SQL; the host runs the SQL with its own driver.
+
+It builds for `wasm32-unknown-unknown` (Cloudflare Workers) with no feature flag and
+no C compiler: the crypto is RustCrypto (`sha2`, `subtle`), and the random source is
+`getrandom`, which uses `crypto.getRandomValues` on that target.
+
+## What it guarantees
+
+- **192 random bits.** A new token is the prefix and 24 random bytes in base64url
+  (RFC 4648, section 5, no padding): exactly 32 characters.
+- **Only the digest is stored:** the SHA-256 of the full token text, prefix included,
+  as a 32-byte BLOB. This is safe **only because the token is random**: 192 bits cannot
+  be guessed, so a leaked digest gives nothing. Never store a password or another
+  secret that a person chose this way; it needs a slow, salted hash.
+- **Shape first.** Anything that is not the prefix and exactly 32 base64url characters
+  is refused before a hash or a database lookup. The length is checked first, so a
+  long input costs nothing.
+- **Compare after the lookup.** The digest of the row that the lookup found is compared
+  again with `subtle`, in constant time.
+- **One token per request.** `Authorization: Bearer` and `X-API-Key` are read; two
+  different tokens in one request are refused.
+- **Shown once.** `NewToken` has no `Debug`, `Display`, `Clone` or serialization. Only
+  `NewToken::reveal` gives the text. No error and no `Debug` output holds a token, a
+  digest, a principal or a bound SQL value.
+- **Limits that hold under load.** The limit of active tokens of a principal is counted
+  inside the insert, so requests at the same time cannot pass it. `Replace` revokes the
+  active tokens and inserts the new one in one batch: of two `Replace` calls at the
+  same time, one token stays active.
+- **Revoke is scoped.** A revoke needs the id **and** the principal, so one account
+  cannot revoke the token of another. A revoked token is never found and never touched.
+- **"Last used" costs at most one write an hour** (a host setting, `TouchInterval`), also
+  when requests run at the same time.
+- **Import.** A digest that another system made with the same rule (SHA-256 of the full
+  token text, stored as lower-case hex) is imported with `TokenDigest::from_hex`. A
+  second run changes nothing. The old tokens keep working when their prefix is the
+  prefix of the `TokenFormat`.
+- **`now` must be Unix seconds**; milliseconds are refused (`LATEST_UNIX_SECONDS`).
+
+## Use it in a Worker with D1
+
+D1 has no interactive transaction: each statement or `batch` is one atomic unit, and
+other requests run between units. The contract is built for that. The `sql` module has
+every statement as a constant (numbered parameters `?1`, `?2`, ...) and a builder that
+returns it with its parameters in order. The D1 adapter is the one of
+`passwordless-auth` (README, "Use it in a Worker with D1"), without `Value::Null`:
+`Integer` binds as a JavaScript number (all integers are below 2^53), `Text` as a
+string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of numbers; a
+`Vec<u8>` field read with `serde` accepts it.
+
+1. **Schema.** Put `sql::SCHEMA` in a D1 migration.
+2. **Format.** `let format = TokenFormat::new("app_live_")?;` once per app. Choose a
+   prefix that names the app and the kind of key, so that people and secret scanners can
+   tell a leaked token. Never change it: tokens with another prefix stop working.
+3. **Time.** Every `now` is Unix **seconds**: on a Worker
+   `let now = (js_sys::Date::now() / 1000.0).floor() as i64;`.
+4. **Create** (`POST` of the signed-in owner, after the same-origin and CSRF checks).
+   `let token = format.generate()?;` then
+   `let batch = sql::create(app, principal, &token, name, CreateMode::AtMost(10), now)?;`
+   (or `CreateMode::Replace` for one key per principal) and run `db.batch(batch)` as
+   **one** batch. Take `principal` from the session, never from the form. The last
+   result has one row (`id`): show `token.reveal()` once, with "Copy it now; it is not
+   shown again" and `Cache-Control: no-store`. No row: the limit is reached; show that,
+   and never show the token.
+5. **Check a request.** `let presented = format.from_headers(authorization, x_api_key)?;`
+   with the raw header values. `Err`: 401. `Ok(None)`: no token (use the session, or
+   401). `Ok(Some(p))`: `let find = sql::find_active(app, &p)?;` run `find.statement()`
+   as one statement. No row: 401. One row: `find.accepted(FoundRow { id, principal,
+   digest, last_used_at })?` gives the `ActiveToken`; act for `active.principal()`.
+6. **Touch.** `if let Some(s) = sql::touch(app, &active, TouchInterval::default(), now)?`
+   run `s` as one statement, after the reply or with `ctx.wait_until`. Its failure need
+   not fail the request.
+7. **List.** `sql::list(app, principal)?` returns `id`, `name`, `hint`, `created_at`,
+   `last_used_at`, `revoked_at`, newest first. Show the hint, never a digest.
+8. **Revoke** (`POST`, same-origin and CSRF checks). `sql::revoke(app, principal, id,
+   now)?` with the `id` of the form and the `principal` of the session; one changed row
+   means revoked. `sql::revoke_all(app, principal, now)?` revokes every token, for
+   example when the account is closed or "sign out everywhere".
+9. **Import** (a one-time job). For each old row:
+   `sql::import(app, principal, &TokenDigest::from_hex(hex)?, &format.hint(shown)?,
+   name, created_at)?`, one statement each. `format.hint` takes the prefix and at most 4
+   characters, as the old system showed them (the prefix alone if it kept none). The job
+   can run again: a stored digest changes nothing.
+
+Every refusal of step 5 gives one reply: 401 with `WWW-Authenticate: Bearer
+error="invalid_token"` (RFC 6750) and one neutral message.
+
+`examples/api-tokens-sqlite` runs every statement on real SQLite as separate units, as on
+D1, with interleaved requests: two `Replace` at the same time, creates against the limit,
+revoke against use, touches at the same time, and import twice.
+
+## What the host must do itself
+
+- Authenticate the owner (for example with `passwordless-auth`) before create, list and
+  revoke; check the origin and the CSRF state of each form; take the principal from the
+  session.
+- Run each statement as one unit and each batch as one D1 `batch` (or one SQLite
+  transaction); never split the `Replace` batch.
+- Decide what a token may do (scopes, read or write) and check it on each route. The
+  crate stores no scope.
+- Rate-limit requests per client and per token in front of the Worker. A wrong token
+  costs one lookup.
+- Log no token, no `Authorization` or `X-API-Key` header and no digest.
+- Delete old revoked rows if the table must stay small; the crate never deletes.
+
+## Risks you accept
+
+1. **A request that found its token just before a revoke finishes.** D1 has no lock
+   between the lookup and the work of the request, so a revoke protects the requests that
+   start after it commits.
+2. **A token is a bearer credential** until it is revoked: anyone who holds it acts for
+   its principal, from any client. It has no expiry. Logs, shell history, CI settings and
+   chat expose tokens; the prefix helps secret scanners find them.
+3. **A plain SHA-256 is safe only for random tokens.** An imported digest is as strong
+   as the token that the other system made. The import trusts that it made 192 random
+   bits with the same rule; the crate cannot check it.
+4. **An import can pass the limit.** It inserts without the limit, so a principal can have
+   more active tokens than `CreateMode::AtMost` allows; new tokens are then refused until
+   some are revoked (or a `Replace`).
+5. **A digest is unique in the whole table.** An import of a digest that is already
+   stored for another app or principal changes nothing and moves nothing; the job sees
+   "no row" and must report it.
+6. **The hint shows 24 of the 192 bits.** The rest (168 bits) still cannot be guessed.
+7. **"Last used" is approximate:** within one `TouchInterval`, and from the clock of the
+   Worker.
+
+## Build, test, size
+
+- `cargo test -p api-tokens -p api-tokens-sqlite`
+- `cargo clippy -p api-tokens --lib --target wasm32-unknown-unknown -- -D warnings`
+- Measured 2026-12-22, local, Rust 1.99, release with LTO and `opt-level = 3`, no
+  `wasm-opt`: a `cdylib` that calls every builder is 64 KB raw, 23 KB gzip, against
+  0.3 KB for an empty one. Most of it is the formatting and allocation code of `std`,
+  which a Worker build already has. The size inside a Worker and the CPU time on a
+  deployed Worker are not measured yet.
