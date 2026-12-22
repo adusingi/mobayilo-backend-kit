@@ -3,7 +3,7 @@ type: Guide
 title: agent-surface
 description: One tool registry, every agent interface — each tool is defined once, and REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt are generated from it.
 tags: [rust, mcp, utcp, a2a, openapi, cloudflare-workers]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T12:40:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:01:00+09:00" }
 ---
 
 # agent-surface
@@ -76,28 +76,19 @@ Rules that the views rely on: an input type refuses unknown fields
 1. **Registry.** Define the tools and the `REGISTRY` static as above, in a crate without
    `worker` types, so that tests and a command line can use it too.
 2. **Test.** Add `agent-surface = { …, features = ["testkit"] }` to `[dev-dependencies]`
-   and one test: `agent_surface::testkit::check(&REGISTRY).unwrap();`. It checks the
-   registry data and the views that the crate makes from it:
-   - names: unique, 1 to 64 of `a-z`, `0-9` and `_`; method and path pairs: unique and
-     under the API prefix; titles and descriptions: not empty; each path parameter is
-     in its path;
-   - examples: a JSON object that parses as the input, and that the REST router maps
-     back to the same input;
-   - schemas: input and output are self-contained object schemas, every `$ref`
-     resolves, no number format that agent clients refuse, and a body tool with path
-     parameters has an input without `$defs`;
-   - the views: OpenAPI, MCP `tools/list`, the UTCP manual, the A2A card and
-     `llms.txt` list the same tools in the same order; MCP has the same input schema;
-     the UTCP arguments are the OpenAPI parameters (type, description, required); the
-     UTCP body is the OpenAPI body, and body plus path parameters are the input; every
-     input field has a REST parameter; the output schema is the same in OpenAPI (200,
-     and 201 for `JsonCreated`), MCP and UTCP; the UTCP method and URL are the REST
-     method and path; UTCP, the A2A card and OpenAPI declare the token on the same
-     tools.
-
-   It does not check the hints (`readOnlyHint` and the rest), the parameter examples,
-   the card examples or the text of `llms.txt` beyond one section per tool; the tests of
-   this crate cover them.
+   and one test: `agent_surface::testkit::check(&REGISTRY).unwrap();`. It checks:
+   - names (unique, 1 to 64 of `a-z`, `0-9`, `_`), unique method and path pairs under
+     the API prefix, titles and descriptions, path parameters in their paths;
+   - examples: they parse as the input, and the REST router maps each back to it;
+   - schemas: self-contained objects, every `$ref` resolves, no number format that
+     clients refuse, no `$defs` in a body tool with path parameters;
+   - views: all five list the same tools in the same order; the MCP input schema; the
+     UTCP arguments against the OpenAPI parameters (type, description, required) and
+     the UTCP body against the OpenAPI body; body and path parameters are the input;
+     the output schema in OpenAPI (200, and 201 for `JsonCreated`), MCP and UTCP; the
+     UTCP method and URL against the REST binding; the token rule in UTCP, the card and
+     OpenAPI. It does not check the hints, the examples of parameters and skills, or
+     the text of `llms.txt` beyond one section per tool; the crate's tests do.
 3. **Request.** In the `fetch` handler, refuse a `Content-Length` above
    `MAX_BODY_BYTES` (64 KiB) before you read the body. Build
    `Request { method: req.inner().method(), origin: ORIGIN.into(), path: url.path(),

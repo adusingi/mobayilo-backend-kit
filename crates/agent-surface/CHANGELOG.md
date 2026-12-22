@@ -3,7 +3,7 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:21:53+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T11:02:00+09:00" }
 ---
 
 # Changelog
@@ -27,6 +27,39 @@ surface and made generic over the product backend.
 - `Report` for each tool call and MCP `initialize`: call, interface, outcome, client name.
 - Feature `testkit`: `testkit::check` for drift, unique names and routes, valid
   examples and self-contained schemas.
+
+### Fixed (review 19b)
+
+- MCP reports come from the request that the dispatcher parsed: a repeated
+  `method`, `params` or `name` key can no longer hide a call, and a notification
+  (which runs nothing) gives no report. `Registry::target` reads the same parse and
+  names no tool for a notification.
+- `Request` and `Response` have a hand-written `Debug`: header names, query names and
+  the body length of a request; the status, headers and body length of a response.
+  No header value, query value or body is shown.
+- An `IdOrSlug` route refuses a body or query with `id` or `slug` (400
+  `invalid_request`, "… comes from the path").
+- Every header value loses its control characters (`Response::header`), so a host
+  challenge with CR or LF cannot split a response.
+- Error messages repeat at most 100 characters of caller text (tool names, methods,
+  paths, query values, origins, header values, versions, serde messages), then
+  `… [cut]`.
+- `Mcp-Method` and `Mcp-Name` must match the body whenever they are present, also in
+  the legacy era; a request with two `MCP-Protocol-Version`, `Mcp-Method` or
+  `Mcp-Name` headers is a 400 `-32020`.
+- `llms.txt` single-quotes every shell word of its `curl` and `claude mcp add` lines
+  and percent-encodes path values (unreserved characters stay).
+- `testkit::check` also compares the output schema of OpenAPI, MCP and UTCP with the
+  registry, and the UTCP method and URL with the REST binding.
+
+### Documented (review 19b)
+
+- `Request::origin` must be the configured public origin, never one from `Host`: the
+  DNS-rebinding rule holds only then. README step 3, "What the host must do itself"
+  and the `mcp` module doc say so.
+- README step 4 uses `api-tokens` and `rate-limit`; `tests/readme_host` runs it.
+- Batches stay refused on 2025-03-26 (a "Risk you accept"); the client name of a
+  report is untrusted text; a cache in front of the documents keys on the host.
 
 ### Changed from the source copies
 
