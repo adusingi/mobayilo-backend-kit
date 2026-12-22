@@ -3,7 +3,7 @@ type: Guide
 title: "worker-starter"
 description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
 tags: [rust, cloudflare-workers, d1, auth, mail, example]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T18:08:24+09:00" }
 ---
 
 # worker-starter
@@ -18,7 +18,10 @@ integration test of the crates and the start for a new product: copy this folder
   limit of each client starts again from zero once, as the rows of the current window
   have the old key). Its network is the `NetworkKey` (the IPv6 /48, or the IPv4
   address), for the daily network limit of 0.3.0. When no provider is configured,
-  sign-in is refused and nothing is stored.
+  sign-in is refused and nothing is stored. A reached send limit gives the neutral
+  "check your email" answer; a failed limiter (`SendRefusal::LimiterUnavailable`, for
+  example a database without migration 0002) gives a 503 page and one log line without
+  values.
 - D1 for storage. Migration 0001 is the crate's `sql::SCHEMA` of 0.2.0 (never edited);
   migration 0002 is `sql::MIGRATION_0_3`. The build fails when 0002 and the crate
   differ.
@@ -85,9 +88,14 @@ everywhere (other devices and an open code stop working), the link-only email (t
 email to one address in a day has no code, and its text and HTML never name a code), the
 sender name (`EMAIL_FROM_NAME`), the cron handler, and a Worker without a mail provider
 (sign-in refused with 503, no cookie), and `Referrer-Policy: strict-origin` on error
-pages. Result on 2026-12-22: **45 of 45 checks passed**, with Mailpit v1.31.4 over its
-HTTP API (not a stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`,
-`E2E_MAILPIT_PORT`, `E2E_SMTP_PORT` (see `scripts/serve.sh`).
+pages, and a database without migration 0002 (the send limit fails: 503, no cookie,
+and one log line `send limit: storage failed` without the address). Result on
+2026-12-22: **49 of 49 checks passed**, with Mailpit v1.31.4 over its HTTP API (not a
+stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`, `E2E_MAILPIT_PORT`,
+`E2E_SMTP_PORT` (see `scripts/serve.sh`). The script stops with a clear message when a
+port is already in use or when Mailpit or the Worker ends before it answers. At the end
+it waits (at most 15 s) until each process that it started has ended, so you can start
+the browser test directly after it.
 
 ## Browser test
 
