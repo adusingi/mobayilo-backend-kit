@@ -1,0 +1,33 @@
+<div class="in d-layout">
+<details class="d-menu-small">
+<summary>Crates <span>{{crate}}</span></summary>
+<nav aria-label="Crates (small screens)">{{sidebar}}</nav>
+</details>
+<nav class="d-menu" aria-label="Crates">
+<p class="d-menu-title"><a href="/#areas">Crates by area</a></p>
+<label class="d-filter" hidden><span class="sr-only">Filter the crates</span><input type="search" placeholder="Filter crates" data-filter autocomplete="off"></label>
+{{sidebar}}
+</nav>
+<main id="main" class="d-text">
+{{what}}
+<h2 id="install"><a href="#install">2. Install</a></h2>
+<p>Add the crate from this repository by tag.</p>
+{{install}}
+{{use_it}}
+<h2 id="reviews"><a href="#reviews">6. Security reviews</a></h2>
+<p>Each review is an independent, adversarial attack on the crate, with reproductions. The verdict is the reviewer's words. "Accept after fixes" means: accepted once the named findings are fixed; the fixes are in the CHANGELOG of the crate and in the records of fixes.</p>
+{{reviews}}
+<a class="d-next" href="{{next_href}}"><span class="d-next-label">Next crate</span><span class="d-next-name">{{next_name}} <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+</main>
+<nav class="d-toc" aria-label="On this page">
+<p class="d-toc-title">On this page</p>
+<ol>
+<li><a href="#what">What it does</a></li>
+<li><a href="#install">Install</a></li>
+<li><a href="#use">Use it</a></li>
+<li><a href="#measure">Measurements</a></li>
+<li><a href="#risks">Risks you accept</a></li>
+<li><a href="#reviews">Security reviews</a></li>
+</ol>
+</nav>
+</div>

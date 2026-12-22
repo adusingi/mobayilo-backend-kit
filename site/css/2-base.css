@@ -1,0 +1,165 @@
+/* The base of each page: the reset, the text, the name and the mark, a command
+   with its Copy button, the status badges, the code windows and the tables. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 24px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+h1, h2, h3, p, ol, ul, figure, dl, dd { margin: 0; }
+h1, h2, h3 { color: var(--strong); text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+
+a { color: var(--accent-strong); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+
+code, kbd, pre { font-family: var(--mono); font-size: 0.94em; }
+:not(pre) > code {
+  padding: 0 0.2em;
+  background: var(--code-bg);
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button { font: inherit; color: inherit; }
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 50;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.skip:focus { top: 12px; }
+
+/* The name and the mark: three blocks. */
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--strong);
+  text-decoration: none;
+}
+.mark { flex-shrink: 0; width: 15px; height: 15px; fill: var(--accent); }
+.name .word {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* A command with its Copy button. The button shows only with the script:
+   without it the command is text that can be selected. */
+.command {
+  display: flex;
+  align-items: stretch;
+  min-height: 52px;
+  overflow: hidden;
+  border: 1px solid var(--line-bright);
+  border-radius: 10px;
+  background: var(--panel);
+  font-family: var(--mono);
+}
+.command code {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  padding: 12px 14px;
+  background: none;
+  color: var(--strong);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.copy {
+  flex-shrink: 0;
+  min-width: 72px;
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid var(--line-bright);
+  background: transparent;
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 14px;
+  cursor: pointer;
+}
+.copy:hover { background: var(--panel-3); color: var(--strong); }
+.copy[data-done] { color: var(--accent-strong); }
+
+/* Status badges: released, in progress, planned. */
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+.badge-rel { border-color: transparent; background: var(--accent-wash); color: var(--accent-strong); }
+.badge-wip { border-color: transparent; background: var(--amber-wash); color: var(--amber); }
+.badge-plan { border-style: dashed; color: var(--muted); }
+
+/* A dark code window with its top bar, as the terminal of the home page. */
+.code { margin: var(--s-3) 0 0; overflow: hidden; border: 1px solid var(--term-edge); border-radius: 10px; background: var(--term); }
+.code-top { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.code pre { margin: 0; padding: 16px 18px; overflow-x: auto; color: var(--soft); font-size: 14px; line-height: 1.6; }
+.code code { padding: 0; background: none; color: inherit; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+.dot + .dot { background: #febc2e; }
+.dot + .dot + .dot { background: #28c840; }
+.code-label, .term-label { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 13px; }
+.k { color: var(--term-key); }
+.s { color: var(--term-string); }
+.c { color: var(--muted); }
+.ok { color: var(--accent); }
+.prompt { color: var(--accent); }
+
+/* A table of facts. It moves sideways in its own frame on a phone. */
+.table-wrap { margin-top: var(--s-3); overflow-x: auto; }
+.data { width: 100%; border-collapse: collapse; font-size: 15px; }
+.data th, .data td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.data th { color: var(--muted); font-size: 13px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.data td:not(:first-child) { font-family: var(--mono); white-space: nowrap; }
+.data .what { display: block; color: var(--muted); font-size: 14px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nw { white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

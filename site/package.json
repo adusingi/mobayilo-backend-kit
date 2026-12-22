@@ -1,0 +1,12 @@
+{
+  "name": "mobayilo-backend-kit-site",
+  "private": true,
+  "description": "Deploy tool for the static site in dist/ (built by build.py).",
+  "scripts": {
+    "build": "python3 build.py",
+    "deploy": "python3 build.py && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.2"
+  }
+}

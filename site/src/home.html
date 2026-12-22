@@ -1,0 +1,145 @@
+<!-- title: backend-kit: backend building blocks in Rust
+description: Rust crates for sign-in by email, email delivery and Stripe payments. Logic only: your app runs the SQL and the requests. Cloudflare Workers and any Rust server; D1 and SQLite. -->
+<main id="main">
+<section class="hero" aria-labelledby="title">
+<div class="in">
+<div>
+<p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Rust crates · {{tag}} · Apache-2.0</p>
+<h1 id="title">Backend <span class="hl">building blocks.</span></h1>
+<p class="subtitle">Your app owns the database and the network.</p>
+<p class="lede">The crates make the decisions — is this code right, did this customer pay — and hand your app the exact SQL and requests to run.</p>
+<p class="lede-note"><span class="nw">Cloudflare Workers and any Rust server.</span> <span class="nw">D1 and SQLite; PostgreSQL is next.</span></p>
+<div class="actions">
+<a class="btn" href="/crates/passwordless-auth/">Get started</a>
+<a class="btn btn-quiet" href="{{repo}}">GitHub</a>
+</div>
+<div class="command hero-command"><code>passwordless-auth = { git = "{{repo}}", tag = "{{tag}}" }</code><button type="button" class="copy" data-copy='passwordless-auth = { git = "{{repo}}", tag = "{{tag}}" }' hidden>Copy</button></div>
+<dl class="facts">
+<div><dt>{{released_count}} crates</dt><dd>released in {{tag}}</dd></div>
+<div><dt>{{review_count}} reviews</dt><dd>independent and public</dd></div>
+<div><dt>{{us_sign_in}}</dt><dd><code>POST /sign-in</code>, Wasm on V8</dd></div>
+</dl>
+</div>
+<div class="hero-art">
+<figure class="term" aria-label="The whole D1 adapter of passwordless-auth">
+<div class="term-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="term-label">src/store.rs</span></div>
+<pre><code><span class="c">// The whole D1 adapter: run what the crate hands you.</span>
+<span class="k">fn</span> prepare(db: &amp;D1Database, statement: &amp;sql::Statement&lt;'_&gt;)
+    -&gt; worker::Result&lt;D1PreparedStatement&gt; {
+    <span class="k">let</span> values: Vec&lt;JsValue&gt; = statement
+        .params().iter()
+        .map(|value| <span class="k">match</span> *value {
+            <span class="c">/* Null, Integer, Text, Blob */</span>
+        })
+        .collect();
+    db.prepare(statement.sql()).bind(&amp;values)
+}</code></pre>
+</figure>
+<figure class="term term-small" aria-label="The end-to-end test of the example Worker">
+<div class="term-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="term-label">examples/worker-starter</span></div>
+<pre><code><span class="prompt">$</span> bash scripts/e2e.sh
+<span class="ok">{{e2e}} checks passed</span></code></pre>
+</figure>
+</div>
+</div>
+</section>
+
+<div class="band" aria-label="In short"><div class="in"><span>logic only</span><span>no I/O</span><span>Cloudflare Workers</span><span>any Rust server</span><span>D1</span><span>SQLite</span><span>Apache-2.0</span></div></div>
+
+<section id="areas" class="section" aria-labelledby="areas-title">
+<div class="in">
+<h2 id="areas-title" class="section-title">Pick an area. Take one crate.</h2>
+<p class="section-lede">Each area holds one or more crates. Add the ones you need; the others never enter your build. The list grows area by area.</p>
+<p class="legend"><span><span class="badge badge-rel">{{tag}}</span> released</span> <span><span class="badge badge-wip">in progress</span> on <code>main</code>, not tagged</span> <span><span class="badge badge-plan">planned</span> not started</span></p>
+<div class="areas">
+{{area_cards}}
+</div>
+</div>
+</section>
+
+<section class="section" aria-labelledby="deck-title">
+<div class="in">
+<h2 id="deck-title" class="section-title">One decision. The exact SQL to run.</h2>
+<div class="deck" data-deck>
+<div class="deck-text">
+<div class="slide" data-slide="0">
+<h3>Run the statement it hands you.</h3>
+<ul class="checks">
+<li><strong>No I/O inside.</strong> Every statement is a constant with numbered parameters, and a builder returns it with its parameters in order.</li>
+<li><strong>One function for D1.</strong> All integers are below 2^53.</li>
+<li><strong>The same SQL on SQLite.</strong> <code>examples/passwordless-sqlite</code> runs every statement as a separate unit, as on D1.</li>
+</ul>
+</div>
+<div class="slide" data-slide="1">
+<h3>Give it the time in seconds.</h3>
+<ul class="checks">
+<li><strong>Unix seconds only.</strong> <code>Date.now()</code> alone is milliseconds.</li>
+<li><strong>Refused, not guessed.</strong> Every builder returns <code>Error::InvalidPolicy</code> for milliseconds.</li>
+</ul>
+</div>
+<div class="slide" data-slide="2">
+<h3>Prove it end to end.</h3>
+<ul class="checks">
+<li><strong>Real Mailpit, local D1.</strong> One cookie jar per browser.</li>
+<li><strong>The hard paths too.</strong> A code from another browser, a cross-site <code>POST</code>, five wrong codes, sign-out everywhere.</li>
+</ul>
+</div>
+<div class="pager" hidden>
+<button type="button" data-step="-1" aria-label="Previous step">&larr;</button>
+<button type="button" data-step="1" aria-label="Next step">&rarr;</button>
+<span class="count" aria-live="polite"><strong>01</strong> / 03</span>
+</div>
+</div>
+<div class="deck-code">
+<figure class="code slide" data-slide="0" aria-label="The D1 adapter">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">src/store.rs</span></div>
+<pre><code><span class="k">fn</span> prepare(db: &amp;D1Database, statement: &amp;sql::Statement&lt;'_&gt;)
+    -&gt; worker::Result&lt;D1PreparedStatement&gt; {
+    <span class="k">let</span> values: Vec&lt;JsValue&gt; = statement.params().iter()
+        .map(|value| <span class="k">match</span> *value {
+            sql::Value::Null =&gt; JsValue::NULL,
+            sql::Value::Integer(n) =&gt; JsValue::from_f64(n <span class="k">as</span> f64),
+            sql::Value::Text(text) =&gt; JsValue::from_str(text),
+            sql::Value::Blob(bytes) =&gt;
+                js_sys::Uint8Array::from(bytes).into(),
+        })
+        .collect();
+    db.prepare(statement.sql()).bind(&amp;values)
+}</code></pre>
+</figure>
+<figure class="code slide" data-slide="1" aria-label="The time in seconds">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">now</span></div>
+<pre><code><span class="c">// Rust on a Worker</span>
+<span class="k">let</span> now = (js_sys::Date::now() / <span class="s">1000.0</span>).floor() <span class="k">as</span> i64;
+
+<span class="c">// JavaScript</span>
+Math.floor(Date.now() / <span class="s">1000</span>)</code></pre>
+</figure>
+<figure class="code slide" data-slide="2" aria-label="The end-to-end test">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">terminal</span></div>
+<pre><code><span class="prompt">$</span> cd examples/worker-starter
+<span class="prompt">$</span> bash scripts/e2e.sh
+<span class="c"># its own Mailpit, wrangler dev, a fresh local D1, a throwaway key</span>
+<span class="ok">{{e2e}} checks passed</span></code></pre>
+</figure>
+</div>
+</div>
+</div>
+</section>
+
+<section id="reviews" class="section" aria-labelledby="reviews-title">
+<div class="in">
+<h2 id="reviews-title" class="section-title">{{review_count}} security reviews. All public.</h2>
+<p class="section-lede">A fresh reviewer attacks each crate, the findings are fixed test-first, and the next reviewer attacks the fixes. Every crate page ends with <strong>Risks you accept</strong>: read it before you ship.</p>
+<ol class="review-list">
+{{review_list}}
+</ol>
+</div>
+</section>
+
+<section class="limits" aria-label="Limits">
+<div class="in">
+<p><strong>Not in the kit yet:</strong> PostgreSQL, a measurement on a deployed Worker, and forms. The numbers on this site are local measurements.</p>
+</div>
+</section>
+</main>

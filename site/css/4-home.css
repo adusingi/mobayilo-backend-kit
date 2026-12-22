@@ -1,0 +1,132 @@
+/* The home page: the hero with its code and terminal windows, the band, the
+   area cards, the stepped code deck, the reviews and the line of limits. */
+
+.hero { padding-block: clamp(48px, 6vw, 80px) clamp(72px, 8vw, 112px); }
+.hero .in {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  gap: var(--s-4) var(--gap);
+  align-items: center;
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--s-3);
+  padding: 2px 12px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.hero h1 {
+  font-size: clamp(2.5rem, 4.6vw, 4rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+}
+.hl { background: linear-gradient(transparent 64%, var(--accent-wash) 64%, var(--accent-wash) 94%, transparent 94%); }
+.subtitle {
+  margin-top: var(--s-2);
+  color: var(--accent-strong);
+  font-size: clamp(20px, 1.8vw, 24px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.lede { max-width: 30em; margin-top: var(--s-2); color: var(--soft); font-size: clamp(18px, 1.5vw, 20px); line-height: 1.55; }
+.lede-note { margin-top: 12px; color: var(--muted); font-size: 16px; line-height: 1.5; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.hero-command { margin-top: var(--s-2); }
+.hero-command code { font-size: 14px; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-top: var(--s-4); }
+.facts dt { color: var(--strong); font-size: 18px; font-weight: 700; }
+.facts dd { color: var(--muted); font-size: 14px; }
+.facts dd code { background: none; padding: 0; color: var(--muted); }
+
+/* The terminal windows of the hero. */
+.hero-art { display: grid; gap: var(--s-2); min-width: 0; }
+.term { margin: 0; overflow: hidden; border: 1px solid var(--term-edge); border-radius: 16px; background: var(--term); }
+.term-top { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.term pre { margin: 0; padding: 20px 22px 22px; overflow-x: auto; color: var(--soft); font-size: 14px; line-height: 1.6; }
+.term code { padding: 0; background: none; color: inherit; }
+.term-small { width: min(100%, 360px); justify-self: end; border-radius: 12px; }
+.term-small pre { padding: 14px 18px 16px; }
+
+/* The band of keywords between two hairlines. */
+.band { border-block: 1px solid var(--line); }
+.band .in { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; padding-block: 18px; color: var(--muted); font-size: 15px; font-weight: 550; }
+.band span + span::before { content: "·"; margin-inline: 18px; color: var(--line-bright); }
+
+/* Sections. */
+.section { padding-top: var(--s-section); }
+.section-title { font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.035em; }
+.section-lede { max-width: 34em; margin-top: var(--s-2); color: var(--soft); font-size: 18px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: var(--s-3); color: var(--muted); font-size: 15px; }
+.legend .badge { margin-right: 4px; }
+.legend code { background: none; padding: 0; color: var(--muted); }
+
+/* Area cards: one card per area, one line per crate. A new area is one card more. */
+.areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--s-3); margin-top: var(--s-4); }
+.area { padding: 26px 24px 24px; border: 1px solid var(--line-bright); border-radius: 10px; background: var(--bg); }
+.area h3 { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+.area-key { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 8px; background: var(--accent-wash); color: var(--accent-strong); font-family: var(--mono); font-size: 15px; font-weight: 700; }
+.area-note { margin-top: 6px; color: var(--muted); font-size: 15px; }
+.area ul { display: grid; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3) 0 0; border-top: 1px solid var(--line); list-style: none; }
+.area li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.area li > a, .area .plain { font-family: var(--mono); font-size: 17px; font-weight: 600; }
+.area li > a { color: var(--strong); text-decoration-color: var(--line-bright); }
+.area li > a:hover { color: var(--accent-strong); text-decoration-color: currentColor; }
+.area .plain { color: var(--muted); }
+.area .line { flex-basis: 100%; color: var(--soft); font-size: 15px; line-height: 1.5; }
+
+/* The deck: text and pager at the left, a code window at the right. */
+.deck { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); margin-top: var(--s-4); overflow: hidden; border: 1px solid var(--line-bright); border-radius: 16px; background: var(--chrome); }
+.deck-text { display: flex; flex-direction: column; gap: var(--s-4); padding: 40px 40px 32px; min-width: 0; }
+.deck-text h3 { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+.checks { display: grid; gap: 12px; margin-top: var(--s-2); padding: 0; list-style: none; color: var(--soft); font-size: 16px; }
+.checks li { position: relative; padding-left: 28px; }
+.checks li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--accent-strong); font-weight: 700; }
+.checks strong { color: var(--strong); font-weight: 650; }
+.deck-code { display: grid; gap: var(--s-2); padding: 24px; background: var(--term); min-width: 0; }
+.deck-code .code { margin: 0; border: 0; border-radius: 0; background: none; }
+.deck-code .code-top { padding-inline: 4px; }
+.deck-code pre { padding-inline: 4px; }
+.pager { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.pager button { width: 40px; height: 40px; border: 1px solid var(--line-bright); border-radius: 10px; background: var(--bg); color: var(--strong); cursor: pointer; }
+.pager button:hover { border-color: var(--muted); background: var(--panel); }
+.count { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 15px; }
+.count strong { color: var(--strong); }
+/* With the script, one step shows at a time. */
+.deck-on .slide:not(.is-on) { display: none; }
+.deck-on .deck-code { align-content: start; }
+
+/* The reviews. */
+.review-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); margin-top: var(--s-4); padding: 0; list-style: none; }
+.review-list a { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 15px; line-height: 1.45; text-decoration: none; }
+.review-list a:hover { color: var(--strong); }
+.rv-id { flex: none; min-width: 3ch; color: var(--accent-strong); font-family: var(--mono); font-weight: 700; }
+
+.limits { padding-block: var(--s-section); }
+.limits p { color: var(--soft); }
+.limits strong { color: var(--strong); font-weight: 650; }
+
+@media (max-width: 860px) {
+  .hero .in, .deck { grid-template-columns: minmax(0, 1fr); }
+  .review-list { grid-template-columns: minmax(0, 1fr); }
+  .term-small { justify-self: start; }
+}
+@media (max-width: 560px) {
+  .hero { padding-block: 40px 64px; }
+  .hero h1 { font-size: 2.5rem; line-height: 1.05; }
+  .lede { font-size: 17.5px; }
+  .actions .btn { flex: 1; }
+  .term pre { padding: 16px; font-size: 13px; }
+  .deck-text { padding: 28px 20px 24px; }
+  .deck-code { padding: 16px 12px; }
+  .deck-code pre { font-size: 13px; }
+  .band .in { font-size: 14px; }
+  .band span + span::before { margin-inline: 10px; }
+}
