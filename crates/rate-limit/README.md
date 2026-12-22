@@ -240,7 +240,7 @@ build that order from `check_client` calls.
    caller with a large prefix gets the limit many times over. The outer level is a limit
    per client, not for the whole app. A limit per `NetworkKey` (/48) bounds such a
    caller, but it also counts every other user of that /48 (see the network limit of
-   `passwordless-auth`, risk 11).
+   `passwordless-auth`, docs/risks.md, risk 11).
 4. **A wrong address is one shared counter.** Without a valid address every request
    counts against `client:unknown`: if the host reads the wrong header, all users share
    one limit and are refused together. Under `wrangler dev` a `CF-Connecting-IP` that the

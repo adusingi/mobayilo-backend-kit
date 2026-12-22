@@ -43,16 +43,47 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T17:18:03+09:00" 
 
 1. **Migrate first.** Add `sql::MIGRATION_0_3` as a new D1 migration (for example
    `migrations/0002_passwordless_auth_0_3.sql`) and apply it before you deploy the
-   Worker of 0.3.0. A Worker of 0.2.0 keeps working on the migrated table; a Worker
-   of 0.3.0 on a table without the column refuses every send (it fails closed).
-   Do not change the migration of 0.2.0.
+   Worker of 0.3.0. Never change the SQL of the migration of 0.2.0: D1 does not run it
+   again on a deployed database, so a column added there never comes, and on a new
+   database `0002` then fails with "duplicate column".
+   - **The wrong order, and what it looks like:** a Worker of 0.3.0 on a table without
+     the column fails every send in the limiter (D1: "no such column:
+     network_digest"), and `decide` gives `SendRefusal::LimiterUnavailable`. A host
+     that answers every refusal with "check your email", as the starter of 0.2.0 does,
+     then tells every user that an email was sent, sends none, and logs nothing. Step 6
+     makes it visible.
+   - **The right order:** a Worker of 0.2.0 keeps working on the migrated table. Its
+     statement names its columns, so its sends get `network_digest = NULL` and count
+     for no network: while old and new Workers both run, the network limit counts
+     only the sends of the new one.
 2. Give the network in the `SendSubject`: with `rate-limit`,
    `NetworkKey::from_address(cf_connecting_ip)` and
-   `network_digest: &keys.limit_subject(app, "network", network.as_str())`.
+   `network_digest: &keys.limit_subject(app, "network", network.as_str())`. **No
+   network** (no trusted client address, for example a native app): pass the client
+   digest as `network_digest`. Never a constant: one constant makes the whole app one
+   network with 200 emails a day.
 3. Optional: `SendLimits::default().with_network_per_day(n)?`.
 4. Set `Referrer-Policy: strict-origin` on every answer of the sign-in paths, and the
    same value in a `<meta name="referrer">` if the pages have one.
-5. Old rows have no network, so for 24 hours after the update the network limit counts
+5. **A copy of the 0.2.0 starter** does not build until you change two things. Add
+   `migrations/0002_passwordless_auth_0_3.sql` with a comment and then exactly
+   `sql::MIGRATION_0_3` (copy it from `examples/worker-starter` of 0.3.0). In
+   `src/store.rs`, replace `MIGRATION` and `MIGRATION_MATCHES_SCHEMA` (the check of
+   `0001` against `sql::SCHEMA`) with the check of `0002`:
+
+   ```rust
+   const MIGRATION: &str = include_str!("../migrations/0002_passwordless_auth_0_3.sql");
+   const MIGRATION_MATCHES_CRATE: () = assert!(ends_with(MIGRATION, sql::MIGRATION_0_3));
+   const _: () = MIGRATION_MATCHES_CRATE;
+   ```
+
+   In `0001` change only the comment (it says that the build checks it), never its SQL.
+6. **Show a failed limiter.** On `SendDecision::Refuse(SendRefusal::LimiterUnavailable)`
+   log one line without values (for example `send limit: storage failed`) and answer
+   with a 503 page ("Email is unavailable. Try again in a few minutes."). It does not
+   depend on the address, so it shows nothing about an account. Keep the neutral
+   answer for `SendRefusal::LimitReached`.
+7. Old rows have no network, so for 24 hours after the update the network limit counts
    only the new sends.
 
 ## 0.2.0 — 2026-12-22
