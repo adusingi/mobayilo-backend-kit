@@ -3,9 +3,9 @@ type: Ticket
 title: "16 — api-tokens: make, check, list and revoke API keys"
 description: A crate for API keys with a readable prefix, stored only as a digest, with the D1 and SQLite storage contract.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-22T10:05:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:07:01+09:00" }
 ---
 
 # 16 — api-tokens: make, check, list and revoke API keys
