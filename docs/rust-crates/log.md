@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-23
+
+- Ticket 21 resolved, not released: the crate `forms` (public forms with spam protection), `examples/forms-sqlite` and a contact page in the starter. Review 21 by a fresh agent: no Critical or High, 4 Medium, 4 Low, all corrected with a test for each guard; the fixes had a check by the CTO session, no second review. CTO review: all gates run again (548 workspace tests, 111 end-to-end and 44 browser checks). Open: the release 0.4.0 needs the yes of the owner.
+
 ## 2026-12-22
 
 - Version 0.3.1 prepared: `mail-delivery` accepts a ZeptoMail token with Base64 padding (`=` or `==` at the end). 0.3.0 and earlier refused such a token, so a deployment sent no email; found in the first test with a real token. With the correction, ZeptoMail accepted a message of a deployed Worker. No second review: the change is one character rule with its tests. Each README names the maintainer and has no `generated` line (decision of the owner). Open: the ZeptoMail documents now name the host `cpaas.zoho.com`; `api.zeptomail.com` still works.

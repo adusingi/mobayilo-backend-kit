@@ -30,6 +30,7 @@ PostgreSQL support is the next work.
 - [`topup-payments`](crates/topup-payments/README.md) — one-time purchases of credit, with refunds and disputes.
 - [`subscription-payments`](crates/subscription-payments/README.md) — subscriptions and the access decision.
 - [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
+- [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service (not released yet).
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, the A2A card and `llms.txt`.
 
 ## Use a crate

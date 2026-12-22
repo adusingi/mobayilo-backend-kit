@@ -1,0 +1,58 @@
+//! The adapter of `rate-limit` over the Cloudflare rate-limit bindings
+//! (rate-limit README, "Use it in a Worker with D1", step 3), and the
+//! minute limit of the contact form.
+
+use rate_limit::{Count, Counter, Key, Level, OnFailure, Period};
+use std::cell::Cell;
+use worker::Env;
+
+/// At most 5 contact posts per client in 60 seconds, counted before the
+/// body is read (binding `RATE_LIMIT_CONTACT` in `wrangler.jsonc`). It
+/// bounds the D1 rows that one address can make the form read. A counter
+/// failure closes the form (`Refuse`, answered 503): the daily limits cost
+/// D1 rows on each post, so the form never runs without this limit.
+pub const CONTACT_MINUTE: Level =
+    Level::new("RATE_LIMIT_CONTACT", 5, Period::Sixty, OnFailure::Refuse);
+
+/// Counts each level with the rate-limit binding of the same name, and
+/// remembers a failure of the counter, so that the page can tell "too
+/// many messages" from "not available" (a `rate_limit::Refusal` is the
+/// same for both).
+pub struct Bindings<'a> {
+    env: &'a Env,
+    failed: Cell<bool>,
+}
+
+impl<'a> Bindings<'a> {
+    /// The bindings of `env`, with no failure yet.
+    pub fn new(env: &'a Env) -> Self {
+        Self {
+            env,
+            failed: Cell::new(false),
+        }
+    }
+
+    /// Whether a count failed (no binding, or an error of the binding).
+    pub fn failed(&self) -> bool {
+        self.failed.get()
+    }
+}
+
+impl Counter for Bindings<'_> {
+    async fn count(&self, level: &Level, key: Key<'_>) -> Count {
+        let Ok(binding) = self.env.rate_limiter(level.name()) else {
+            worker::console_error!("rate limit: no binding {}", level.name());
+            self.failed.set(true);
+            return Count::Failed;
+        };
+        match binding.limit(key.as_str().to_owned()).await {
+            Ok(outcome) if outcome.success => Count::Within,
+            Ok(_) => Count::Over,
+            Err(_) => {
+                worker::console_error!("rate limit: {} failed", level.name());
+                self.failed.set(true);
+                Count::Failed
+            }
+        }
+    }
+}

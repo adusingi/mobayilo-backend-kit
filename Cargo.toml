@@ -9,6 +9,7 @@ exclude = ["examples/worker-starter"]
 members = [
     "crates/agent-surface",
     "crates/api-tokens",
+    "crates/forms",
     "crates/mail-delivery",
     "crates/passwordless-auth",
     "crates/passwordless-email",
@@ -17,6 +18,7 @@ members = [
     "crates/subscription-payments",
     "crates/topup-payments",
     "examples/api-tokens-sqlite",
+    "examples/forms-sqlite",
     "examples/passwordless-sqlite",
     "examples/payments-sqlite",
     "examples/sign-in-bench",
@@ -54,6 +56,8 @@ tokio = "1.55.0"
 url = "2.5.9"
 
 api-tokens = { path = "crates/api-tokens" }
+forms = { path = "crates/forms" }
+mail-delivery = { path = "crates/mail-delivery" }
 passwordless-auth = { path = "crates/passwordless-auth" }
 passwordless-email = { path = "crates/passwordless-email" }
 stripe-protocol = { path = "crates/stripe-protocol" }

@@ -51,14 +51,16 @@ None.
 
 ## Used by
 
-None.
+- [crate `forms`](forms.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/forms/Cargo.toml:18`](../../../crates/forms/Cargo.toml#L18)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
+  crate__forms("crate forms · library")
   crate__mail_delivery("crate mail-delivery · library"):::this
   outside_service__service_zeptomail[/"email service ZeptoMail"/]
+  crate__forms --> crate__mail_delivery
   crate__mail_delivery -.-> outside_service__service_zeptomail
   classDef this stroke-width:3px
 ```

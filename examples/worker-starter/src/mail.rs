@@ -80,6 +80,16 @@ pub async fn send_sign_in(transport: &MailTransport, mail: &SignInMail<'_>) -> D
     }
 }
 
+/// Sends one message that the caller built (the contact form). A request
+/// that cannot be prepared is `Unknown(Network)`: nothing was sent.
+pub async fn send_message(transport: &MailTransport, message: &Message) -> DeliveryOutcome {
+    send(transport, message)
+        .await
+        .unwrap_or(DeliveryOutcome::Unknown {
+            reason: UnknownReason::Network,
+        })
+}
+
 /// The adapter of the mail-delivery README ("Cloudflare Worker"): one
 /// `POST`, no redirect (a redirect must never carry the token elsewhere),
 /// and a bounded answer.
