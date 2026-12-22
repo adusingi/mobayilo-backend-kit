@@ -25,6 +25,11 @@ description: Map, tickets, reviews, decisions and log for the shared backend cra
 * [12 — Sign-in hardening after the third review](tickets/12-auth-hardening.md) - Close findings M1, L1–L4 and the notes of the third-round sign-in review, then freeze the contract for the first release.
 * [13 — Stripe crates hardening after the third review](tickets/13-payments-hardening.md) - Close findings P-M1, P-M2, P-L1–P-L3 and the notes of the third-round payments review, then freeze the contract for the first release.
 * [14 — Final fixes after the acceptance reviews](tickets/14-final-polish.md) - Close finding F1 of the final payments review and the small findings of both final reviews, and complete the "Risks you accept" lists.
+* [15 — agent-surface: one tool registry, every agent interface](tickets/15-agent-surface.md) - A crate where each tool is defined once, with REST, OpenAPI, MCP, UTCP, A2A card and llms.txt generated from it.
+* [16 — api-tokens: make, check, list and revoke API keys](tickets/16-api-tokens.md) - A crate for API keys with a readable prefix, stored only as a digest, with the D1 and SQLite storage contract.
+* [17 — rate-limit: limits per caller with a pluggable counter](tickets/17-rate-limit.md) - A small crate with the rules for anonymous and token callers, the client address and one refusal, with the counter outside the crate.
+* [18 — Link-only email, reply-to and sender name](tickets/18-mail-gaps.md) - Close the known gaps of v0.1.0 in passwordless-email and mail-delivery.
+* [19 — Independent review and release 0.2.0](tickets/19-review-v0-2-0.md) - A fresh agent attacks the new crates, the fixes get a second review, and the owner approves the tag.
 
 ## Reviews
 
