@@ -91,7 +91,7 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/routes/newsletter_unsubscribe.rs` | The unsubscribe page and its `POST` (also the one-click `POST`). |
 | `src/limits.rs` | The counter of `rate-limit` over the rate-limit bindings, and the minute limits of the two forms. |
 | `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
-| `src/contact_store.rs` | The D1 adapter for the statements of `forms::sql`. |
+| `src/form_store.rs` | The D1 adapter for the statements of `forms::sql` (the contact form and the daily limits of the newsletter form). |
 | `src/newsletter_store.rs` | The D1 adapter for the statements of `newsletter::sql`. |
 | `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
 | `src/http.rs`, `src/pages.rs`, `src/newsletter_pages.rs` | Request helpers, security headers, HTML. |

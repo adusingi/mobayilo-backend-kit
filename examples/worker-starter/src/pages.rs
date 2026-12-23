@@ -34,7 +34,7 @@ pub fn layout(brand: &str, title: &str, body: &str, script: &str) -> String {
          <meta name=\"referrer\" content=\"strict-origin\">\
          <title>{title} · {brand}</title><style>\
          body{{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;\
-         color:#142139;line-height:1.5}}h1{{line-height:1.2}}\
+         color:#142139;line-height:1.5}}h1{{line-height:1.2;overflow-wrap:break-word;hyphens:auto}}\
          input,button,select,textarea{{font:inherit;padding:.5rem .75rem}}button{{cursor:pointer}}\
          .big{{font-size:1.5rem;font-weight:600;overflow-wrap:anywhere}}\
          .note{{color:#53657c}}form{{margin:1rem 0}}[hidden]{{display:none!important}}\

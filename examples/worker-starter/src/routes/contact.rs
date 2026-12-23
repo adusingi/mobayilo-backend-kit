@@ -9,7 +9,7 @@ use super::{Ctx, now};
 use crate::http::{header, page};
 use crate::limits::{Bindings, CONTACT_MINUTE};
 use crate::mail::send_message;
-use crate::{contact_store, pages};
+use crate::{form_store, pages};
 use forms::sql::{self, DailyLimits, SendDecision};
 use forms::{Accepted, Entry, Field, Form, Page, Refusal, RequestHeaders, StampPolicy};
 use mail_delivery::DeliveryOutcome;
@@ -143,7 +143,7 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         now(),
     )
     .map_err(|e| e.to_string())?;
-    match contact_store::record(&ctx.db, &record).await {
+    match form_store::record(&ctx.db, &record).await {
         SendDecision::Send => {}
         SendDecision::AlreadySent => return render(ctx, 409, Some(ALREADY), &entry),
         SendDecision::LimitReached => return render(ctx, 429, Some(LIMIT), &entry),

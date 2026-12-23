@@ -41,7 +41,9 @@ async function confirmLink(h, to) {
 async function withScript(browser, h, origin) {
   const address = "browser.news@example.com";
   const { context, page, origins } = await h.profile(browser, "198.18.201.1");
-  await page.goto(`${origin}/contact`); // the page that the newsletter pages must match
+  await page.goto(`${origin}/`); // the start page and the contact page: the same layout rules
+  await layout(page, h, "sign-in");
+  await page.goto(`${origin}/contact`);
   await layout(page, h, "contact-form");
   await page.goto(`${origin}/newsletter`);
   await layout(page, h, "newsletter-form");

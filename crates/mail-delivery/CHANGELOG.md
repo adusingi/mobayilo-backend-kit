@@ -2,10 +2,21 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T09:47:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T14:00:40+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+### Documentation
+
+- The Worker adapter of the README ("Cloudflare Worker") had no time limit: a `fetch`
+  of a Worker waits as long as the provider does, and a send in `ctx.wait_until` is then
+  cancelled after 30 seconds without a log line. The adapter now gives the request and
+  the answer body one `AbortSignal` of 10 seconds, and a stopped send is
+  `Unknown(Timeout)`. A failed read of the body is `Unknown` too, not an empty body. No
+  change of the crate code.
 
 ## 0.4.0 — 2026-12-23
 

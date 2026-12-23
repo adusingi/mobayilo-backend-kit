@@ -272,8 +272,8 @@ newsletter service signs the email; check that it signs these two headers.
 5. **A forwarded email can unsubscribe.** The unsubscribe link is in every newsletter
    email; a person who gets a forwarded copy can use it.
 6. **A stranger can send an unsubscribed person a confirmation email.** At most one in
-   7 days, counted from the emails after the unsubscribe: about 4 in 30 days, 52 in a
-   year. The row stays `unsubscribed` and gets nothing else unless the person confirms.
+   7 days, counted from the emails after the unsubscribe: at most 5 in 30 days (days
+   0, 7, 14, 21 and 28), 53 in a year. The row stays `unsubscribed` and gets nothing else unless the person confirms.
 7. **A stranger chooses the suggested name and the `+tag`.** The confirm page shows the
    name that the newest subscribe typed; a person who confirms without reading keeps it.
    The address of the row is the one of the newest email, also its `+tag`.

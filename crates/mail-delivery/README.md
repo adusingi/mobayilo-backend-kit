@@ -131,7 +131,7 @@ send the token to another host after one wrong setting.
 
 ```rust
 use mail_delivery::{Deployment, DeliveryOutcome, MailTransport, Message, UnknownReason, MAX_RESPONSE_BYTES};
-use worker::{Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
+use worker::{AbortSignal, Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
 
 async fn send(env: &Env, message: &Message) -> worker::Result<DeliveryOutcome> {
     let var = |name: &str| env.secret(name).or_else(|_| env.var(name)).ok().map(|v| v.to_string());
@@ -145,16 +145,28 @@ async fn send(env: &Env, message: &Message) -> worker::Result<DeliveryOutcome> {
     let mut init = RequestInit::new();
     init.with_method(Method::Post).with_headers(headers).with_redirect(RequestRedirect::Manual)
         .with_body(Some(js_sys::Uint8Array::from(request.body()).into()));
-    let Ok(mut response) = Fetch::Request(Request::new_with_init(request.endpoint(), &init)?).send().await
-    else { return Ok(DeliveryOutcome::Unknown { reason: UnknownReason::Network }) };
+    // One time limit for the request and the answer body together.
+    let signal = AbortSignal::from(worker::web_sys::AbortSignal::timeout_with_u32(10_000));
+    let unknown = |signal: &AbortSignal| Ok(DeliveryOutcome::Unknown {
+        reason: if signal.aborted() { UnknownReason::Timeout } else { UnknownReason::Network },
+    });
+    let outgoing = Request::new_with_init(request.endpoint(), &init)?;
+    let Ok(mut response) = Fetch::Request(outgoing).send_with_signal(&signal).await
+    else { return unknown(&signal) };
     let length = response.headers().get("content-length")?.and_then(|v| v.parse::<u64>().ok());
     if length.is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
         return Ok(request.classify(response.status_code(), length, &[]));
     }
-    let body = response.bytes().await.unwrap_or_default();
+    let Ok(body) = response.bytes().await else { return unknown(&signal) };
     Ok(request.classify(response.status_code(), length, &body))
 }
 ```
+
+The `fetch` of a Worker has no time limit of its own. Give it one (`AbortSignal`,
+here 10 seconds): a send in `ctx.wait_until` is cancelled 30 seconds after the answer
+without a trace, and a send before the answer holds the visitor. A send that the limit
+stops is `Unknown(Timeout)`: the provider may still have accepted the message, so log
+it and do not resend it.
 
 Set the token with `wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`. Use
 `RequestRedirect::Manual`: a redirect must never carry the token to another host.

@@ -117,10 +117,16 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         DeliveryOutcome::Accepted { .. } => {
             with_cookies(redirect("/sign-in/code")?, &[delivery.pending_cookie()])
         }
-        // Rejected or unknown: never resend in a loop; the user asks again.
-        _ => {
+        // Never resend in a loop; the user asks again.
+        DeliveryOutcome::Rejected { .. } => {
             let text = "The sign-in email could not be sent. Try again in a few minutes.";
             page(503, pages::notice(brand, "Email unavailable", text), None)
+        }
+        // A timeout or an unclear answer: the email can still arrive.
+        DeliveryOutcome::Unknown { .. } => {
+            let text = "We could not confirm that the sign-in email was sent. If it \
+                arrives, open its link. If it does not arrive, ask for a new one in a few minutes.";
+            page(503, pages::notice(brand, "Email not confirmed", text), None)
         }
     }
 }
