@@ -47,7 +47,8 @@ part with another media type is refused today, so no accepted message changes it
   message without a skill.
 - The rules of `/mcp` hold, with the same code and not a copy: `Admission`, `Access`, the
   origin rule, 64 KiB, no batches, one parse for the dispatcher, the report and `target`. A
-  JSON-RPC message without `id` runs nothing and is `-32600`.
+  JSON-RPC notification (no `id`) runs nothing and gets 202 with no body, as at `/mcp`
+  (JSON-RPC 2.0, 4.1: the server must not reply; corrected after review 25, L4).
 - `A2A-Version`: the header, else the query parameter of the same name. Only major and minor
   count (`1.0.1` is `1.0`). Absent or empty means 0.3, as the standard says. Everything
   except 1.0 is `-32009`, and the message names 1.0.

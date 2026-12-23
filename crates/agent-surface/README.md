@@ -247,12 +247,18 @@ example puts the `id` or `slug` of the example in the path only.
 
 ## Update a host from 0.5.0
 
-The A2A endpoint is on by default at `/a2a`, with the rules of `/mcp`. A host checks:
+The release is 0.6.0: `Paths` has a new field and `Interface` a new variant. The A2A
+endpoint is on by default at `/a2a`, with the rules of `/mcp`; it cannot be turned off.
+A host checks:
 
 - **Router.** Send `/a2a` (`Paths::a2a`) to `Registry::handle`, as `/mcp`. The card now
   lists `/a2a` in `supportedInterfaces`: if the router answers it with its own 404, A2A
   clients fail. A host that refuses a large `Content-Length` before it reads the body
   does so for `/a2a` too.
+- **A host route at `/a2a`.** `Registry::handle` now answers that path before the host
+  does. Move the host route, or set another path: `Paths { a2a: "/agents/a2a",
+  ..Paths::DEFAULT }`. `testkit::check` refuses a path of `Paths` that is used twice or
+  that hides a tool route.
 - **`Paths`.** With `Paths::DEFAULT` or `Paths { …, ..Paths::DEFAULT }` nothing changes.
   A struct literal that names every field must add `a2a`.
 - **`allowed_origins`.** The list now lets these browser origins call `/a2a` too, with
@@ -300,15 +306,17 @@ part, as the `skill-call/v1` card extension says:
 - Identifiers are 128 random bits from the host (`getrandom`; `crypto.getRandomValues` on
   a Worker), made before the tool runs; a failing random source is `-32603` and runs
   nothing. A `contextId` of the client comes back unchanged. There is no timestamp.
-- `GetTask` and `CancelTask` are `-32001`; `ListTasks` is an empty page;
+- `GetTask` and `CancelTask` are `-32001`; `ListTasks` is an empty page, after a check of
+  its filters (`status`, `historyLength`, `pageSize`, an empty `pageToken`: else `-32602`);
   `SendStreamingMessage`, `SubscribeToTask` and `GetExtendedAgentCard` are `-32004`; the
   four push notification methods are `-32003`. A2A errors carry a `google.rpc.ErrorInfo`.
 - The rules of `/mcp` hold, with the same code: the origin rule and `allowed_origins`,
   64 KiB, the `Admission` (401 with `WWW-Authenticate`, 403, 429 with `Retry-After`), and
   a token tool runs only with `Admission::Allowed`. A JSON-RPC result or error is HTTP
-  200; a request without `id` runs nothing and is `-32600`.
+  200; a notification (no `id`) runs nothing and gets 202 with no body, as at `/mcp`.
 - A report for each `SendMessage` that names a skill (`interface: a2a`); none for other
-  methods and for a text message.
+  methods and for a text message. Input that does not fit the tool is `invalid_request`,
+  as at REST and MCP (the JSON-RPC code is `-32602`).
 
 ## The A2A card
 
@@ -345,8 +353,13 @@ ready to send (`{"skill":"get_book","input":{"id":42}}`).
    `-32001`; the task in the answer is final.
 9. **A2A reads integral doubles as integers.** A tool cannot tell `2.0` from `2` in an
    A2A input (REST and MCP read their JSON as it is).
-10. **Discovery documents are built on each request** (about 50–65 µs natively for six
-   tools, see below). Cache them at the edge if the tool count grows.
+10. **Discovery documents are built on each request**: 7–76 µs natively for the six
+   test tools (see below). They grow with the tools: for 50 tools with 30 documented
+   fields each, review 25 measured a card of 382,984 bytes (367,941 of them the
+   `skill-call` input schemas) and an MCP `tools/list` of 388,385 bytes, at 1.5 ms per
+   card natively (release). Each document answer has
+   `cache-control: public, max-age=3600`, so the host can cache it at the edge (with the
+   host in the cache key).
 
 ## Conformance
 
@@ -382,10 +395,16 @@ as doubles (`99.0`); the A2A input now reads exact integer doubles as integers.
 - `cargo test -p agent-surface` (the protocol tests of the source copies, the drift
   check and its mutation tests).
 - `cargo clippy -p agent-surface --lib --target wasm32-unknown-unknown -- -D warnings`
-- Measured 2026-12-22 (before the A2A endpoint; not measured again), local, release
-  with LTO: a `cdylib` with the six-tool test registry and one `handle` call is 597 KB
-  raw, 195 KB gzip as Wasm (serde_json and
-  schemars included). Native time per call: REST `get_item` 5.3 µs, MCP `tools/call`
-  4.6 µs, MCP `tools/list` 64 µs, `/utcp` 57 µs, OpenAPI 46 µs. A measurement on a
-  deployed Worker is still open. The agent card of the example server is 5,811 bytes
-  (1,519 gzip) with the A2A endpoint and the `skill-call` schemas; it was 3,087 bytes.
+- Measured 2026-12-23, local, rustc 1.99.1, release with LTO and one codegen unit, v0.5.0
+  and this version in the same run. A `cdylib` with the six-tool test registry and one
+  `handle` call, as Wasm (`wasm32-unknown-unknown`, no `wasm-opt`): v0.5.0 620,499 bytes
+  (201,563 gzip); now 788,769 bytes (256,604 gzip). Of the 168,270 more bytes, the A2A
+  endpoint with `getrandom` is 103,768 and the exact number parse (`float_roundtrip`)
+  64,502.
+- Native time per call, the same run (v0.5.0 in brackets): REST `get_item` 1.1 µs (1.0),
+  MCP `tools/call` 1.9 µs (1.8), A2A `SendMessage` 7.7 µs; of these, about 3 µs are the
+  four reads of the random source (system calls on macOS; `crypto.getRandomValues` on a
+  Worker). Documents: MCP `tools/list` 61 µs, `/utcp` 76 µs, OpenAPI 58 µs, the card
+  30 µs (16), `llms.txt` 7 µs. A measurement on a deployed Worker is still open.
+- The agent card of the example server is 5,811 bytes (1,519 gzip); in v0.5.0 it was
+  3,087 bytes.
