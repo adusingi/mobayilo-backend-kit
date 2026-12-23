@@ -1,0 +1,76 @@
+<!-- title: newsletter: a newsletter list with confirmation by email, for Rust and Cloudflare Workers
+description: People subscribe, confirm by email (double opt-in) and unsubscribe with one click. The crate keeps the list and writes the confirmation email. It does not send the newsletter. Your app runs the SQL on D1 or SQLite and sends the email. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Messaging</p>
+<h1>newsletter <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">A newsletter list: people subscribe, confirm by email, and unsubscribe. The crate keeps the list and writes the confirmation email. Your app runs the SQL and sends that email. The crate does not send the newsletter.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>A visitor types an email address in a form. Your app sends one email with a link. The address is on the list only after the person opens the link and presses a button. This is called double opt-in. It keeps wrong addresses, and people who never asked, off your list.</p>
+<ul class="d-list">
+<li><strong>One answer for every visitor.</strong> The page shows the same text for a new address and for an address that is already on the list. So a stranger cannot find out who is on your list. Your app shows the answer first and sends the email after it, so the time of the answer does not tell it either.</li>
+<li><strong>One inbox is one subscriber.</strong> <code>ana+news@example.com</code> and <code>ana@example.com</code> are one row. For Gmail, the dots do not count.</li>
+<li><strong>Few confirmation emails.</strong> One inbox gets at most one in 10 minutes and 3 in 24 hours. After an unsubscribe, it gets at most one in 7 days.</li>
+<li><strong>The owner of the inbox decides.</strong> The confirm page shows the name in a field that the person can change, and the sentence that the person agrees to. The table keeps the version of that sentence.</li>
+<li><strong>Opening a link changes nothing.</strong> Mail scanners open links. Only the button of the page changes the list.</li>
+<li><strong>Unsubscribe with one click.</strong> Each person has a signed link that needs no password. It also works for the "Unsubscribe" button of Gmail and other mail apps (RFC 8058).</li>
+<li><strong>An unsubscribe stays.</strong> When somebody types the address again, the person stays unsubscribed until they confirm a new email.</li>
+<li><strong>No secret in a log.</strong> Keys, tokens and the email cannot be printed for debugging. No error carries an address, a name or a token.</li>
+</ul>
+<h3>What it does not do</h3>
+<ul class="d-list">
+<li><strong>It does not send the newsletter.</strong> It gives your app the confirmed addresses and an unsubscribe link for each person. Use a service that permits newsletters. The terms of ZeptoMail do not permit them.</li>
+<li><strong>It does not send the confirmation email.</strong> It writes the email, and your app sends it, for example with <a href="/crates/mail-delivery/">mail-delivery</a>. The ZeptoMail terms do not name this kind of email: ask Zoho before you send it with ZeptoMail.</li>
+<li><strong>It does not read your form or count requests.</strong> Use <a href="/crates/forms/">forms</a> and <a href="/crates/rate-limit/">rate-limit</a> for that.</li>
+</ul>
+<p>The crate does not call the network, a database or the clock. It builds for <code>wasm32-unknown-unknown</code> with no feature flag. The <a href="{{repo}}/blob/main/crates/newsletter/CHANGELOG.md">CHANGELOG</a> lists each change.</p>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<ol class="d-steps">
+<li><strong>Schema.</strong> Put <code>newsletter::sql::SCHEMA</code> in a D1 migration.</li>
+<li><strong>Keys.</strong> <code>NewsletterKeys::new(&amp;master)</code>, with the 32-byte master key of your app.</li>
+<li><strong>Subscribe</strong> (<code>POST</code>). Read the form with <code>forms</code>. Use a minute limit (<code>rate-limit</code>) and a daily limit (<code>forms::sql::record</code>). Then run <code>sql::subscribe</code>, one statement.</li>
+<li><strong>Answer first, then send</strong> the confirmation email, with <code>ctx.wait_until</code> on a Worker.</li>
+<li><strong>The confirm page.</strong> The <code>GET</code> reads with <code>sql::confirm_page</code> and shows a button. The <code>POST</code> of the button runs <code>sql::confirm</code> as one D1 batch.</li>
+<li><strong>The unsubscribe page.</strong> The same pattern, with <code>sql::unsubscribe</code>. Its <code>POST</code> has no same-origin check, because a mail app sends it.</li>
+<li><strong>Each newsletter.</strong> Read the people with <code>sql::confirmed_page</code>. Put <code>unsubscribe_url</code> in the text and <code>unsubscribe_headers</code> in the headers.</li>
+<li><strong>Prune</strong> old rows from a cron trigger with <code>sql::prune</code>.</li>
+</ol>
+<figure class="code" aria-label="A subscribe">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">a subscribe, abridged</span></div>
+<pre><code><span class="c">// After forms, the minute limit and the daily limit:</span>
+<span class="k">let</span> request = Subscription::new(
+    <span class="s">"news"</span>, &amp;email, name.as_deref(), <span class="s">"footer"</span>)?;
+<span class="k">let</span> subscribe = sql::subscribe(&amp;keys, &amp;request, now)?;
+
+<span class="c">// run_one: your driver runs ONE statement and returns its rows.</span>
+<span class="k">let</span> rows = run_one(&amp;subscribe.statement()).await
+    .map(|rows| rows.len()).map_err(|_| ());
+
+<span class="k">match</span> subscribe.decide(rows) {
+    <span class="c">// Build and send the email after the answer.</span>
+    SubscribeDecision::SendConfirmation(token) =&gt; send_later(token),
+    SubscribeDecision::NothingToSend =&gt; {}
+    SubscribeDecision::Unavailable =&gt; <span class="k">return</span> try_again_later(),
+}
+<span class="c">// The same text in both other cases.</span>
+show(SUBSCRIBE_ANSWER)</code></pre>
+</figure>
+<div class="callout"><strong>Never say "you are already subscribed".</strong><p>That text tells a stranger who is on your list. Show <code>SUBSCRIBE_ANSWER</code>: "If this address is not on the list yet, we sent a link to confirm it."</p></div>
+<p>The time is in Unix seconds. Set <code>Referrer-Policy: strict-origin</code> on the pages of the links: with <code>no-referrer</code>, the confirm button does not work in Chromium. The <code>worker-starter</code> example has the working pages, and <code>newsletter-sqlite</code> is a complete host on SQLite. The <a href="{{repo}}/blob/main/crates/newsletter/README.md">README</a> has the full steps and the text to show for each answer.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The newsletter pages of <code>examples/worker-starter</code> (the crate, the pages, the limits and the email) add 83.4 KB raw, 27.5 KB gzip to the Wasm of the Worker (on a local machine, 2026-12-23). Its end-to-end test is part of the {{e2e}} checks, and a test in a real Chromium checks the pages. On a local D1, one subscribe of a new person reads 9 rows and writes 13, with the daily limit of <code>forms</code>. That limit reads one more row for each send of the last 24 hours. A confirm reads 4 rows and writes 2, and an unsubscribe reads 4 and writes 3. In the last review, 24&nbsp;000 random steps on a real SQLite database gave the expected row each time. We have not measured the CPU time on a deployed Worker yet.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>A new master key breaks the links in old emails.</strong> People cannot unsubscribe with them. Keep the old key to read old unsubscribe links.</li>
+<li><strong>The limits are for each list and each inbox.</strong> One inbox can get 3 confirmation emails a day from each list. Other mail providers have their own rules for aliases, and each such alias is its own row.</li>
+<li><strong>A deleted address has no limits.</strong> After <code>sql::forget</code>, the address can get a new confirmation email at once.</li>
+<li><strong>The answer can hide a failed email.</strong> The visitor sees the same text and can try again after 10 minutes. Log each failed send.</li>
+<li><strong>A forwarded newsletter can unsubscribe the person,</strong> because the link needs no password.</li>
+<li><strong>A stranger can make your app send an email to a person who unsubscribed:</strong> at most one in 7 days. The person gets no newsletter unless they confirm.</li>
+<li><strong>A stranger chooses the suggested name.</strong> The confirm page shows it, and a person who does not read it keeps it. At a provider where <code>ana+x@</code> and <code>ana@</code> are two people, only one of them can be on a list.</li>
+<li><strong>The link shows how busy the form is.</strong> The unsubscribe link has the number of the row.</li>
+<li><strong>A few addresses can close the form for everyone for a day,</strong> when they use up the daily limit. Choose the numbers for your traffic.</li>
+<li><strong>The limits do not stop all abuse.</strong> A person with many networks can stay below each limit. The limits for one inbox still apply.</li>
+</ol>

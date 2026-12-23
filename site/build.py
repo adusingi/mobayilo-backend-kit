@@ -21,7 +21,7 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 SRC, STATIC, DIST = SITE / "src", SITE / "static", SITE / "dist"
 REPO = "https://github.com/adusingi/mobayilo-backend-kit"
-TAG = "v0.4.0"
+TAG = "v0.5.0"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SITE))
 from catalogue import AREAS, CRATE_PAGES  # noqa: E402  (site/catalogue.py)

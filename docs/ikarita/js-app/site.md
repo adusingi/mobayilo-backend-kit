@@ -24,6 +24,7 @@ The `description` in `package.json`: Deploy tool for the static site in dist/ (b
 - Page `src/crates/api-tokens.html` · [`site/src/crates/api-tokens.html`](../../../site/src/crates/api-tokens.html)
 - Page `src/crates/forms.html` · [`site/src/crates/forms.html`](../../../site/src/crates/forms.html)
 - Page `src/crates/mail-delivery.html` · [`site/src/crates/mail-delivery.html`](../../../site/src/crates/mail-delivery.html)
+- Page `src/crates/newsletter.html` · [`site/src/crates/newsletter.html`](../../../site/src/crates/newsletter.html)
 - Page `src/crates/passwordless-auth.html` · [`site/src/crates/passwordless-auth.html`](../../../site/src/crates/passwordless-auth.html)
 - Page `src/crates/passwordless-email.html` · [`site/src/crates/passwordless-email.html`](../../../site/src/crates/passwordless-email.html)
 - Page `src/crates/rate-limit.html` · [`site/src/crates/rate-limit.html`](../../../site/src/crates/rate-limit.html)
