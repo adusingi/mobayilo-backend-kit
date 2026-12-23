@@ -18,7 +18,11 @@ getrandom.workspace = true
 percent-encoding.workspace = true
 schemars.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, features = ["raw_value"] }
+# `float_roundtrip`: without it, serde_json reads some long decimals one unit
+# in the last place off, and the A2A input turns `9007199254740991.0` of a
+# protobuf client into another integer. The feature is set here, not in the
+# workspace, so that a consumer of the crate gets the exact parse too.
+serde_json = { workspace = true, features = ["raw_value", "float_roundtrip"] }
 
 # On wasm32-unknown-unknown the random source of the A2A identifiers is the
 # host's `crypto.getRandomValues` (Workers, browsers, Node.js 19+), as in

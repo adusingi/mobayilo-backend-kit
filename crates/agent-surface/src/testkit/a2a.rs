@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use super::llms::{Call, sh_block_after, shell_words};
 use super::views::Documents;
-use crate::a2a::{Ask, PROTOCOL_BINDING, PROTOCOL_VERSION, VERSION_HEADER, read_message};
+use crate::a2a::{Ask, PROTOCOL_BINDING, PROTOCOL_VERSION, VERSION_HEADER, integral, read_message};
 use crate::registry::Registry;
 use crate::rpc::envelope::{self, Message};
 use crate::tool::ToolDef;
@@ -91,11 +91,12 @@ fn example<B: ?Sized>(t: &ToolDef<B>, skill: &Value, problems: &mut Vec<String>)
 }
 
 /// `None` when the endpoint reads `params` as a call of `t` with its
-/// example input; else what it reads instead.
+/// example input; else what it reads instead. The example is compared after
+/// the rule of the endpoint for integral doubles (`1.0` is read as `1`).
 fn calls<B: ?Sized>(params: &Map<String, Value>, t: &ToolDef<B>) -> Option<String> {
     let want = t.example_input();
     match read_message(params) {
-        Ok(Ask::Skill(s)) if s.skill == t.name && s.input == want => None,
+        Ok(Ask::Skill(s)) if s.skill == t.name && s.input == integral(want.clone()) => None,
         Ok(Ask::Skill(s)) => Some(format!(
             "calls {} with {}, not {} with {want}",
             s.skill, s.input, t.name

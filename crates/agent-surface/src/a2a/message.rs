@@ -236,7 +236,7 @@ const EXACT: f64 = 9_007_199_254_740_992.0;
 /// absolute value) as an integer, so that a typed input reads `2.0` from a
 /// protobuf client as `2`. Any other number stays as it is: a larger
 /// double may have lost digits, and an integer field refuses it.
-fn integral(value: Value) -> Value {
+pub(crate) fn integral(value: Value) -> Value {
     match value {
         Value::Number(n) => match n.as_f64() {
             #[allow(clippy::cast_possible_truncation)]

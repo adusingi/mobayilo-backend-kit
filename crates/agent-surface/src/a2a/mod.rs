@@ -31,7 +31,7 @@ pub use error::{
 pub use version::HEADER as VERSION_HEADER;
 
 #[cfg(feature = "testkit")]
-pub(crate) use message::{Ask, read as read_message};
+pub(crate) use message::{Ask, integral, read as read_message};
 
 use serde_json::Value;
 
