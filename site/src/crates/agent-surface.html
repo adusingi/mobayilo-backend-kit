@@ -1,5 +1,5 @@
 <!-- title: agent-surface: one tool registry for REST, OpenAPI, MCP, UTCP and A2A
-description: Describe your tools once. AI agents use them through REST, OpenAPI 3.1, MCP (stateless Streamable HTTP), a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt, all made from that one list. -->
+description: Describe your tools once. AI agents use them through REST, OpenAPI 3.1, MCP (stateless Streamable HTTP), A2A 1.0 messages with an agent card, a UTCP 1.0 manual and llms.txt, all made from that one list. -->
 <p class="d-crumb"><a href="/#areas">Crates</a> › Agents</p>
 <h1>agent-surface <span class="badge badge-rel">{{tag}}</span></h1>
 <p class="d-lede">Describe your tools once. AI agents use them through REST, MCP, UTCP and Agent to Agent (A2A). For each tool, you give a name, a description for agents, a typed input and output, a REST route, who may call it, what it does, and a handler. The crate makes every agent interface from that list and from the origin that your app configures.</p>
@@ -11,6 +11,7 @@ description: Describe your tools once. AI agents use them through REST, OpenAPI 
 <tr><td>REST dispatch, <code>{ "success": true, "data": … }</code></td><td><code>/api/v1/…</code></td></tr>
 <tr><td>OpenAPI 3.1</td><td><code>/api/v1/openapi.json</code></td></tr>
 <tr><td>MCP, stateless Streamable HTTP, revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26</td><td><code>/mcp</code></td></tr>
+<tr><td>A2A 1.0 messages (JSON-RPC): another agent calls a tool and gets a finished task</td><td><code>/a2a</code></td></tr>
 <tr><td>UTCP 1.0 manual</td><td><code>/utcp</code></td></tr>
 <tr><td>A2A 1.0 agent card</td><td><code>/.well-known/agent-card.json</code></td></tr>
 <tr><td><code>llms.txt</code></td><td><code>/llms.txt</code></td></tr>
@@ -45,22 +46,24 @@ description: Describe your tools once. AI agents use them through REST, OpenAPI 
 <li><strong>Backend.</strong> Make the backend for this request, over the <code>D1Database</code> binding.</li>
 <li><strong>Dispatch.</strong> Call <code>REGISTRY.handle(&amp;request, &amp;cx)</code>. <code>None</code> means it is not an agent route: answer it yourself.</li>
 <li><strong>Metrics.</strong> Write the report with <code>ctx.wait_until</code>. Its <code>client</code> is text from the caller: do not trust it.</li>
-<li><strong>Origins.</strong> Read the other browser origins allowed for <code>/mcp</code> from a Worker variable.</li>
+<li><strong>Origins.</strong> Read the other browser origins allowed for <code>/mcp</code> and <code>/a2a</code> from a Worker variable.</li>
 </ol>
-<div class="callout"><strong>Use an origin that you trust.</strong><p>The MCP protection against DNS rebinding works only with an origin from your configuration. Never build it from the request URL or its <code>Host</code> header.</p></div>
-<p>The conformance scripts check the views against the official MCP schemas, the A2A card, the UTCP library and an OpenAPI validator. CI does not run them. The full steps are in the <a href="{{repo}}/blob/main/crates/agent-surface/README.md">README</a>.</p>
+<div class="callout"><strong>Use an origin that you trust.</strong><p>The protection of <code>/mcp</code> and <code>/a2a</code> against DNS rebinding works only with an origin from your configuration. Never build it from the request URL or its <code>Host</code> header.</p></div>
+<p>The conformance scripts check the views against the official MCP schemas, the A2A card, the UTCP library and an OpenAPI validator. CI does not run them. The official A2A client for Python finds <code>/a2a</code> from the agent card alone and calls the tools. The full steps are in the <a href="{{repo}}/blob/main/crates/agent-surface/README.md">README</a>.</p>
 
 <h2 id="measure"><a href="#measure">4. Measurements</a></h2>
-<p>A <code>cdylib</code> with the test registry of six tools and one <code>handle</code> call is 597 KB raw, 195 KB gzip as Wasm, with <code>serde_json</code> and <code>schemars</code> (local machine, release build with LTO, 2026-12-22). Native time per call: REST <code>get_item</code> 5.3 µs, MCP <code>tools/call</code> 4.6 µs, MCP <code>tools/list</code> 64 µs, <code>/utcp</code> 57 µs, OpenAPI 46 µs. We have not measured on a deployed Worker yet.</p>
+<p>A <code>cdylib</code> with the test registry of six tools and one <code>handle</code> call is 789 KB raw, 257 KB gzip as Wasm, with <code>serde_json</code> and <code>schemars</code> (local machine, release build with LTO, 2026-12-23). Native time per call: REST <code>get_item</code> 1.2 µs, MCP <code>tools/call</code> 1.9 µs, A2A <code>SendMessage</code> 7.7 µs, MCP <code>tools/list</code> 61 µs, <code>/utcp</code> 76 µs, OpenAPI 58 µs. We have not measured on a deployed Worker yet.</p>
 
 <h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
 <ol class="d-steps d-risks">
 <li><strong>The crate trusts your <code>Admission</code>.</strong> If your app gives <code>Allowed</code> without a check, anyone can call every tool that needs a token.</li>
-<li><strong>Loopback origins may call <code>/mcp</code> from a browser.</strong> They get nothing that a direct request would not get.</li>
+<li><strong>Loopback origins may call <code>/mcp</code> and <code>/a2a</code> from a browser.</strong> They get nothing that a direct request would not get.</li>
 <li><strong>Public tools allow every origin (open CORS).</strong> Any web page may read their answers.</li>
-<li><strong>A2A clients find no A2A interface.</strong> Only the extensions of the agent card point to MCP, UTCP and OpenAPI.</li>
+<li><strong>The way to name a tool in an A2A message is our own.</strong> A2A 1.0 has no agreed form, so the agent card declares an extension. A client that sends only text gets the list of tools and an example, never a call.</li>
+<li><strong>No A2A task is kept.</strong> The task in the answer is final. A client that asks for it again gets “task not found”.</li>
+<li><strong>A2A reads <code>2.0</code> as <code>2</code>.</strong> The official client sends every number with a decimal part, so a tool cannot see the difference.</li>
 <li><strong>The limits in the schemas are hints.</strong> Only your backend enforces them.</li>
 <li><strong>No JSON-RPC batches.</strong> A batch would get past the rate limit, so it is refused (400). A 2025-03-26 client that sends a batch fails.</li>
 <li><strong>The client name in a report is text from the caller.</strong> Do not trust it.</li>
-<li><strong>The discovery documents are built again on each request</strong> (about 50–65 µs natively for six tools). If you add many tools, cache them at the edge.</li>
+<li><strong>The discovery documents are built again on each request</strong> (7–76 µs natively for six tools). If you add many tools, cache them at the edge.</li>
 </ol>
