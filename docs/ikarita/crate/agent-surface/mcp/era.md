@@ -28,6 +28,8 @@ None.
 - [module `agent-surface::mcp::rpc`](rpc.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/mcp/era.rs:8`](../../../../../crates/agent-surface/src/mcp/era.rs#L8)
 - [module `agent-surface::text`](../text.md) · approximate · `use` line · [`crates/agent-surface/src/mcp/era.rs:11`](../../../../../crates/agent-surface/src/mcp/era.rs#L11)
 
+Indirect: 1 more part, through the parts above.
+
 ## Used by
 
 None.

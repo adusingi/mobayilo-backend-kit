@@ -19,15 +19,13 @@
 //! calls. `GET` and `DELETE` get 405.
 //!
 //! A browser `Origin` must be the own origin ([`Request::origin`]), a
-//! loopback origin or in the allowlist, else 403. This defence against DNS
+//! loopback origin or in the allowlist, else 403 ([`crate::rpc::browser`]). This defence against DNS
 //! rebinding holds only when `Request::origin` is the configured public
 //! origin of the service: an origin built from the `Host` header is the
 //! attacker's own origin in a rebinding attack.
 
-mod envelope;
 mod era;
 mod methods;
-mod origin;
 mod rpc;
 mod usage;
 
@@ -38,14 +36,15 @@ pub use rpc::{
 
 use serde_json::{Value, json};
 
-use crate::http::{
-    Admission, Answer, Context, Interface, MAX_BODY_BYTES, Report, Request, Response,
-};
+use crate::http::{Answer, Context, Interface, Report, Request, Response};
 use crate::registry::Registry;
-use crate::text::cut;
-use envelope::{Failure, Message};
+use crate::rpc::envelope::{self, Message};
+use crate::rpc::{browser, refusal};
 use methods::{Call, Fail};
-use rpc::RpcError;
+
+/// The request headers that a browser may send to the MCP endpoint.
+const ALLOW_HEADERS: &str = "Content-Type, Accept, Authorization, MCP-Protocol-Version, \
+                             Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID";
 
 /// The current MCP revision: per-request `_meta`, no handshake.
 pub const MODERN_VERSION: &str = "2026-07-28";
@@ -68,40 +67,33 @@ pub(crate) enum Era {
     Legacy,
 }
 
+/// A failure before dispatch: the id (when known), the era of the answer
+/// and the error.
+type Failure = (Option<Value>, Era, Fail);
+
 /// Handle a request to the MCP path.
 pub(crate) async fn handle<B: ?Sized>(
     registry: &Registry<B>,
     req: &Request,
     cx: &Context<'_, B>,
 ) -> Answer {
-    let origin = req.header("origin").map(str::to_owned);
-    if let Some(o) = origin.as_deref()
-        && !origin::allowed(req, o, cx.allowed_origins)
-    {
-        // The spec's MUST: 403, a JSON-RPC error without id, no CORS headers.
-        let err = RpcError::new(INVALID_REQUEST, format!("Origin {} is not allowed", cut(o)));
-        let res = err.into_response(None, Era::Modern);
-        return Answer {
-            response: Response { status: 403, ..res },
-            report: None,
-        };
-    }
+    // The spec's MUST: 403, a JSON-RPC error without id, no CORS headers.
+    let origin = match browser::guard(req, cx.allowed_origins) {
+        Ok(origin) => origin,
+        Err(response) => {
+            return Answer {
+                response,
+                report: None,
+            };
+        }
+    };
     let (res, report) = match req.method.as_str() {
-        "OPTIONS" => (origin::preflight(), None),
+        "OPTIONS" => (browser::preflight(ALLOW_HEADERS), None),
         "POST" => post(registry, req, cx).await,
         _ => (Response::empty(405).header("allow", "POST, OPTIONS"), None),
     };
-    // Only allowed origins get here. The crate reads no cookie, so CORS
-    // can be open; a browser origin is echoed.
-    let res = res
-        .header(
-            "access-control-allow-origin",
-            origin.unwrap_or_else(|| "*".to_owned()),
-        )
-        .header("access-control-expose-headers", "WWW-Authenticate")
-        .header("vary", "Origin");
     Answer {
-        response: res,
+        response: browser::cors(res, origin),
         report,
     }
 }
@@ -111,24 +103,7 @@ async fn post<B: ?Sized>(
     req: &Request,
     cx: &Context<'_, B>,
 ) -> (Response, Option<Report>) {
-    let limited = match cx.admission {
-        Admission::RateLimited { retry_after_secs } => Some(*retry_after_secs),
-        _ => None,
-    };
-    if req.body.len() > MAX_BODY_BYTES {
-        let res = limited.map_or_else(
-            || {
-                let err = RpcError::new(
-                    INVALID_REQUEST,
-                    format!("Body is larger than {MAX_BODY_BYTES} bytes"),
-                );
-                Response {
-                    status: 413,
-                    ..err.into_response(None, Era::Modern)
-                }
-            },
-            rate_limited,
-        );
+    if let Some(res) = refusal::oversized(req.body.len(), cx.admission, None) {
         return (res, None);
     }
     let parsed = envelope::parse(&req.body);
@@ -136,9 +111,9 @@ async fn post<B: ?Sized>(
         Ok(Message::Request(c)) => usage::target(registry, &c.method, &c.params),
         _ => None,
     };
-    let (res, outcome) = match (limited, parsed) {
-        (Some(secs), _) => (rate_limited(secs), "rate_limited"),
-        (None, Err((id, era, fail))) => fail_response(registry, id.as_ref(), era, fail),
+    let (res, outcome) = match (refusal::limit(cx.admission), parsed) {
+        (Some(secs), _) => (refusal::rate_limited(secs, None), "rate_limited"),
+        (None, Err((id, err))) => fail_response(registry, id.as_ref(), Era::Modern, Fail::Rpc(err)),
         (None, Ok(Message::Notification)) => (Response::empty(202), "ok"),
         (None, Ok(Message::Request(c))) => match request(registry, req, cx, c).await {
             Ok(done) => done,
@@ -154,23 +129,13 @@ async fn post<B: ?Sized>(
     (res, report)
 }
 
-/// 429 with `Retry-After`.
-fn rate_limited(retry_after_secs: u32) -> Response {
-    let err = RpcError::new(
-        RATE_LIMITED,
-        format!("Too many requests; retry after {retry_after_secs} seconds"),
-    );
-    err.into_response(None, Era::Modern)
-        .header("retry-after", retry_after_secs.to_string())
-}
-
 /// The tool that an MCP request body calls: a `tools/call` request (not a
 /// notification) of a registry tool, read as the dispatcher reads it.
 pub(crate) fn target<B: ?Sized>(
     registry: &Registry<B>,
     body: &[u8],
 ) -> Option<&'static crate::ToolDef<B>> {
-    if body.len() > MAX_BODY_BYTES {
+    if body.len() > crate::MAX_BODY_BYTES {
         return None;
     }
     match envelope::parse(body).ok()? {
@@ -189,34 +154,23 @@ fn fail_response<B: ?Sized>(
         Fail::Rpc(err) => err,
         Fail::NeedsToken(message) => {
             let challenge = registry.service.token.challenge.to_owned();
-            return auth_error(UNAUTHORIZED, &message, Some(challenge), id, era);
+            return auth_error(refusal::needs_credential(&message, challenge), id);
         }
     };
-    let outcome = err.outcome();
-    (err.into_response(id, era), outcome)
+    let outcome = rpc::outcome(&err);
+    (rpc::response(err, id, era), outcome)
 }
 
 /// A 401 or 403 JSON-RPC error with `data.code` and an optional challenge.
-fn auth_error(
-    code: i64,
-    message: &str,
-    challenge: Option<String>,
-    id: Option<&Value>,
-    era: Era,
-) -> (Response, &'static str) {
-    let err = RpcError {
-        data: Some(
-            json!({ "code": if code == UNAUTHORIZED { "unauthorized" } else { "forbidden" } }),
-        ),
-        ..RpcError::new(code, message)
+fn auth_error(mut denied: refusal::Denied, id: Option<&Value>) -> (Response, &'static str) {
+    let code = if denied.error.code == UNAUTHORIZED {
+        "unauthorized"
+    } else {
+        "forbidden"
     };
-    let outcome = err.outcome();
-    let res = err.into_response(id, era);
-    let res = match challenge {
-        Some(c) => res.header("www-authenticate", c),
-        None => res,
-    };
-    (res, outcome)
+    denied.error.data = Some(json!({ "code": code }));
+    let outcome = rpc::outcome(&denied.error);
+    (denied.response(id), outcome)
 }
 
 async fn request<B: ?Sized>(
@@ -230,22 +184,8 @@ async fn request<B: ?Sized>(
     let failure = |era, fail| (Some(id.clone()), era, fail);
     let era =
         era::select_era(req, method, params).map_err(|e| failure(Era::Modern, Fail::Rpc(e)))?;
-    match cx.admission {
-        Admission::Unauthorized { challenge } => {
-            let message = "A valid credential is required";
-            return Ok(auth_error(
-                UNAUTHORIZED,
-                message,
-                Some(challenge.clone()),
-                Some(&id),
-                era,
-            ));
-        }
-        Admission::Forbidden => {
-            let message = "This credential may not call this";
-            return Ok(auth_error(FORBIDDEN, message, None, Some(&id), era));
-        }
-        _ => {}
+    if let Some(denied) = refusal::denied(cx.admission) {
+        return Ok(auth_error(denied, Some(&id)));
     }
     let call = Call {
         registry,
@@ -256,5 +196,5 @@ async fn request<B: ?Sized>(
     let (result, outcome) = methods::call(&call, method, params)
         .await
         .map_err(|f| failure(era, f))?;
-    Ok((rpc::result(&id, &result), outcome))
+    Ok((crate::rpc::result(&id, &result), outcome))
 }

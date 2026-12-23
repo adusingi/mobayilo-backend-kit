@@ -35,6 +35,7 @@ mod http;
 pub mod mcp;
 mod registry;
 pub mod rest;
+mod rpc;
 mod schema;
 mod serve;
 mod text;

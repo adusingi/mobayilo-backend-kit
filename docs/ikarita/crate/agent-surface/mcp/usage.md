@@ -29,7 +29,7 @@ None.
 - [module `agent-surface::mcp::methods`](methods.md) · approximate · `use` line · [`crates/agent-surface/src/mcp/usage.rs:9`](../../../../../crates/agent-surface/src/mcp/usage.rs#L9)
 - [module `agent-surface::registry`](../registry.md) · approximate · `use` line · [`crates/agent-surface/src/mcp/usage.rs:10`](../../../../../crates/agent-surface/src/mcp/usage.rs#L10)
 
-Indirect: 6 more parts, through the parts above.
+Indirect: 7 more parts, through the parts above.
 
 ## Used by
 

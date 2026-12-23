@@ -30,7 +30,7 @@ None.
 - [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-surface/src/serve.rs:7`](../../../../crates/agent-surface/src/serve.rs#L7)
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line · [`crates/agent-surface/src/serve.rs:8`](../../../../crates/agent-surface/src/serve.rs#L8)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Used by
 

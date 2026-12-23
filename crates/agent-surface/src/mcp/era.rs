@@ -5,7 +5,7 @@
 use base64::Engine;
 use serde_json::{Map, Value};
 
-use super::rpc::{HEADER_MISMATCH, INVALID_PARAMS, RpcError};
+use super::rpc::{HEADER_MISMATCH, INVALID_PARAMS, RpcError, unsupported_version};
 use super::{Era, LEGACY_VERSIONS, MODERN_VERSION};
 use crate::http::Request;
 use crate::text::cut;
@@ -71,12 +71,12 @@ fn pick(req: &Request, method: &str, params: &Map<String, Value>) -> Result<Era,
                     "A {MODERN_VERSION} request needs params._meta[\"{META_VERSION}\"] and [\"{META_CAPABILITIES}\"]"
                 ),
             )),
-            Some(h) => Err(RpcError::unsupported_version(h)),
+            Some(h) => Err(unsupported_version(h)),
         };
     };
     let version = version.as_str().unwrap_or_default();
     if version != MODERN_VERSION {
-        return Err(RpcError::unsupported_version(version));
+        return Err(unsupported_version(version));
     }
     if !meta
         .and_then(|m| m.get(META_CAPABILITIES))

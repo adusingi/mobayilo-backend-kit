@@ -35,6 +35,8 @@ None.
 - [module `agent-surface::text`](text.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/views/llms.rs:17`](../../../../crates/agent-surface/src/views/llms.rs#L17)
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line, and 4 relations of parts inside · [`crates/agent-surface/src/views/mod.rs:17`](../../../../crates/agent-surface/src/views/mod.rs#L17)
 
+Indirect: 1 more part, through the parts above.
+
 ## Used by
 
 - [module `agent-surface::mcp`](mcp.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:130`](../../../../crates/agent-surface/src/mcp/methods.rs#L130)

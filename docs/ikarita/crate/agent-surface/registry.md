@@ -29,7 +29,7 @@ Indirect: 4 more parts, through the parts above.
 
 ## Used by
 
-- [module `agent-surface::mcp`](mcp.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:44`](../../../../crates/agent-surface/src/mcp/mod.rs#L44)
+- [module `agent-surface::mcp`](mcp.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:40`](../../../../crates/agent-surface/src/mcp/mod.rs#L40)
 - [module `agent-surface::rest`](rest.md) · approximate · `use` line · [`crates/agent-surface/src/rest/mod.rs:24`](../../../../crates/agent-surface/src/rest/mod.rs#L24)
 - [module `agent-surface::serve`](serve.md) · approximate · `use` line · [`crates/agent-surface/src/serve.rs:6`](../../../../crates/agent-surface/src/serve.rs#L6)
 - [module `agent-surface::testkit`](testkit.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/testkit/mod.rs:20`](../../../../crates/agent-surface/src/testkit/mod.rs#L20)

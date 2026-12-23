@@ -35,7 +35,7 @@ None.
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line, and 3 relations of parts inside · [`crates/agent-surface/src/testkit/mod.rs:21`](../../../../crates/agent-surface/src/testkit/mod.rs#L21)
 - [module `agent-surface::views`](views.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/testkit/schemas.rs:7`](../../../../crates/agent-surface/src/testkit/schemas.rs#L7)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Used by
 
