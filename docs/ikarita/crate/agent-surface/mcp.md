@@ -54,12 +54,12 @@ None.
 - [module `agent-surface::tool`](tool.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:15`](../../../../crates/agent-surface/src/mcp/methods.rs#L15)
 - [module `agent-surface::views`](views.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:130`](../../../../crates/agent-surface/src/mcp/methods.rs#L130)
 
-Indirect: 3 more parts, through the parts above.
+Indirect: 4 more parts, through the parts above.
 
 ## Used by
 
-- [module `agent-surface::serve`](serve.md) · approximate · path in the code · [`crates/agent-surface/src/serve.rs:18`](../../../../crates/agent-surface/src/serve.rs#L18)
-- [module `agent-surface::views`](views.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/views/card.rs:13`](../../../../crates/agent-surface/src/views/card.rs#L13)
+- [module `agent-surface::serve`](serve.md) · approximate · path in the code · [`crates/agent-surface/src/serve.rs:19`](../../../../crates/agent-surface/src/serve.rs#L19)
+- [module `agent-surface::views`](views.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/views/card.rs:15`](../../../../crates/agent-surface/src/views/card.rs#L15)
 
 Indirect: 1 more part, through the parts above.
 

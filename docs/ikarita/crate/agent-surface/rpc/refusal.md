@@ -28,15 +28,18 @@ None.
 
 ## Used by
 
+- [module `agent-surface::a2a`](../a2a.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/mod.rs:41`](../../../../../crates/agent-surface/src/a2a/mod.rs#L41)
 - [module `agent-surface::mcp`](../mcp.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/mcp/mod.rs:42`](../../../../../crates/agent-surface/src/mcp/mod.rs#L42)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
+  crate__agent_surface__a2a["module a2a"]:::outside
   crate__agent_surface__http["module http"]:::outside
   crate__agent_surface__mcp["module mcp"]:::outside
   crate__agent_surface__rpc__refusal["module refusal"]:::this
+  crate__agent_surface__a2a -.-> crate__agent_surface__rpc__refusal
   crate__agent_surface__mcp -.-> crate__agent_surface__rpc__refusal
   crate__agent_surface__rpc__refusal -.-> crate__agent_surface__http
   classDef this stroke-width:3px

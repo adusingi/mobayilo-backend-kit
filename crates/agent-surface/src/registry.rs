@@ -40,6 +40,8 @@ pub struct Paths {
     pub openapi: &'static str,
     /// The MCP endpoint.
     pub mcp: &'static str,
+    /// The A2A endpoint (JSON-RPC, A2A 1.0).
+    pub a2a: &'static str,
     /// The UTCP manual.
     pub utcp: &'static str,
     /// The A2A agent card.
@@ -49,12 +51,13 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// `/api/v1`, `/api/v1/openapi.json`, `/mcp`, `/utcp`,
+    /// `/api/v1`, `/api/v1/openapi.json`, `/mcp`, `/a2a`, `/utcp`,
     /// `/.well-known/agent-card.json` and `/llms.txt`.
     pub const DEFAULT: Self = Self {
         api: "/api/v1",
         openapi: "/api/v1/openapi.json",
         mcp: "/mcp",
+        a2a: "/a2a",
         utcp: "/utcp",
         agent_card: "/.well-known/agent-card.json",
         llms: "/llms.txt",

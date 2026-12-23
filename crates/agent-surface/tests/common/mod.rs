@@ -1,6 +1,7 @@
 //! Test helpers: the neutral registry, a host, and request builders.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod a2a;
 pub mod registry;
 pub mod types;
 

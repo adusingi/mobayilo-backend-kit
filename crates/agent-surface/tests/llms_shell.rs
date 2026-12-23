@@ -99,8 +99,28 @@ fn curl_lines(text: &str) -> Vec<&str> {
 fn curl_lines_quote_every_word_and_encode_path_values() {
     let text = ECHO.llms_txt("https://x.test");
     let lines = curl_lines(&text);
-    assert_eq!(lines.len(), 2, "{text}");
-    let get = words(lines[0], "curl");
+    assert_eq!(lines.len(), 3, "{text}");
+    // The A2A example comes first, before the tools.
+    let a2a = words(lines[0], "curl");
+    assert_eq!(
+        a2a[..7],
+        [
+            "-s",
+            "https://x.test/a2a",
+            "-H",
+            "A2A-Version: 1.0",
+            "-H",
+            "content-type: application/json",
+            "-d"
+        ]
+    );
+    let body: serde_json::Value = serde_json::from_str(&a2a[7]).unwrap();
+    let data = &body["params"]["message"]["parts"][0]["data"];
+    assert_eq!(
+        (&data["skill"], &data["input"]["title"]),
+        (&serde_json::json!("by_path"), &serde_json::json!(NASTY))
+    );
+    let get = words(lines[1], "curl");
     assert_eq!(get[0], "-s");
     let path = get[1].strip_prefix("https://x.test").unwrap();
     assert!(!path.contains(' ') && !path.contains('\''), "{path}");
@@ -108,7 +128,7 @@ fn curl_lines_quote_every_word_and_encode_path_values() {
         panic!("{path} reaches no tool")
     };
     assert_eq!((tool.name, params[0].1.as_str()), ("by_path", NASTY));
-    let post = words(lines[1], "curl");
+    let post = words(lines[2], "curl");
     let body = serde_json::json!({ "title": NASTY }).to_string();
     assert_eq!(
         post,

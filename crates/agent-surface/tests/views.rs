@@ -79,14 +79,17 @@ fn utcp_manual_shape() {
 fn agent_card_shape() {
     let card = REGISTRY.agent_card(ORIGIN);
     assert_eq!(card["name"], "Catalog");
-    assert_eq!(card["supportedInterfaces"], json!([]));
+    assert_eq!(
+        card["supportedInterfaces"][0]["url"],
+        "https://catalog.test/a2a"
+    );
     assert_eq!(card["documentationUrl"], "https://catalog.test/llms.txt");
     assert_eq!(
         card["provider"],
         json!({ "organization": "Example", "url": "https://example.com" })
     );
     let ext = card["capabilities"]["extensions"].as_array().unwrap();
-    assert_eq!(ext.len(), 3);
+    assert_eq!(ext.len(), 4);
     assert_eq!(ext[0]["params"]["url"], "https://catalog.test/mcp");
     assert_eq!(ext[0]["params"]["protocolVersions"][0], "2026-07-28");
     assert_eq!(ext[1]["params"]["url"], "https://catalog.test/utcp");
@@ -102,7 +105,10 @@ fn agent_card_shape() {
     );
     let get = named(&card["skills"], "id", "get_item");
     assert!(get.get("securityRequirements").is_none());
-    assert_eq!(get["examples"], json!(["get_item {\"id\":1}"]));
+    assert_eq!(
+        get["examples"],
+        json!([r#"{"skill":"get_item","input":{"id":1}}"#])
+    );
 }
 
 #[test]

@@ -7,6 +7,7 @@
 //! }
 //! ```
 
+mod a2a;
 mod llms;
 mod outputs;
 mod schemas;
@@ -14,6 +15,8 @@ mod views;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_a2a;
 
 use std::collections::BTreeSet;
 
@@ -35,6 +38,11 @@ use views::Documents;
 ///   manual, the A2A card and `llms.txt` list the same tools in the same
 ///   order, with the same input schemas once `$ref`s are resolved, and
 ///   declare a token on the same tools.
+/// - The A2A view: the card lists the A2A endpoint as its one interface;
+///   its `skill-call` extension holds the MCP input schema of every tool;
+///   the example of every skill, and the A2A example of `llms.txt`, are
+///   read by the code of the endpoint as a call of the tool with its
+///   example input.
 ///
 /// # Errors
 /// The list of problems.
@@ -49,6 +57,7 @@ pub fn check<B: ?Sized>(registry: &Registry<B>) -> Result<(), Vec<String>> {
         schemas::check_tool(tool, &mut problems);
     }
     views::check(registry, &docs, &mut problems);
+    a2a::check(registry, &docs, &mut problems);
     if problems.is_empty() {
         Ok(())
     } else {

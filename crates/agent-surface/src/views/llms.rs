@@ -16,6 +16,7 @@ use crate::registry::Registry;
 use crate::rest::example_request;
 use crate::text::shell_word;
 use crate::tool::ToolDef;
+use crate::views::card::example_part;
 
 pub(super) fn guide<B: ?Sized>(registry: &Registry<B>, origin: &str) -> String {
     let mut out = String::new();
@@ -62,7 +63,19 @@ fn write_guide<B: ?Sized>(
         "- [A2A agent card]({origin}{}): skills = the tools below.",
         p.agent_card
     )?;
+    writeln!(
+        out,
+        "- [A2A endpoint]({origin}{}): JSON-RPC 2.0, A2A 1.0 (header `A2A-Version: 1.0`). \
+         `SendMessage` with one data part {{\"skill\": <tool name>, \"input\": <arguments>}}; \
+         the answer is a finished task, and the output of the tool is the data part of its \
+         artifact. Example below.",
+        p.a2a
+    )?;
     writeln!(out, "- [This guide]({origin}{})\n", p.llms)?;
+    if let Some(first) = registry.tools.first() {
+        writeln!(out, "{A2A_EXAMPLE}\n")?;
+        writeln!(out, "```sh\n{}\n```\n", a2a_curl(registry, first, origin))?;
+    }
     if registry.has_token_tools() {
         writeln!(out, "## Tokens\n")?;
         writeln!(
@@ -94,6 +107,39 @@ fn write_guide<B: ?Sized>(
     Ok(())
 }
 
+/// The line before the A2A example; `testkit::check` finds the example by it.
+pub(crate) const A2A_EXAMPLE: &str = "Call a tool over A2A (`SendMessage`):";
+
+/// The `curl` line that calls `tool` with its example over A2A.
+fn a2a_curl<B: ?Sized>(registry: &Registry<B>, tool: &ToolDef<B>, origin: &str) -> String {
+    let body = format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{{"message":{{"messageId":"1","role":"ROLE_USER","parts":[{{"data":{}}}]}}}}}}"#,
+        example_part(tool)
+    );
+    let url = format!("{origin}{}", registry.service.paths.a2a);
+    format!(
+        "curl -s {} -H {}{} -H {} -d {}",
+        shell_word(&url),
+        shell_word("A2A-Version: 1.0"),
+        token_header(registry, tool),
+        shell_word("content-type: application/json"),
+        shell_word(&body)
+    )
+}
+
+/// The `Authorization` option of a `curl` line for a token tool, else
+/// nothing. The variable stays in double quotes, so the shell reads it.
+fn token_header<B: ?Sized>(registry: &Registry<B>, tool: &ToolDef<B>) -> String {
+    if tool.access == Access::Token {
+        format!(
+            " -H \"Authorization: Bearer ${{{}}}\"",
+            registry.service.token.variable
+        )
+    } else {
+        String::new()
+    }
+}
+
 fn write_tool<B: ?Sized>(
     out: &mut String,
     registry: &Registry<B>,
@@ -106,14 +152,7 @@ fn write_tool<B: ?Sized>(
     let request = example_request(tool, &example);
     let url = format!("{origin}{}", request.path);
     let token = tool.access == Access::Token;
-    let auth = if token {
-        format!(
-            " -H \"Authorization: Bearer ${{{}}}\"",
-            registry.service.token.variable
-        )
-    } else {
-        String::new()
-    };
+    let auth = token_header(registry, tool);
     let method = match tool.rest.method {
         Method::Get => String::new(),
         m => format!(" -X {}", m.as_str()),
