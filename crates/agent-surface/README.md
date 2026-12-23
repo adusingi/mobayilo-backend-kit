@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: agent-surface
-description: One tool registry, every agent interface — each tool is defined once, and REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt are generated from it.
+description: One tool registry, every agent interface — each tool is defined once, and REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, A2A 1.0 over JSON-RPC with its agent card, a UTCP 1.0 manual and llms.txt are generated from it.
 tags: [rust, mcp, utcp, a2a, openapi, cloudflare-workers]
 ---
 
@@ -19,8 +19,9 @@ that list and of the origin that the host configures:
 | REST dispatch, `{ "success": true, "data": … }` envelope | `/api/v1/…` |
 | OpenAPI 3.1 | `/api/v1/openapi.json` |
 | MCP, stateless Streamable HTTP, revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 (no batches, see "Risks you accept") | `/mcp` |
+| A2A 1.0, JSON-RPC binding: a message names a tool, the answer is a finished task (see "Call a tool over A2A") | `/a2a` |
 | UTCP 1.0 manual (HTTP call templates on the REST routes) | `/utcp` |
-| A2A 1.0 agent card (skills = tools) | `/.well-known/agent-card.json` |
+| A2A 1.0 agent card (skills = tools; lists `/a2a`) | `/.well-known/agent-card.json` |
 | `llms.txt` | `/llms.txt` |
 
 The crate does no I/O: no `worker` crate, no HTTP client, no clock, no token lookup, no
@@ -92,15 +93,21 @@ example puts the `id` or `slug` of the example in the path only.
      the UTCP body against the OpenAPI body; body and path parameters are the input;
      the output schema in OpenAPI (200, and 201 for `JsonCreated`), MCP and UTCP; the
      UTCP method and URL against the REST binding; the token rule in UTCP, the card and
-     OpenAPI. It does not check the hints, the examples of parameters and skills, or
-     the text of `llms.txt` beyond one section per tool; the crate's tests do.
+     OpenAPI;
+   - A2A: the card lists `/a2a` as its one interface; the `skill-call/v1` extension
+     holds the MCP input schema of every tool; the example of every skill and the A2A
+     example of `llms.txt` are read by the code of the endpoint as a call of the tool
+     with its example input.
+
+   It does not check the hints, the examples of parameters, or the text of `llms.txt`
+   beyond one section per tool and the A2A example; the crate's tests do.
 3. **Request.** In the `fetch` handler, refuse a `Content-Length` above
    `MAX_BODY_BYTES` (64 KiB) before you read the body. Build
    `Request { method: req.inner().method(), origin: ORIGIN.into(), path: url.path(),
    query: url.query().unwrap_or(""), headers, body }`. `ORIGIN` is the configured public
    origin of the service (for example `https://catalog.example.com`, from a Worker
-   variable), never a value built from the request URL or its `Host` header: the MCP
-   origin rule against DNS rebinding holds only with a trusted origin, and the views
+   variable), never a value built from the request URL or its `Host` header: the origin
+   rule of `/mcp` and `/a2a` against DNS rebinding holds only with a trusted origin, and the views
    put this origin in their links and commands. Pass the real method: `req.method()`
    of the `worker` crate turns an unknown method into `GET`.
 4. **Caller.** Rate-limit the client and read its token with `rate-limit` and
@@ -168,8 +175,9 @@ example puts the `id` or `slug` of the example in the path only.
    host's D1 adapter, as in the `rate-limit` README. A malformed, unknown or revoked key
    is a 401 for every tool, public ones too. When a token may call only some tools, ask
    `REGISTRY.target(&request)` for the tool and give `Admission::Forbidden` for the
-   others. Read no cookie here: the MCP endpoint answers any browser origin that it
-   allows, so a cookie session would let pages act for the user.
+   others; `target` names the tool of a REST route, of an MCP `tools/call` and of an
+   A2A `SendMessage`. Read no cookie here: the MCP and A2A endpoints answer any browser
+   origin that they allow, so a cookie session would let pages act for the user.
 
    `tests/readme_host` compiles this code against `api-tokens` and `rate-limit` (both
    dev-dependencies; the crate has no dependency on them) and checks that this block is
@@ -190,8 +198,8 @@ example puts the `id` or `slug` of the example in the path only.
    (printable ASCII, at most 64 bytes): treat it as untrusted, bind it as a parameter
    in a query (never build a query string from it), and expect any number of distinct
    values, or keep only the names of a host allowlist of known clients.
-8. **Origins.** `allowed_origins` are extra browser origins for `/mcp` (for example a
-   hosted inspector), from a Worker variable. The own origin (`Request::origin`, the
+8. **Origins.** `allowed_origins` are extra browser origins for `/mcp` and `/a2a` (for
+   example a hosted inspector), from a Worker variable. The own origin (`Request::origin`, the
    configured origin of step 3) and loopback origins are always allowed.
 
 ## What the host must do itself
@@ -237,13 +245,81 @@ example puts the `id` or `slug` of the example in the path only.
   `mcp_tools` and `llms_txt` print the documents. A UTCP `cli` manual is not generated
   by this crate.
 
-## The A2A card extensions
+## Update a host from 0.5.0
 
-The card lists no A2A interface (`supportedInterfaces: []`): the service does not speak
-the A2A message protocol. It declares three optional extensions, identified by these
-URIs: `https://github.com/adusingi/mobayilo-backend-kit/agent-surface/extensions/mcp/v1`
+The A2A endpoint is on by default at `/a2a`, with the rules of `/mcp`. A host checks:
+
+- **Router.** Send `/a2a` (`Paths::a2a`) to `Registry::handle`, as `/mcp`. The card now
+  lists `/a2a` in `supportedInterfaces`: if the router answers it with its own 404, A2A
+  clients fail. A host that refuses a large `Content-Length` before it reads the body
+  does so for `/a2a` too.
+- **`Paths`.** With `Paths::DEFAULT` or `Paths { …, ..Paths::DEFAULT }` nothing changes.
+  A struct literal that names every field must add `a2a`.
+- **`allowed_origins`.** The list now lets these browser origins call `/a2a` too, with
+  the same rules as `/mcp`. Keep only origins that may do there what they may do at
+  `/mcp`.
+- **Caller decisions.** A host that rate-limits, reads tokens or gives
+  `Admission::Forbidden` for each request, or from `Registry::target`, needs no change:
+  `target` names the tool of an A2A `SendMessage`. A host that decides only for some
+  paths (the REST prefix and `/mcp`) must add `/a2a`.
+- **Metrics by `Interface`.** A `match` on `Interface` must handle `Interface::A2a`; a
+  store of `Interface::as_str()` gets the new value `a2a`. Sums of tool calls by
+  interface add it.
+
+## Call a tool over A2A
+
+`/a2a` speaks A2A 1.0 over JSON-RPC 2.0 (`POST`, one request per body, no batches, no
+streaming). A2A 1.0 has no field that names a skill, so a message names it in one data
+part, as the `skill-call/v1` card extension says:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "method": "SendMessage", "params": { "message": {
+  "messageId": "6f1d2c1e", "role": "ROLE_USER",
+  "parts": [{ "data": { "skill": "get_book", "input": { "id": 42 } } }] } } }
+```
+
+- Send the header `A2A-Version: 1.0` (or the query parameter of that name). Only major
+  and minor count; an absent value means 0.3, and every version except 1.0 is `-32009`.
+  A second copy of the header or parameter is refused.
+- Exactly one data part with `skill` and `input` (an object; absent means `{}`) and no
+  other key, so that an argument in the wrong place is an error and not a call without
+  it. Its `mediaType` is `application/json` or absent. Text parts beside it are context:
+  **they are not read**. A `raw` or `url` part, or another media type, is `-32005`; two
+  data parts are `-32602`; a `taskId` is `-32001`; a push notification configuration is
+  `-32003`. Unknown fields of the message and the request are ignored.
+- A data part is a protobuf `Value`, so protobuf clients (the SDK of the standard) send
+  every number as a double. The input reads a double with no fraction below 2^53 as an
+  integer (`2.0` is `2`); any other number stays as it is.
+- The answer is a finished `Task`, never stored: `TASK_STATE_COMPLETED` with one artifact
+  whose data part is the output of the tool, byte for byte the JSON of MCP and REST; or
+  `TASK_STATE_FAILED` with a status message that has the text and the REST error object
+  `{ "error": { "code", "message" } }`. Input that does not fit the tool is `-32602` with a
+  `google.rpc.BadRequest` detail. A message with text only gets a `Message` with the
+  skills and one complete example; the skill is never guessed. An unknown skill is
+  `-32602` with the names.
+- Identifiers are 128 random bits from the host (`getrandom`; `crypto.getRandomValues` on
+  a Worker), made before the tool runs; a failing random source is `-32603` and runs
+  nothing. A `contextId` of the client comes back unchanged. There is no timestamp.
+- `GetTask` and `CancelTask` are `-32001`; `ListTasks` is an empty page;
+  `SendStreamingMessage`, `SubscribeToTask` and `GetExtendedAgentCard` are `-32004`; the
+  four push notification methods are `-32003`. A2A errors carry a `google.rpc.ErrorInfo`.
+- The rules of `/mcp` hold, with the same code: the origin rule and `allowed_origins`,
+  64 KiB, the `Admission` (401 with `WWW-Authenticate`, 403, 429 with `Retry-After`), and
+  a token tool runs only with `Admission::Allowed`. A JSON-RPC result or error is HTTP
+  200; a request without `id` runs nothing and is `-32600`.
+- A report for each `SendMessage` that names a skill (`interface: a2a`); none for other
+  methods and for a text message.
+
+## The A2A card
+
+`supportedInterfaces` lists one interface: `JSONRPC`, version `1.0`, the URL of `/a2a`.
+The card declares four optional extensions, identified by these URIs:
+`https://github.com/adusingi/mobayilo-backend-kit/agent-surface/extensions/mcp/v1`
 (`params.url`, `params.protocolVersions`), `…/utcp/v1` (`params.url`,
-`params.utcpVersion`) and `…/openapi/v1` (`params.url`).
+`params.utcpVersion`), `…/openapi/v1` (`params.url`) and `…/skill-call/v1`: how a message
+calls a skill (the description) and `params.inputSchemas`, the input schema of each skill,
+the same value as the MCP `inputSchema`. The example of each skill is its data part,
+ready to send (`{"skill":"get_book","input":{"id":42}}`).
 
 ## Risks you accept
 
@@ -253,8 +329,10 @@ URIs: `https://github.com/adusingi/mobayilo-backend-kit/agent-surface/extensions
    of the user's machine can call the public server; it gets nothing that a direct
    request would not get, because the crate reads no cookie.
 3. **Public tools have open CORS.** Any page may read their answers.
-4. **A2A clients find no A2A interface.** Only the extensions point at MCP, UTCP and
-   OpenAPI.
+4. **The skill-call form is an extension of this repository.** A2A 1.0 has no agreed
+   form to name a skill. A client that does not read the card extension and sends text
+   only gets the clarification, never a call. When the standard agrees on a form, the
+   crate can accept it beside this one: every other part is refused today.
 5. **Schema limits are hints.** Agents see `minimum`, `maxLength` and so on; only the
    backend enforces them.
 6. **No JSON-RPC batches.** Revision 2025-03-26 says that a server MUST support
@@ -263,7 +341,11 @@ URIs: `https://github.com/adusingi/mobayilo-backend-kit/agent-surface/extensions
    check. A 2025-03-26 client that sends a batch fails.
 7. **The client name of a report is caller text.** Any MCP caller chooses it (see
    step 7): it is cleaned and cut, not checked against a list.
-8. **Discovery documents are built on each request** (about 50–65 µs natively for six
+8. **No A2A task is kept.** A client that polls `GetTask` after a `SendMessage` gets
+   `-32001`; the task in the answer is final.
+9. **A2A reads integral doubles as integers.** A tool cannot tell `2.0` from `2` in an
+   A2A input (REST and MCP read their JSON as it is).
+10. **Discovery documents are built on each request** (about 50–65 µs natively for six
    tools, see below). Cache them at the edge if the tool count grows.
 
 ## Conformance
@@ -280,17 +362,30 @@ uv run crates/agent-surface/conformance/check.py http://127.0.0.1:8794
 `schema.json` of each revision (pinned commit), the agent card against the published
 `a2a.json` and as the protobuf `AgentCard` of `a2a-sdk` 1.4.1, the UTCP manual as
 `UtcpManual` of `utcp` 1.2.0 with real calls through `utcp-http` 1.1.15, and the OpenAPI
-document with `openapi-spec-validator`. `mcp_sdk.mjs` runs the official MCP TypeScript
-client 2.6.0 in the modes `auto`, `legacy` and pinned 2026-07-28, with and without a
-token. Both are manual checks; CI does not run them.
+document with `openapi-spec-validator`. The A2A client of `a2a-sdk` 1.4.1, made from the
+card URL only, finds `/a2a` in the card and sends: a success, a tool error, invalid
+input, a text message, an unknown skill, a token skill without and with a token,
+`GetTask`, and a wrong version; each result is checked against `a2a.json`.
+`mcp_sdk.mjs` runs the official MCP TypeScript client 2.6.0 in the modes `auto`,
+`legacy` and pinned 2026-07-28, with and without a token. Both are manual checks; CI
+does not run them.
+
+Result on 2026-12-23 (local): `check.py` prints `OK` — 27 MCP answers valid against the
+schemas of the four revisions, a valid `AgentCard` (strict protobuf parse), 9 A2A
+answers of the SDK client (4 results valid against `a2a.json`, every error as the
+client expects), the UTCP calls and a valid OpenAPI document. `mcp_sdk.mjs` prints `OK`
+for the five runs. The first run found that the SDK client sends numbers in a data part
+as doubles (`99.0`); the A2A input now reads exact integer doubles as integers.
 
 ## Build, test, size
 
 - `cargo test -p agent-surface` (the protocol tests of the source copies, the drift
   check and its mutation tests).
 - `cargo clippy -p agent-surface --lib --target wasm32-unknown-unknown -- -D warnings`
-- Measured 2026-12-22, local, release with LTO: a `cdylib` with the six-tool test
-  registry and one `handle` call is 597 KB raw, 195 KB gzip as Wasm (serde_json and
+- Measured 2026-12-22 (before the A2A endpoint; not measured again), local, release
+  with LTO: a `cdylib` with the six-tool test registry and one `handle` call is 597 KB
+  raw, 195 KB gzip as Wasm (serde_json and
   schemars included). Native time per call: REST `get_item` 5.3 µs, MCP `tools/call`
   4.6 µs, MCP `tools/list` 64 µs, `/utcp` 57 µs, OpenAPI 46 µs. A measurement on a
-  deployed Worker is still open.
+  deployed Worker is still open. The agent card of the example server is 5,811 bytes
+  (1,519 gzip) with the A2A endpoint and the `skill-call` schemas; it was 3,087 bytes.

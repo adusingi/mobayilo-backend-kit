@@ -5,7 +5,7 @@ description: One more view of the registry, at /a2a — an A2A 1.0 message names
 x-wayfinder-type: task
 x-wayfinder-status: open
 x-wayfinder-blocked-by: ["15"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T16:49:18+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T17:25:00+09:00" }
 ---
 
 # 25 — agent-surface: tools callable by A2A messages
@@ -127,3 +127,70 @@ skill chosen from free text.
 - [ ] MCP and REST answers did not change
 - [ ] The review is done and its findings are corrected
 - [ ] The owner said yes to the release
+
+## Outcome
+
+Written by the worker on 2026-12-23, before the review by a fresh agent.
+
+### What is there
+
+- Three commits. The first moves the origin rule, CORS, the JSON-RPC envelope and the 401,
+  403, 413 and 429 answers of `/mcp` to `src/rpc/` with no change of behaviour: the
+  existing tests did not change, and a dump of 250 MCP answers (bodies, status, headers)
+  was byte for byte the same before and after. The second adds `src/a2a/`, the card, the
+  `llms.txt` line, `Interface::A2a`, `Paths::a2a` and the testkit checks. The third reads
+  integral doubles as integers (see Deviations) and adds the A2A calls to `check.py`.
+- The endpoint, the message, the answer and the card are as in Scope. The order is the
+  order of `/mcp`: origin, HTTP method, size, rate limit, parse, version, admission,
+  JSON-RPC method (the body is parsed before the rate limit only to name the report).
+- After the second commit the REST and MCP answers of the dump were still byte for byte
+  the same; only the card and `llms.txt` changed.
+- Tests: one for each `Admission` against a public tool, a token tool, a text message and
+  `GetTask`; a failing random source runs nothing (`-32603`); two equal bodies get other
+  identifiers; the output `{"z":1.0,"big":1180591620717411303424,"a":-5}` is the same bytes
+  in REST, MCP and A2A; caller text in errors is cut; a mutation test in
+  `src/testkit/tests_a2a.rs` for each new testkit check.
+- Each new guard was turned off one at a time, and at least one test failed each time:
+  origin, size, `RateLimited`, `Unauthorized`, `Forbidden`, the token rule with
+  `Anonymous`, `Allowed`, the version, the extra key, the second data part, `taskId`, the
+  push configuration and the media type.
+
+### Deviations and choices
+
+- **Integral doubles.** The `a2a-sdk` client sends a data part as a protobuf `Value`, so
+  `99` arrives as `99.0` and a tool with an integer field refused it. The A2A input now
+  reads a double with no fraction and an absolute value below 2^53 as an integer, at every
+  depth. A tool cannot tell `2.0` from `2` over A2A; the README lists it as a risk. The
+  output is not touched.
+- **No `data` in the 401, 403 and 429 errors of `/a2a`.** MCP puts `{"code": …}` there;
+  A2A wants `data` to be an array of typed details, and the HTTP status already says it.
+- **A repeated `A2A-Version`** (header or query), or a header and a query that differ, is
+  `-32009` with HTTP 200, not the 400 of the MCP headers: the version error of A2A is a
+  JSON-RPC error.
+- **A text part with a media type other than `text/plain`** is `-32005`, as a data part.
+- **An empty `taskId`** counts as absent (ProtoJSON writes no empty text).
+- **`ListTasks`** checks `pageSize` (1 to 100, absent means 50): another value is
+  `-32602`, as the standard says.
+- **The artifact name** is the name of the tool.
+- **`site/`** is unchanged: it describes the released 0.5.0, and that is still true. The
+  release must change the risk "A2A clients find no A2A interface" and the view table of
+  `site/src/crates/agent-surface.html`.
+- The README is 391 lines (296 before): the A2A sections and the upgrade notes.
+
+### Measurements
+
+- The agent card of the example server grows from 3,087 to 5,811 bytes (+2,724; 1,519
+  gzip). Most of it is the input schema of each skill in the `skill-call/v1` extension.
+- `check.py` (local, 2026-12-23): `OK`. 27 MCP answers valid against the schemas of the
+  four revisions; the card valid against `a2a.json` and as the protobuf `AgentCard`; 9 A2A
+  answers of the `a2a-sdk` 1.4.1 client made from the card URL only, 4 results valid
+  against `a2a.json` and every error as the client expects; UTCP and OpenAPI valid. The
+  first run found the integral doubles. `mcp_sdk.mjs`: `OK` for the five runs.
+
+### Not verified
+
+- The Wasm size and the time per call with the A2A endpoint (the README keeps the
+  numbers of 2026-12-22 and says so).
+- A deployed Worker, and other A2A clients than `a2a-sdk` 1.4.1.
+- The review by a fresh agent (still to do).
+

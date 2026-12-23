@@ -3,10 +3,35 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T17:19:00+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+Added (ticket 25):
+
+- `/a2a` (`Paths::a2a`): A2A 1.0 over JSON-RPC 2.0. `SendMessage` with one data part
+  `{ "skill", "input" }` calls the tool and answers a finished `Task`; the output is
+  embedded byte for byte as in MCP and REST. A text message gets the skills and an
+  example. Other methods answer the A2A error of a server that keeps no task.
+- The agent card lists `/a2a` in `supportedInterfaces` and has a fourth extension,
+  `…/skill-call/v1`, with the input schema of each skill. Skill examples are data
+  parts, ready to send. `llms.txt` has an A2A line and a `curl` example.
+- `Interface::A2a` (`"a2a"`) in reports.
+- `testkit::check` checks the A2A interface of the card, the extension schemas, each
+  skill example and the A2A example of `llms.txt`.
+- Dependency `getrandom` (with `wasm_js` on wasm32) for task identifiers.
+
+Changed:
+
+- The origin rule, CORS, the JSON-RPC envelope and the 401, 403, 413 and 429 answers
+  of `/mcp` moved to a shared module. The answers of `/mcp` are unchanged.
+
+Upgrade: a host must route `/a2a` to `Registry::handle`, add `a2a` to a `Paths` literal
+that names every field, handle `Interface::A2a`, and know that `allowed_origins` now
+also opens `/a2a`. See "Update a host from 0.5.0" in the README.
 
 ## 0.5.0 — 2026-12-23
 
