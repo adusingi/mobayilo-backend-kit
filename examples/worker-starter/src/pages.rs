@@ -24,18 +24,14 @@ pub fn escape(text: &str) -> String {
     out
 }
 
-fn layout(brand: &str, title: &str, body: &str, script: &str) -> String {
-    layout_with(brand, title, body, script, "strict-origin")
-}
-
-/// The page frame with `referrer` in `<meta name="referrer">`: it must be
-/// the value of the `Referrer-Policy` header, because the `<meta>` wins in
-/// the browser.
-pub fn layout_with(brand: &str, title: &str, body: &str, script: &str, referrer: &str) -> String {
+/// The page frame. Its `<meta name="referrer">` is `strict-origin`, the
+/// value of the `Referrer-Policy` header of every page (`http::page`):
+/// the two must agree, because the `<meta>` wins in the browser.
+pub fn layout(brand: &str, title: &str, body: &str, script: &str) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <meta name=\"referrer\" content=\"{referrer}\">\
+         <meta name=\"referrer\" content=\"strict-origin\">\
          <title>{title} · {brand}</title><style>\
          body{{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;\
          color:#142139;line-height:1.5}}\
@@ -54,7 +50,6 @@ pub fn layout_with(brand: &str, title: &str, body: &str, script: &str, referrer:
          </style></head>\n<body><main><h1>{title}</h1>\n{body}\n</main>{script}</body></html>\n",
         brand = escape(brand),
         title = escape(title),
-        referrer = escape(referrer),
     )
 }
 

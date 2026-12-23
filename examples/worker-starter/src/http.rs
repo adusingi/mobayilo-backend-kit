@@ -99,26 +99,6 @@ fn decode(text: &str) -> Option<String> {
 /// `Origin` on a form `POST`. `no-referrer` makes Chromium send
 /// `Origin: null`, and `request_is_same_origin` then refuses every form.
 pub fn page(status: u16, html: String, script_nonce: Option<&str>) -> Result<Response> {
-    with_headers(status, html, script_nonce, "strict-origin")
-}
-
-/// A page of a newsletter link (the confirm and the unsubscribe pages):
-/// the token is in the URL, so `Referrer-Policy: no-referrer` (newsletter
-/// README, step 6), and `X-Robots-Tag: noindex`, as a search engine must
-/// not keep a link. A form `POST` from such a page carries `Origin: null`:
-/// see [`same_origin_without_referrer`].
-pub fn link_page(status: u16, html: String) -> Result<Response> {
-    let mut response = with_headers(status, html, None, "no-referrer")?;
-    response.headers_mut().set("x-robots-tag", "noindex")?;
-    Ok(response)
-}
-
-fn with_headers(
-    status: u16,
-    html: String,
-    script_nonce: Option<&str>,
-    referrer: &str,
-) -> Result<Response> {
     let script = script_nonce.map_or(String::new(), |n| format!(" script-src 'nonce-{n}';"));
     let csp = format!(
         "default-src 'none'; style-src 'unsafe-inline';{script} form-action 'self'; \
@@ -127,7 +107,7 @@ fn with_headers(
     let headers = Headers::new();
     headers.set("content-type", "text/html; charset=utf-8")?;
     headers.set("content-security-policy", &csp)?;
-    headers.set("referrer-policy", referrer)?;
+    headers.set("referrer-policy", "strict-origin")?;
     headers.set("cache-control", "no-store")?;
     headers.set("x-content-type-options", "nosniff")?;
     Ok(Response::from_html(html)?
@@ -135,16 +115,16 @@ fn with_headers(
         .with_headers(headers))
 }
 
-/// [`same_origin`] for the `POST` of a page of [`link_page`]. A browser
-/// sends `Origin: null` there (the Fetch standard, "serialize a request
-/// origin": `no-referrer` gives `null`), so `null` counts as no `Origin`
-/// only together with `Sec-Fetch-Site: same-origin`, a header that no page
-/// can set. A cross-site `POST` still has `Sec-Fetch-Site: cross-site`.
-pub fn same_origin_without_referrer(req: &Request, own_origin: &str) -> bool {
-    let site = header(req, "sec-fetch-site");
-    let origin = header(req, "origin")
-        .filter(|origin| !(origin == "null" && site.as_deref() == Some("same-origin")));
-    passwordless_auth::request_is_same_origin(site.as_deref(), origin.as_deref(), own_origin)
+/// A page of a newsletter link (the confirm and the unsubscribe pages,
+/// and their answers): [`page`] with `X-Robots-Tag: noindex`, as a search
+/// engine must not keep a link. Its `Referrer-Policy` stays
+/// `strict-origin`: a `Referer` holds only the origin, never the token of
+/// the URL, and the button still sends a real `Origin` (newsletter README,
+/// step 6).
+pub fn link_page(status: u16, html: String) -> Result<Response> {
+    let mut response = page(status, html, None)?;
+    response.headers_mut().set("x-robots-tag", "noindex")?;
+    Ok(response)
 }
 
 /// A `303 See Other` to a path of this site, with the same headers.

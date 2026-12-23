@@ -7,9 +7,12 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
     list TEXT NOT NULL CHECK(typeof(list) = 'text' AND length(list) BETWEEN 1 AND 64),
     address TEXT NOT NULL
         CHECK(typeof(address) = 'text' AND length(address) BETWEEN 3 AND 254),
+    mailbox TEXT NOT NULL
+        CHECK(typeof(mailbox) = 'text' AND length(mailbox) BETWEEN 3 AND 254),
     name TEXT CHECK(name IS NULL OR (typeof(name) = 'text' AND length(name) BETWEEN 1 AND 100)),
     state TEXT NOT NULL CHECK(state IN ('pending', 'confirmed', 'unsubscribed')),
-    consent TEXT NOT NULL CHECK(typeof(consent) = 'text' AND length(consent) BETWEEN 1 AND 64),
+    consent TEXT
+        CHECK(consent IS NULL OR (typeof(consent) = 'text' AND length(consent) BETWEEN 1 AND 64)),
     source TEXT NOT NULL CHECK(typeof(source) = 'text' AND length(source) BETWEEN 1 AND 64),
     token_digest BLOB UNIQUE CHECK(token_digest IS NULL
         OR (typeof(token_digest) = 'blob' AND length(token_digest) = 32)),
@@ -21,11 +24,13 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
     confirmed_at INTEGER CHECK(confirmed_at IS NULL OR typeof(confirmed_at) = 'integer'),
     unsubscribed_at INTEGER
         CHECK(unsubscribed_at IS NULL OR typeof(unsubscribed_at) = 'integer'),
-    UNIQUE (list, address)
+    CHECK((state = 'unsubscribed') = (unsubscribed_at IS NOT NULL)),
+    CHECK(state <> 'confirmed' OR (consent IS NOT NULL AND confirmed_at IS NOT NULL)),
+    UNIQUE (list, mailbox)
 );
 CREATE INDEX IF NOT EXISTS newsletter_subscribers_state
     ON newsletter_subscribers(list, state);
-CREATE INDEX IF NOT EXISTS newsletter_subscribers_address
-    ON newsletter_subscribers(address);
+CREATE INDEX IF NOT EXISTS newsletter_subscribers_mailbox
+    ON newsletter_subscribers(mailbox);
 CREATE INDEX IF NOT EXISTS newsletter_subscribers_pending
     ON newsletter_subscribers(token_at) WHERE state = 'pending';

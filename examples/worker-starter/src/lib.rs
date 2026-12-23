@@ -30,7 +30,7 @@ use worker::{Context, Env, Request, Response, ScheduleContext, ScheduledEvent, e
 /// Every request. A bad setting or a storage error gives a neutral error
 /// page; the log line names only the setting or the step, never a value.
 #[event(fetch)]
-async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response> {
+async fn fetch(req: Request, env: Env, worker_ctx: Context) -> worker::Result<Response> {
     let brand = setting(&env, "APP_NAME").unwrap_or_else(|| "Sign in".to_owned());
     let error = |status: u16, text: &str| {
         http::page(
@@ -50,6 +50,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
         config,
         db: env.d1("DB")?,
         env,
+        worker: worker_ctx,
     };
     match routes::handle(&ctx, req).await {
         Ok(response) => Ok(response),
@@ -87,11 +88,7 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     if pruned.is_err() {
         worker::console_error!("prune: contact sends failed");
     }
-    let newsletter = match newsletter::sql::prune(now()) {
-        Ok(statement) => newsletter_store::run(&db, &statement).await,
-        Err(error) => Err(worker::Error::from(error.to_string())),
-    };
-    if newsletter.is_err() {
+    if newsletter_store::prune(&db, now()).await.is_err() {
         worker::console_error!("prune: newsletter failed");
     }
 }

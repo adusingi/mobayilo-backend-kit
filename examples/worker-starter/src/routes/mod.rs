@@ -11,8 +11,8 @@
 //! | POST | `/sign-out`, `/sign-out/everywhere` | [`session`] |
 //! | GET, POST | `/contact` | [`contact`]: the contact form and its send |
 //! | GET, POST | `/newsletter` | [`newsletter`]: the subscribe form |
-//! | GET, POST | `/newsletter/confirm` | [`newsletter_links`]: the confirm page and its button |
-//! | GET, POST | `/newsletter/unsubscribe` | [`newsletter_links`]: the unsubscribe page, its button and the one-click `POST` |
+//! | GET, POST | `/newsletter/confirm` | [`newsletter_confirm`]: the confirm page and its button |
+//! | GET, POST | `/newsletter/unsubscribe` | [`newsletter_unsubscribe`]: the unsubscribe page, its button and the one-click `POST` |
 
 mod code;
 mod contact;
@@ -20,13 +20,15 @@ mod contact_mail;
 mod issue;
 mod link;
 mod newsletter;
-mod newsletter_links;
+mod newsletter_confirm;
+mod newsletter_mail;
+mod newsletter_unsubscribe;
 mod session;
 
 use crate::config::Config;
 use crate::http::{method, page};
 use crate::pages;
-use worker::{D1Database, Env, Request, Response, Result};
+use worker::{Context, D1Database, Env, Request, Response, Result};
 
 /// What every handler needs.
 pub struct Ctx {
@@ -36,6 +38,9 @@ pub struct Ctx {
     pub db: D1Database,
     /// The bindings, for the rate-limit bindings.
     pub env: Env,
+    /// The context of the request, for `wait_until`: work that runs after
+    /// the answer (the confirmation email of the newsletter).
+    pub worker: Context,
 }
 
 /// Unix seconds from the Worker clock. `Date.now()` is milliseconds; every
@@ -65,10 +70,10 @@ pub async fn handle(ctx: &Ctx, mut req: Request) -> Result<Response> {
         ("POST", "/contact") => contact::post(ctx, &mut req).await,
         ("GET", "/newsletter") => newsletter::get(ctx),
         ("POST", "/newsletter") => newsletter::post(ctx, &mut req).await,
-        ("GET", "/newsletter/confirm") => newsletter_links::confirm_get(ctx, &req),
-        ("POST", "/newsletter/confirm") => newsletter_links::confirm_post(ctx, &req).await,
-        ("GET", "/newsletter/unsubscribe") => newsletter_links::unsubscribe_get(ctx, &req),
-        ("POST", "/newsletter/unsubscribe") => newsletter_links::unsubscribe_post(ctx, &req).await,
+        ("GET", "/newsletter/confirm") => newsletter_confirm::get(ctx, &req).await,
+        ("POST", "/newsletter/confirm") => newsletter_confirm::post(ctx, &mut req).await,
+        ("GET", "/newsletter/unsubscribe") => newsletter_unsubscribe::get(ctx, &req),
+        ("POST", "/newsletter/unsubscribe") => newsletter_unsubscribe::post(ctx, &req).await,
         _ => page(
             404,
             pages::notice(brand, "Not found", "This page does not exist."),

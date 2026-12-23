@@ -2,7 +2,7 @@
 //! (rate-limit README, "Use it in a Worker with D1", step 3), and the
 //! minute limits of the contact form and of the newsletter form.
 
-use rate_limit::{Count, Counter, Key, Level, NetworkKey, OnFailure, Period};
+use rate_limit::{Count, Counter, Key, Level, OnFailure, Period};
 use std::cell::Cell;
 use worker::Env;
 
@@ -22,8 +22,9 @@ pub const NEWSLETTER_MINUTE: Level =
     Level::new("RATE_LIMIT_NEWSLETTER", 5, Period::Sixty, OnFailure::Refuse);
 
 /// At most 20 subscribes per network (the IPv6 /48, or the IPv4 address)
-/// in 60 seconds (binding `RATE_LIMIT_NEWSLETTER_NETWORK`): one /48 holds
-/// 65 536 clients of [`NEWSLETTER_MINUTE`].
+/// in 60 seconds (binding `RATE_LIMIT_NEWSLETTER_NETWORK`), counted with
+/// `rate_limit::check_network` after the client: one /48 holds 65 536
+/// clients of [`NEWSLETTER_MINUTE`].
 pub const NEWSLETTER_NETWORK_MINUTE: Level = Level::new(
     "RATE_LIMIT_NEWSLETTER_NETWORK",
     20,
@@ -53,27 +54,16 @@ impl<'a> Bindings<'a> {
     pub fn failed(&self) -> bool {
         self.failed.get()
     }
+}
 
-    /// Counts `network` at `level`; `true` when the request must stop. The
-    /// same failure rule as `rate_limit::check_client`: `rate-limit` 0.4
-    /// has no `Key` for a `NetworkKey`, so this count calls the binding
-    /// itself.
-    pub async fn network_refused(&self, level: &Level, network: &NetworkKey) -> bool {
-        match self.count_text(level, network.as_str()).await {
-            Count::Within => false,
-            Count::Over => true,
-            Count::Failed => level.on_failure() == OnFailure::Refuse,
-        }
-    }
-
-    /// One count of the binding of `level` for the key text `key`.
-    async fn count_text(&self, level: &Level, key: &str) -> Count {
+impl Counter for Bindings<'_> {
+    async fn count(&self, level: &Level, key: Key<'_>) -> Count {
         let Ok(binding) = self.env.rate_limiter(level.name()) else {
             worker::console_error!("rate limit: no binding {}", level.name());
             self.failed.set(true);
             return Count::Failed;
         };
-        match binding.limit(key.to_owned()).await {
+        match binding.limit(key.as_str().to_owned()).await {
             Ok(outcome) if outcome.success => Count::Within,
             Ok(_) => Count::Over,
             Err(_) => {
@@ -82,11 +72,5 @@ impl<'a> Bindings<'a> {
                 Count::Failed
             }
         }
-    }
-}
-
-impl Counter for Bindings<'_> {
-    async fn count(&self, level: &Level, key: Key<'_>) -> Count {
-        self.count_text(level, key.as_str()).await
     }
 }

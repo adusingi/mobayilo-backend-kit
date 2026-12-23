@@ -2,8 +2,9 @@
 # End-to-end test of the Worker under `wrangler dev` (local mode, no
 # Cloudflare login): code flow, link flow, five wrong codes, sign-out,
 # sign-out everywhere, the contact form and each of its layers, the
-# newsletter (scripts/e2e-newsletter.sh), and mail that is not configured.
-# The helpers are in scripts/e2e-lib.sh.
+# newsletter (scripts/e2e-newsletter*.sh, with a slow mail provider in
+# scripts/slow-mail.py), and mail that is not configured. The helpers are in
+# scripts/e2e-lib.sh and scripts/e2e-newsletter-lib.sh.
 #
 # Needs: node/npm (`npm install` done), worker-build, curl, python3, openssl
 # and Mailpit (https://mailpit.axllent.org). Every file it writes is under
@@ -11,7 +12,7 @@
 #
 # Usage: bash scripts/e2e.sh        (from examples/worker-starter)
 # Ports: see scripts/serve.sh (E2E_PORT, E2E_INSPECTOR_PORT, E2E_MAILPIT_PORT,
-# E2E_SMTP_PORT).
+# E2E_SMTP_PORT, E2E_SLOW_MAIL_PORT).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,7 +22,10 @@ mkdir -p "$WORK/jars"
 TIMES="$WORK/times.tsv"
 : > "$TIMES"
 source scripts/e2e-lib.sh
+source scripts/e2e-newsletter-lib.sh
 source scripts/e2e-newsletter.sh
+source scripts/e2e-newsletter-links.sh
+source scripts/e2e-newsletter-fail.sh
 
 # --- start Mailpit and the Worker -------------------------------------------
 start_mailpit
@@ -123,6 +127,10 @@ source scripts/e2e-contact.sh
 
 # --- 5d. the newsletter: subscribe, confirm, unsubscribe, one-click, the limits ----
 newsletter_flow
+newsletter_links
+newsletter_limits
+newsletter_mail_fails
+newsletter_storage_fails
 newsletter_prune_rows
 
 # --- 6. housekeeping (the cron handler) ----------------------------------------------
@@ -134,6 +142,7 @@ newsletter_prune
 
 # --- 7. no mail provider: fail closed -------------------------------------------------
 stop_worker
+newsletter_slow_mail # 7a: a slow mail provider does not delay the answer
 write_vars "$WORK/vars-nomail" no
 start_worker "$WORK/vars-nomail"
 r=$(post n /sign-in email=reader.none@example.com)

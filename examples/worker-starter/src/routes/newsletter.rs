@@ -1,39 +1,36 @@
 //! `GET /newsletter` and `POST /newsletter`: the subscribe form of
 //! `forms` (name, email, the consent box), the minute limits of
-//! `rate-limit` per client and per network, the subscribe of `newsletter`
-//! (one guarded D1 statement), and the confirmation email of
-//! `mail-delivery` (newsletter README, "Use it in a Worker with D1",
-//! steps 4 and 5). The visitor sees `newsletter::SUBSCRIBE_ANSWER` in every
-//! case but a storage failure, so the page never tells who is on the list.
+//! `rate-limit` per client and per network, and the subscribe of
+//! `newsletter` (one guarded D1 statement) (newsletter README, "Use it in
+//! a Worker with D1", step 4). The visitor sees
+//! `newsletter::SUBSCRIBE_ANSWER` in every case but a storage failure, and
+//! the confirmation email is built and sent after the answer
+//! (`wait_until`), so neither the text nor the time of the answer tells
+//! who is on the list.
 
+use super::newsletter_confirm::CONSENT_TEXT;
+use super::newsletter_mail::send_confirmation;
 use super::{Ctx, now};
-use crate::config::{encode_hex, random_bytes};
 use crate::http::{header, page};
 use crate::limits::{Bindings, NEWSLETTER_MINUTE, NEWSLETTER_NETWORK_MINUTE};
-use crate::mail::{ACCENT, send_message};
 use crate::{newsletter_pages, newsletter_store};
 use forms::{Accepted, Entry, Field, Form, Page, Refusal, RequestHeaders, StampPolicy};
-use mail_delivery::{DeliveryOutcome, Message};
+use newsletter::Subscription;
 use newsletter::sql::{self, ConfirmPolicy, SubscribeDecision};
-use newsletter::{Branding, ConfirmToken, Confirmation, ENGLISH, Subscription};
-use rate_limit::{ClientKey, NetworkKey, check_client};
+use rate_limit::{ClientKey, NetworkKey, check_client, check_network};
 use worker::{Request, Response, Result};
 
 /// The one list of this Worker.
 pub const LIST: &str = "news";
 /// How long a confirmation link works: the email and the confirm use it.
 pub const POLICY: ConfirmPolicy = ConfirmPolicy::DEFAULT;
-/// The text of the consent box. Change [`CONSENT_VERSION`] with it: the
-/// table keeps the version that the person saw, not the text.
-const CONSENT_TEXT: &str = "I want to get the newsletter by email. \
-I can unsubscribe at any time with the link in each email.";
-/// The version of [`CONSENT_TEXT`].
-const CONSENT_VERSION: &str = "2026-12-v1";
-/// Where the form is, in the `source` column.
+/// Where the form is, in the `source` column: a constant, never a form
+/// value.
 const SOURCE: &str = "newsletter-page";
 
 /// The newsletter form: one definition for the checks and the HTML. The
-/// box is required and never checked on a new page.
+/// box has the sentence of the confirm page; it is required and never
+/// checked on a new page.
 pub const NEWSLETTER: Form = Form::new(
     "newsletter",
     &[
@@ -50,8 +47,9 @@ const TOO_FAST: &str = "Your request is not saved yet. Check it, then send it ag
 const TOO_OLD: &str =
     "This page was open for a long time, so your request is not saved yet. Send it again.";
 const INVALID: &str = "Your request is not saved. Correct the fields marked below.";
-const NAME: &str = "Your request is not saved. Your name has a character that an email \
-cannot show. Change the name, or leave it empty.";
+/// The name passed `forms`, but not the display rule of `newsletter`.
+pub const NAME: &str = "Your name has a character that an email cannot show. \
+Change the name, or leave it empty.";
 const REFUSED: &str = "Your request was not saved. Fill in this form, then send it from this page.";
 const NOT_SAVED: &str = "Your request was not saved. Check it, then send it again.";
 const MINUTE: &str = "Your request was not saved: too many requests came from your connection \
@@ -89,8 +87,8 @@ pub fn get(ctx: &Ctx) -> Result<Response> {
     render(ctx, 200, None, &Entry::new(&NEWSLETTER))
 }
 
-/// Checks the form in the order of the layers, subscribes, and sends the
-/// confirmation email.
+/// Checks the form in the order of the layers, subscribes, answers, and
+/// sends the confirmation email after the answer.
 pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     let config = &ctx.config;
     let (site, origin, length) = (
@@ -110,17 +108,13 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     let address = header(req, "cf-connecting-ip");
     let counter = Bindings::new(&ctx.env);
     let client = ClientKey::from_address(address.as_deref());
-    let limited = check_client(&counter, &NEWSLETTER_MINUTE, &client)
-        .await
-        .is_err()
-        || counter
-            .network_refused(
-                &NEWSLETTER_NETWORK_MINUTE,
-                &NetworkKey::from_address(address.as_deref()),
-            )
-            .await;
-    if limited {
-        return over_limit(ctx, counter.failed());
+    let network = NetworkKey::from_address(address.as_deref());
+    let limited = match check_client(&counter, &NEWSLETTER_MINUTE, &client).await {
+        Ok(()) => check_network(&counter, &NEWSLETTER_NETWORK_MINUTE, &network).await,
+        Err(refusal) => Err(refusal),
+    };
+    if let Err(refusal) = limited {
+        return over_limit(ctx, counter.failed(), refusal.retry_after_secs());
     }
     let body = req.bytes().await.unwrap_or_default();
     let accepted = match NEWSLETTER.receive(&config.forms, &body, now(), StampPolicy::DEFAULT) {
@@ -135,22 +129,27 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         return render(ctx, 503, Some(UNAVAILABLE), &entry);
     }
     let values = accepted.values();
-    let name = values.get("name").filter(|name| !name.is_empty());
     let subscription = match Subscription::new(
         LIST,
         values.get("email").unwrap_or_default(),
-        name,
-        CONSENT_VERSION,
+        values.get("name").filter(|name| !name.is_empty()),
         SOURCE,
     ) {
         Ok(subscription) if values.checked("consent") => subscription,
-        Err(newsletter::Error::InvalidName) => return render(ctx, 422, Some(NAME), &entry),
+        Err(newsletter::Error::InvalidName) => {
+            let status = format!("Your request is not saved. {NAME}");
+            return render(ctx, 422, Some(&status), &entry);
+        }
         _ => return render(ctx, 422, Some(INVALID), &entry),
     };
     let subscribe = sql::subscribe(&config.newsletter, &subscription, now())
         .map_err(|e| worker::Error::from(e.to_string()))?;
+    // The one D1 statement. Everything that depends on its result for this
+    // address runs after the answer.
     match newsletter_store::subscribe(&ctx.db, subscribe).await {
-        SubscribeDecision::SendConfirmation(token) => send(ctx, &subscription, &token).await,
+        SubscribeDecision::SendConfirmation(token) => {
+            send_confirmation(ctx, subscription.address().to_owned(), token);
+        }
         SubscribeDecision::NothingToSend => {}
         SubscribeDecision::Unavailable => {
             worker::console_error!("newsletter: storage failed");
@@ -164,55 +163,8 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
     )
 }
 
-/// Sends the confirmation email. A failure changes nothing for the visitor
-/// (newsletter README, "Risks you accept", 4): the log says it, without the
-/// address, and the visitor can try again after 10 minutes.
-async fn send(ctx: &Ctx, subscription: &Subscription, token: &ConfirmToken) {
-    let Some(message) = confirmation(ctx, subscription, token) else {
-        worker::console_error!("newsletter: confirmation email could not be built");
-        return;
-    };
-    match send_message(&ctx.config.mail, &message).await {
-        DeliveryOutcome::Accepted { .. } => {}
-        DeliveryOutcome::Rejected { .. } => {
-            worker::console_error!("newsletter: confirmation email not sent (rejected)");
-        }
-        DeliveryOutcome::Unknown { .. } => {
-            worker::console_error!("newsletter: confirmation email not sent (unknown)");
-        }
-    }
-}
-
-/// The confirmation email of `newsletter` as one message of
-/// `mail-delivery`, to the address as the table stores it.
-fn confirmation(ctx: &Ctx, subscription: &Subscription, token: &ConfirmToken) -> Option<Message> {
-    let config = &ctx.config;
-    let page_url = format!("{}/newsletter/confirm", config.origin);
-    let email = newsletter::confirmation_email(&Confirmation {
-        brand: Branding {
-            name: &config.brand,
-            accent: ACCENT,
-        },
-        origin: &config.origin,
-        page_url: &page_url,
-        token,
-        policy: POLICY,
-        texts: &ENGLISH,
-    })
-    .ok()?;
-    let id = format!("newsletter:{}", encode_hex(&random_bytes().ok()?[..16]));
-    Message::new(
-        id,
-        subscription.address(),
-        email.subject,
-        email.text,
-        Some(email.html),
-    )
-    .ok()
-}
-
 /// The answer of a reached minute limit, or 503 when the counter failed.
-fn over_limit(ctx: &Ctx, counter_failed: bool) -> Result<Response> {
+fn over_limit(ctx: &Ctx, counter_failed: bool, retry_after: u32) -> Result<Response> {
     let brand = &ctx.config.brand;
     if counter_failed {
         return page(
@@ -222,8 +174,9 @@ fn over_limit(ctx: &Ctx, counter_failed: bool) -> Result<Response> {
         );
     }
     let mut response = page(429, crate::pages::notice(brand, "Not saved", MINUTE), None)?;
-    let wait = NEWSLETTER_MINUTE.period().seconds().to_string();
-    response.headers_mut().set("Retry-After", &wait)?;
+    response
+        .headers_mut()
+        .set("Retry-After", &retry_after.to_string())?;
     Ok(response)
 }
 
@@ -234,6 +187,8 @@ fn refused(ctx: &Ctx, refusal: Refusal) -> Result<Response> {
         Refusal::TooFast(entry) => render(ctx, code, Some(TOO_FAST), &entry),
         Refusal::TooOld(entry) => render(ctx, code, Some(TOO_OLD), &entry),
         Refusal::Invalid(entry) => render(ctx, code, Some(INVALID), &entry),
+        // A password manager can fill the trap, and a page can outlive the
+        // key: the values come back with a new stamp and an empty trap.
         Refusal::Trap(entry) | Refusal::BadStamp(entry) => {
             render(ctx, code, Some(NOT_SAVED), &entry)
         }
