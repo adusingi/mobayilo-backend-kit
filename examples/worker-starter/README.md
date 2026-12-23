@@ -155,9 +155,10 @@ form `POST` gets 403, because Chromium sends `Origin: null`.
 ## Deploy
 
 1. `npx wrangler d1 create worker-starter`; put the id into `wrangler.jsonc`.
-2. `npx wrangler d1 migrations apply DB --remote`. A Worker of 0.2.0 that is already
-   deployed: apply the migrations (0002 is new) **before** you deploy 0.3.0; the Worker
-   of 0.2.0 keeps working on the migrated table.
+2. `npx wrangler d1 migrations apply DB --remote`. A Worker of an earlier version
+   that is already deployed: apply the migrations **before** you deploy the new code
+   (0002 is new in 0.3.0, 0003 in 0.4.0); the old Worker keeps working on the migrated
+   database.
 3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN`, `EMAIL_FROM` (a sender verified in
    ZeptoMail) and `CONTACT_INBOX` (where the contact form sends; without it the form
    sends nothing and says so) in `wrangler.jsonc`. `EMAIL_FROM_NAME` (optional) is the sender name that

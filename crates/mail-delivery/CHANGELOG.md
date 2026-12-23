@@ -2,10 +2,14 @@
 type: Changelog
 title: mail-delivery changelog
 description: Notable changes to the mail-delivery crate.
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T23:04:25+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T09:47:00+09:00" }
 ---
 
 # Changelog
+
+## 0.4.0 — 2026-12-23
+
+No change; the version follows the workspace.
 
 All notable changes to `mail-delivery` are recorded here. Versions follow
 Semantic Versioning; releases are git tags of this repository.
