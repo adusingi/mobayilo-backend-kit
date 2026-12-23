@@ -3,7 +3,7 @@ type: Changelog
 title: newsletter changelog
 description: Changes of the newsletter crate, newest first.
 tags: [rust, newsletter, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:10:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T12:18:55+09:00" }
 ---
 
 # Changelog
@@ -49,8 +49,9 @@ The crate was not released, so these changes have no upgrade note.
   `List-Unsubscribe: <URL>` at most 998 characters. `unsubscribe_headers` refuses a
   user, a password, a fragment and non-ASCII.
 - README: send the email after the answer, the time difference that stays, the rows of
-  each path on local D1, the complete quotes of ZeptoMail and Gmail, and risks 2, 6, 7
-  and 8.
+  each path on local D1, the complete quotes of ZeptoMail and Gmail, risks 2, 6, 7 and 8,
+  and `Referrer-Policy: strict-origin` for the pages of the links (with `no-referrer`, the
+  confirm button does not pass a same-origin check in Chromium).
 
 ### Added
 

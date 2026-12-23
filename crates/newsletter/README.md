@@ -174,16 +174,20 @@ its aliases (`sql::forget`).
    - `LinkDoesNotWork`: "This link does not work any more. Subscribe again to get a new
      one."
 
-   Send `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
-7. **The confirm button** (`POST` of the same URL): read the name field with `forms`,
-   then `let consent = Consent::new(name.as_deref(), "2026-12-v1")?;` with the version of
+   Send `Cache-Control: no-store` and `Referrer-Policy: strict-origin` on the pages of
+   steps 6, 7, 9 and 10. `strict-origin` sends only the origin, never the token. Do not use
+   `no-referrer`: Chromium then sends `Origin: null` with the button, and the same-origin
+   check of step 7 refuses it.
+7. **The confirm button** (`POST` of the same URL): check the origin and read the name
+   field with `forms`, then `let consent = Consent::new(name.as_deref(), "2026-12-v1")?;` with the version of
    the consent sentence that the page showed (a constant of your app, never a form
    value), and `sql::confirm(&keys, "news", &link, &consent, method,
    ConfirmPolicy::DEFAULT, now)?`. Run `confirm.statements()` as **one** D1 `batch`,
    count the rows of each result, and give the counts in order to
    `confirm.decide(Ok(&counts))`. Show "You are on the list" (`Confirmed`), "You are
    already on the list" (`AlreadyConfirmed`), or "This link does not work any more.
-   Subscribe again to get a new one." (`LinkDoesNotWork`).
+   Subscribe again to get a new one." (`LinkDoesNotWork`). `Error::InvalidName` of
+   `Consent::new` is a mistake in the field: show the page again with a text that says so.
 8. **Each newsletter email.** `keys.unsubscribe_url("news", id, page_url)?` for each
    person (the `id` column), and `newsletter::unsubscribe_headers(&url)?` for the two
    headers `List-Unsubscribe` and `List-Unsubscribe-Post`. Also put the link in the text
@@ -270,9 +274,11 @@ newsletter service signs the email; check that it signs these two headers.
 7. **A stranger chooses the suggested name and the `+tag`.** The confirm page shows the
    name that the newest subscribe typed; a person who confirms without reading keeps it.
    The address of the row is the one of the newest email, also its `+tag`.
+   At most mail providers `ana+x@` and `ana@` are one inbox. At a provider where they are
+   two people, only one of them can be on a list.
 8. **The ids show how busy the form is.** Every subscribe takes an id, also a refused
-   one (measured on SQLite and on local D1). A subscriber sees the id in the unsubscribe link, so two links show
-   roughly how many subscribes the form got between them.
+   one (measured on SQLite and on local D1). A subscriber sees the id in the unsubscribe
+   link, so two links show roughly how many subscribes the form got between them.
 
 ## Sizes and rows read
 

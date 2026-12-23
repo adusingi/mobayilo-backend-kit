@@ -38,8 +38,8 @@ pub struct Branding<'a> {
 }
 
 /// The texts of the email, for another language. `{brand}` in `subject`,
-/// `intro` and `agreement` becomes the brand name; `{days}` in `validity` becomes the
-/// validity in days. After that, each text is not empty, at most 600 bytes,
+/// `intro` and `agreement` becomes the brand name; `{days}` in `validity`
+/// becomes the validity in days. After that, each text is not empty, at most 600 bytes,
 /// and passes the rule for display text of `mail-delivery` (one paragraph,
 /// no line break).
 #[derive(Clone, Copy, Debug)]

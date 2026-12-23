@@ -164,8 +164,9 @@ pub enum ConfirmDecision {
     /// This link was already used: "You are already on the list."
     AlreadyConfirmed,
     /// The link is older than the validity, a newer link was sent, the
-    /// person unsubscribed after it or was forgotten, or the token is unknown: "This
-    /// link does not work any more. Subscribe again to get a new one."
+    /// person unsubscribed after it or was forgotten, or the token is
+    /// unknown: "This link does not work any more. Subscribe again to get a
+    /// new one."
     LinkDoesNotWork,
     /// The storage failed: nothing changed for sure; "Try again later."
     Unavailable,

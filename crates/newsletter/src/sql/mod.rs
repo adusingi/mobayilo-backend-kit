@@ -28,7 +28,8 @@
 //! 5. **Care**: [`confirmed_page`] reads the confirmed subscribers in pages
 //!    by id; [`count_by_state`] counts a list in one statement;
 //!    [`forget`] deletes one address from every list; [`prune`] deletes
-//!    pending rows after 30 days (never a row that was unsubscribed). Run the prune from a cron trigger.
+//!    pending rows after 30 days (never a row that was unsubscribed). Run
+//!    the prune from a cron trigger.
 //!
 //! Time: the host binds `now` in Unix **seconds**, below
 //! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
