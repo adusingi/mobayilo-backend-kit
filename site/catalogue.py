@@ -40,7 +40,7 @@ AREAS = [
     ]},
     {"name": "Forms", "key": "[ ]", "crates": [
         {"name": "forms", "status": "released",
-         "line": "Contact forms and other public forms, with spam protection."},
+         "line": "Contact forms, newsletter sign-up and other public forms, with spam protection."},
     ]},
 ]
 
