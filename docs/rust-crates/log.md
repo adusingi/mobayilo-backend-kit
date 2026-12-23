@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- Released: tag `v0.6.0` on `d6383ad` with green CI, and the site for it deployed to `kit.mobayilo.com` from `aeb8f57` (39 views checked live, every external link answers). A new project that takes `agent-surface` by the tag builds, passes `testkit::check` and calls its tool over A2A.
 - Version 0.6.0 prepared, with the yes of the owner: A2A messages at `/a2a` in `agent-surface`. The other crates have no code change since 0.5.0. PostgreSQL is no longer named as the next work (decision of the owner).
 - Ticket 25 resolved. Review 25 by a fresh agent (1 High, 1 Medium, 8 Low): all corrected, with a test for each guard. The High was a large integer of an A2A client that changed by one when it was read. The corrections had a check by the CTO session, which ran all gates and both conformance scripts again; no second review by an agent.
 - Ticket 06 closed without its page (decision of the owner): `kit.mobayilo.com` presents the crates, so the design-system site needs no "Backend" page.
