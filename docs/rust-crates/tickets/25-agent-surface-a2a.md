@@ -5,7 +5,7 @@ description: One more view of the registry, at /a2a — an A2A 1.0 message names
 x-wayfinder-type: task
 x-wayfinder-status: open
 x-wayfinder-blocked-by: ["15"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T17:25:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T18:25:00+09:00" }
 ---
 
 # 25 — agent-surface: tools callable by A2A messages
@@ -131,7 +131,9 @@ skill chosen from free text.
 
 ## Outcome
 
-Written by the worker on 2026-12-23, before the review by a fresh agent.
+Written by the worker on 2026-12-23. [Review 25](../reviews/25-agent-surface-a2a.md) by a
+fresh agent found 1 High, 1 Medium and 8 Low; all are corrected, see
+[the fixes](../reviews/25-fixes.md).
 
 ### What is there
 
@@ -170,18 +172,34 @@ Written by the worker on 2026-12-23, before the review by a fresh agent.
   JSON-RPC error.
 - **A text part with a media type other than `text/plain`** is `-32005`, as a data part.
 - **An empty `taskId`** counts as absent (ProtoJSON writes no empty text).
-- **`ListTasks`** checks `pageSize` (1 to 100, absent means 50): another value is
-  `-32602`, as the standard says.
+- **`ListTasks`** checks every filter (review L5): `pageSize` 1 to 100 (absent means 50),
+  `status` a name of `TaskState`, `historyLength` 0 or more, an empty `pageToken`, and the
+  types of the other fields; else `-32602` with the field. `10.0` is read as `10`.
+- **A notification** gets 202 with no body, as at `/mcp` (review L4; the ticket said
+  `-32600`, which JSON-RPC 2.0 forbids).
+- **Input that does not fit the tool** is `invalid_request` in the report (review L3).
+- **The exact number parse** (review H1): the crate enables `float_roundtrip`. At REST and
+  MCP only the text of an input error that repeats a long number changes (42 of 318
+  answers compared with v0.5.0, six numbers that 0.5.0 read wrongly).
 - **The artifact name** is the name of the tool.
 - **`site/`** is unchanged: it describes the released 0.5.0, and that is still true. The
   release must change the risk "A2A clients find no A2A interface" and the view table of
   `site/src/crates/agent-surface.html`.
-- The README is 391 lines (296 before): the A2A sections and the upgrade notes.
+- The README is 410 lines (296 before): the A2A sections, the upgrade notes and the
+  measurements.
+- The release is 0.6.0 (review L8): `Paths` and `Interface` break a build that names every
+  field or variant.
 
 ### Measurements
 
 - The agent card of the example server grows from 3,087 to 5,811 bytes (+2,724; 1,519
   gzip). Most of it is the input schema of each skill in the `skill-call/v1` extension.
+- Wasm of the six-tool test registry, one run (rustc 1.99.1, LTO, no `wasm-opt`): v0.5.0
+  620,499 bytes (201,563 gzip), now 788,769 (256,604): +103,768 for the A2A endpoint with
+  `getrandom`, +64,502 for `float_roundtrip`.
+- Native time per call: A2A `SendMessage` 7.7 µs, MCP `tools/call` 1.9 µs (1.8 in
+  v0.5.0), REST 1.2 µs; about 3 µs of the A2A call are the random source on macOS.
+- After the fixes, 16 more guards were turned off one at a time; each made a test fail.
 - `check.py` (local, 2026-12-23): `OK`. 27 MCP answers valid against the schemas of the
   four revisions; the card valid against `a2a.json` and as the protobuf `AgentCard`; 9 A2A
   answers of the `a2a-sdk` 1.4.1 client made from the card URL only, 4 results valid
@@ -190,8 +208,7 @@ Written by the worker on 2026-12-23, before the review by a fresh agent.
 
 ### Not verified
 
-- The Wasm size and the time per call with the A2A endpoint (the README keeps the
-  numbers of 2026-12-22 and says so).
-- A deployed Worker, and other A2A clients than `a2a-sdk` 1.4.1.
-- The review by a fresh agent (still to do).
+- A deployed Worker (CPU time, and `getrandom` at run time).
+- A2A clients other than `a2a-sdk` 1.4.1 (and `@a2a-js/sdk` 1.3.0, which the review ran).
+- A second review of the fixes by a fresh agent.
 
