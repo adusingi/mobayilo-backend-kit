@@ -401,7 +401,7 @@ as doubles (`99.0`); the A2A input now reads exact integer doubles as integers.
   (201,563 gzip); now 788,769 bytes (256,604 gzip). Of the 168,270 more bytes, the A2A
   endpoint with `getrandom` is 103,768 and the exact number parse (`float_roundtrip`)
   64,502.
-- Native time per call, the same run (v0.5.0 in brackets): REST `get_item` 1.1 µs (1.0),
+- Native time per call, the same run (v0.5.0 in brackets): REST `get_item` 1.2 µs (1.0),
   MCP `tools/call` 1.9 µs (1.8), A2A `SendMessage` 7.7 µs; of these, about 3 µs are the
   four reads of the random source (system calls on macOS; `crypto.getRandomValues` on a
   Worker). Documents: MCP `tools/list` 61 µs, `/utcp` 76 µs, OpenAPI 58 µs, the card

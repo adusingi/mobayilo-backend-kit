@@ -16,9 +16,8 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** release `v0.5.0` (earlier: `v0.4.0`, `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
-Cloudflare D1 and SQLite.
-PostgreSQL support is the next work.
+**Status:** release `v0.6.0` (earlier: `v0.5.0`, `v0.4.0`, `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
+Cloudflare D1 and SQLite. PostgreSQL is not supported.
 
 ## Crates
 
@@ -40,11 +39,28 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.5.0" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.6.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
+
+## Upgrade from 0.5.0
+
+0.6.0 changes only `agent-surface`: other agents can now call your tools with A2A 1.0
+messages at `/a2a`. If you do not use this crate, you change only the tag. If you use it:
+
+- **Your router must send `/a2a` to `Registry::handle`**, as it does for `/mcp`. The agent
+  card now lists this address.
+- **A route of your own at `/a2a` stops working.** Move it, or set another `Paths::a2a`. The
+  endpoint cannot be turned off.
+- **`Paths` has the new field `a2a`, and `Interface` the new variant `A2a`.** A struct
+  literal that names every field, or a `match` without a wildcard arm, does not compile
+  until you add them.
+- **`allowed_origins` now also opens `/a2a`** for these browser origins.
+
+The [README of the crate](crates/agent-surface/README.md) has the full list in "Update a
+host from 0.5.0".
 
 ## Upgrade from 0.4.0
 
@@ -111,7 +127,7 @@ Each crate's `CHANGELOG.md` has the full list.
 ## Databases
 
 - **Cloudflare D1 and SQLite:** supported. The SQL of each crate is written and tested for them.
-- **PostgreSQL:** not supported yet.
+- **PostgreSQL:** not supported.
 
 ## Security
 
