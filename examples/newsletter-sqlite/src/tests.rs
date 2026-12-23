@@ -6,6 +6,7 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
+mod aliases;
 mod care;
 mod flows;
 mod limits;
@@ -144,7 +145,7 @@ async fn changes(pool: &SqlitePool) -> i64 {
 /// Every column of every row, as text: equal snapshots mean equal tables.
 async fn snapshot(pool: &SqlitePool) -> String {
     sqlx::query_scalar(
-        "SELECT coalesce(group_concat(quote(id) || quote(list) || quote(address) || quote(name) \
+        "SELECT coalesce(group_concat(quote(id) || quote(list) || quote(address) || quote(mailbox) || quote(name) \
          || quote(state) || quote(consent) || quote(source) || quote(token_digest) \
          || quote(token_at) || quote(sent_at_1) || quote(sent_at_2) || quote(sent_at_3) \
          || quote(created_at) || quote(confirmed_at) || quote(unsubscribed_at), ';'), '') \

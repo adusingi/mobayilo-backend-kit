@@ -15,6 +15,7 @@ pub const MAX_LABEL_BYTES: usize = 64;
 pub struct Subscription {
     pub(crate) list: String,
     pub(crate) address: String,
+    pub(crate) mailbox: String,
     pub(crate) name: Option<String>,
     pub(crate) consent: String,
     pub(crate) source: String,
@@ -27,7 +28,9 @@ impl Subscription {
     ///   `[a-z0-9._-]`, for example `news`.
     /// - `address`: the address that the visitor typed. It is stored in
     ///   lowercase, and only when `mail-delivery` accepts it as a recipient
-    ///   (a canonical address on a real domain).
+    ///   (a canonical address on a real domain). Its inbox
+    ///   ([`Self::mailbox`]) is the key of the row: every alias of one
+    ///   inbox is one subscriber.
     /// - `name`: optional. White space at both ends is removed; an empty
     ///   name is no name. At most [`MAX_NAME_CHARS`] characters, and the
     ///   rule for display text of `mail-delivery`.
@@ -49,6 +52,7 @@ impl Subscription {
     ) -> Result<Self, Error> {
         check_list(list)?;
         let address = check_address(address)?;
+        let mailbox = mailbox(&address)?;
         let name = check_name(name)?;
         if !label(consent) || !label(source) {
             return Err(Error::InvalidLabel);
@@ -56,6 +60,7 @@ impl Subscription {
         Ok(Self {
             list: list.to_owned(),
             address,
+            mailbox,
             name,
             consent: consent.to_owned(),
             source: source.to_owned(),
@@ -66,6 +71,14 @@ impl Subscription {
     /// confirmation email.
     pub fn address(&self) -> &str {
         &self.address
+    }
+
+    /// The inbox of the address, the key of the row in a list: the address
+    /// in lowercase without a `+tag`; for `gmail.com` and `googlemail.com`
+    /// also without dots, and as `gmail.com`. For example
+    /// `A.Na+news@GoogleMail.com` is `ana@gmail.com`.
+    pub fn mailbox(&self) -> &str {
+        &self.mailbox
     }
 
     /// The list name.
@@ -98,6 +111,27 @@ pub(crate) fn check_address(address: &str) -> Result<String, Error> {
         Ok(_) => Ok(lower),
         Err(_) => Err(Error::InvalidAddress),
     }
+}
+
+/// The inbox of a checked lowercase `address` (see
+/// [`Subscription::mailbox`]).
+///
+/// # Errors
+///
+/// [`Error::InvalidAddress`] when the local part is empty after the removal
+/// of the `+tag`, for example `+news@example.com`.
+pub(crate) fn mailbox(address: &str) -> Result<String, Error> {
+    let (local, domain) = address.rsplit_once('@').ok_or(Error::InvalidAddress)?;
+    let local = local.split_once('+').map_or(local, |(base, _)| base);
+    let (local, domain) = if domain == "gmail.com" || domain == "googlemail.com" {
+        (local.replace('.', ""), "gmail.com")
+    } else {
+        (local.to_owned(), domain)
+    };
+    if local.is_empty() {
+        return Err(Error::InvalidAddress);
+    }
+    Ok(format!("{local}@{domain}"))
 }
 
 fn check_name(name: Option<&str>) -> Result<Option<String>, Error> {

@@ -19,6 +19,36 @@ fn the_address_is_stored_in_lowercase_without_spaces() {
 }
 
 #[test]
+fn every_alias_of_one_inbox_has_one_mailbox() {
+    for (typed, mailbox) in [
+        ("Ana@Example.com", "ana@example.com"),
+        ("ana+news@example.com", "ana@example.com"),
+        ("ana+a+b@example.com", "ana@example.com"),
+        ("a.na@example.com", "a.na@example.com"),
+        ("a.na+x@example.com", "a.na@example.com"),
+        ("ana@gmail.com", "ana@gmail.com"),
+        ("A.N.A+x@GMAIL.com", "ana@gmail.com"),
+        ("ana@googlemail.com", "ana@gmail.com"),
+        ("an.a+1@googlemail.com", "ana@gmail.com"),
+        ("a.na@mail.gmail.com", "a.na@mail.gmail.com"),
+    ] {
+        let s = new(typed, None).unwrap();
+        assert_eq!(s.mailbox(), mailbox, "{typed}");
+        assert_eq!(s.address(), typed.to_ascii_lowercase(), "{typed}");
+    }
+}
+
+#[test]
+fn an_address_without_a_local_part_before_the_tag_is_refused() {
+    for bad in ["+news@example.com", "+@example.com", "+a.b@gmail.com"] {
+        assert!(
+            matches!(new(bad, None), Err(Error::InvalidAddress)),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
 fn an_address_that_mail_delivery_refuses_is_refused() {
     for bad in [
         "",

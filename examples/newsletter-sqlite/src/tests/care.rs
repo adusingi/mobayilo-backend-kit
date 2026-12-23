@@ -9,8 +9,8 @@ async fn fill(pool: &SqlitePool, list: &str, state: &str, count: i64, offset: i6
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) \
          INSERT INTO newsletter_subscribers \
-         (list, address, state, consent, source, sent_at_1, token_at, created_at) \
-         SELECT ?2, 'p' || (i + ?4) || '@example.com', ?3, 'v1', 'test', ?5, ?5, ?5 FROM n",
+         (list, address, mailbox, state, consent, source, sent_at_1, token_at, created_at) \
+         SELECT ?2, 'p' || (i + ?4) || '@example.com', 'p' || (i + ?4) || '@example.com', ?3, 'v1', 'test', ?5, ?5, ?5 FROM n",
     )
     .bind(count)
     .bind(list)

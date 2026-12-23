@@ -4,29 +4,32 @@ use super::{Statement, Value};
 use crate::keys::{ConfirmToken, NewsletterKeys};
 use crate::{Error, Subscription, check_time};
 
-/// At most one confirmation email for one address of a list in this time.
+/// At most one confirmation email for one inbox of a list in this time.
 pub const BETWEEN_SENDS_SECONDS: i64 = 600;
-/// At most this many confirmation emails for one address of a list in 24
+/// At most this many confirmation emails for one inbox of a list in 24
 /// hours.
 pub const SENDS_PER_DAY: u32 = 3;
 
-/// Subscribes one address, in ONE statement: it inserts a pending row, or
-/// it updates a `pending` or `unsubscribed` row to `pending` with a new
-/// token, the name and the labels, only while no confirmation email went to
-/// this address of this list in the last 10 minutes and fewer than 3 in the
-/// last 24 hours. A `confirmed` row, and a refused repeat, are not written
+/// Subscribes one inbox, in ONE statement: it inserts a pending row, or
+/// it updates a `pending` or `unsubscribed` row to `pending` with the typed
+/// address, a new token, the name and the labels, only while no
+/// confirmation email went to this inbox of this list in the last 10
+/// minutes and fewer than 3 in the last 24 hours. The row is found by its
+/// mailbox, so every alias of one inbox shares the limits. A `confirmed` row, and a refused repeat, are not written
 /// at all: the name, the token and the times stay, and the earlier link
 /// stays valid. Two requests at the same time give one row.
 ///
-/// `?1` list, `?2` address, `?3` name or `NULL`, `?4` consent version,
-/// `?5` source, `?6` token digest, `?7` now (Unix seconds). Returns `id`:
+/// `?1` list, `?2` address, `?3` mailbox, `?4` name or `NULL`, `?5`
+/// consent version, `?6` source, `?7` token digest, `?8` now (Unix
+/// seconds). Returns `id`:
 /// one row when the confirmation email must go out, no row when nothing
 /// changed.
 pub const SUBSCRIBE: &str = "INSERT INTO newsletter_subscribers \
-(list, address, name, state, consent, source, token_digest, token_at, sent_at_1, created_at) \
-VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?7, ?7, ?7) \
-ON CONFLICT (list, address) DO UPDATE SET \
-state = 'pending', name = excluded.name, consent = excluded.consent, \
+(list, address, mailbox, name, state, consent, source, token_digest, token_at, sent_at_1, \
+created_at) \
+VALUES (?1, ?2, ?3, ?4, 'pending', ?5, ?6, ?7, ?8, ?8, ?8) \
+ON CONFLICT (list, mailbox) DO UPDATE SET \
+address = excluded.address, state = 'pending', name = excluded.name, consent = excluded.consent, \
 source = excluded.source, token_digest = excluded.token_digest, \
 token_at = excluded.token_at, sent_at_3 = sent_at_2, sent_at_2 = sent_at_1, \
 sent_at_1 = excluded.sent_at_1 \
@@ -76,6 +79,7 @@ impl<'a> Subscribe<'a> {
             vec![
                 Value::Text(&s.list),
                 Value::Text(&s.address),
+                Value::Text(&s.mailbox),
                 s.name.as_deref().map_or(Value::Null, Value::Text),
                 Value::Text(&s.consent),
                 Value::Text(&s.source),

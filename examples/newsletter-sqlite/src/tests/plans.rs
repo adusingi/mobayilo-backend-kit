@@ -63,7 +63,7 @@ async fn check_plans(pool: &SqlitePool) {
     assert_eq!(
         plan(pool, &forget.statement()).await,
         [format!(
-            "SEARCH {TABLE} USING INDEX {TABLE}_address (address=?)"
+            "SEARCH {TABLE} USING INDEX {TABLE}_mailbox (mailbox=?)"
         )]
     );
     assert_eq!(
@@ -92,9 +92,9 @@ async fn every_statement_uses_an_index_with_many_rows_and_statistics() {
     let pool = &fixture.first;
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000) \
-         INSERT INTO newsletter_subscribers (list, address, state, consent, source, \
+         INSERT INTO newsletter_subscribers (list, address, mailbox, state, consent, source, \
          token_digest, token_at, sent_at_1, created_at) \
-         SELECT 'list-' || (i % 3), 'p' || i || '@example.com', \
+         SELECT 'list-' || (i % 3), 'p' || i || '@example.com', 'p' || i || '@example.com', \
          CASE i % 10 WHEN 0 THEN 'pending' WHEN 1 THEN 'unsubscribed' ELSE 'confirmed' END, \
          'v1', 'test', CASE i % 10 WHEN 1 THEN NULL ELSE randomblob(32) END, \
          ?1 - (i % 5000000), ?1 - (i % 5000000), ?1 - (i % 5000000) FROM n",

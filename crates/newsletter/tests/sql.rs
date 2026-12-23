@@ -19,7 +19,7 @@ fn keys() -> NewsletterKeys {
 }
 
 fn subscription(name: Option<&str>) -> Subscription {
-    Subscription::new("news", "Ana@Example.com", name, "2026-12-v1", "footer").unwrap()
+    Subscription::new("news", "Ana+News@Example.com", name, "2026-12-v1", "footer").unwrap()
 }
 
 /// The highest `?n` in `sql`.
@@ -58,6 +58,7 @@ fn subscribe_binds_every_parameter_in_order() {
         texts(statement.params()),
         [
             "news",
+            "ana+news@example.com",
             "ana@example.com",
             "Ana",
             "2026-12-v1",
@@ -68,14 +69,14 @@ fn subscribe_binds_every_parameter_in_order() {
     );
     let none = subscription(None);
     let subscribe = sql::subscribe(&keys, &none, NOW).unwrap();
-    assert_eq!(texts(subscribe.statement().params())[2], "NULL");
+    assert_eq!(texts(subscribe.statement().params())[3], "NULL");
 }
 
 #[test]
 fn two_subscribes_get_two_different_tokens() {
     let keys = keys();
     let sub = subscription(None);
-    let digest = |s: &sql::Subscribe<'_>| match s.statement().params()[5] {
+    let digest = |s: &sql::Subscribe<'_>| match s.statement().params()[6] {
         Value::Blob(bytes) => *bytes,
         _ => panic!("a digest"),
     };
@@ -103,7 +104,7 @@ fn the_token_of_the_email_is_the_one_whose_digest_is_stored() {
     let keys = keys();
     let sub = subscription(None);
     let subscribe = sql::subscribe(&keys, &sub, NOW).unwrap();
-    let Value::Blob(stored) = subscribe.statement().params()[5] else {
+    let Value::Blob(stored) = subscribe.statement().params()[6] else {
         panic!("a digest");
     };
     let stored = *stored;
@@ -224,8 +225,8 @@ fn the_care_statements_are_bounded() {
         texts(sql::count_by_state("news").unwrap().params()),
         ["news"]
     );
-    let forget = sql::forget(" Ana@Example.com").unwrap();
-    assert_eq!(texts(forget.statement().params()), ["ana@example.com"]);
+    let forget = sql::forget(" A.na+Old@GoogleMail.com").unwrap();
+    assert_eq!(texts(forget.statement().params()), ["ana@gmail.com"]);
     assert!(matches!(sql::forget("nobody"), Err(Error::InvalidAddress)));
 }
 

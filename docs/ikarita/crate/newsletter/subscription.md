@@ -23,7 +23,7 @@ None.
 
 ## Uses
 
-- [crate `mail-delivery`](../mail-delivery.md) · approximate · path in the code · [`crates/newsletter/src/subscription.rs:97`](../../../../crates/newsletter/src/subscription.rs#L97)
+- [crate `mail-delivery`](../mail-delivery.md) · approximate · path in the code · [`crates/newsletter/src/subscription.rs:110`](../../../../crates/newsletter/src/subscription.rs#L110)
 
 ## Used by
 
