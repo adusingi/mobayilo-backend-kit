@@ -22,6 +22,7 @@ The `description` in `package.json`: Deploy tool for the static site in dist/ (b
 - Page `src/crate-page.html` · [`site/src/crate-page.html`](../../../site/src/crate-page.html)
 - Page `src/crates/agent-surface.html` · [`site/src/crates/agent-surface.html`](../../../site/src/crates/agent-surface.html)
 - Page `src/crates/api-tokens.html` · [`site/src/crates/api-tokens.html`](../../../site/src/crates/api-tokens.html)
+- Page `src/crates/forms.html` · [`site/src/crates/forms.html`](../../../site/src/crates/forms.html)
 - Page `src/crates/mail-delivery.html` · [`site/src/crates/mail-delivery.html`](../../../site/src/crates/mail-delivery.html)
 - Page `src/crates/passwordless-auth.html` · [`site/src/crates/passwordless-auth.html`](../../../site/src/crates/passwordless-auth.html)
 - Page `src/crates/passwordless-email.html` · [`site/src/crates/passwordless-email.html`](../../../site/src/crates/passwordless-email.html)
