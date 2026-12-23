@@ -3,7 +3,7 @@ type: Ticket
 title: "22 — forms: a checkbox field"
 description: One checkbox in a form, for example "I agree to receive updates", checked and written as HTML by the same definition as the other fields.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["21"]
 generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T10:50:00+09:00" }
 ---
