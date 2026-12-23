@@ -5,7 +5,7 @@ description: A newsletter page in the example Worker with every step on D1, an e
 x-wayfinder-type: task
 x-wayfinder-status: claimed
 x-wayfinder-blocked-by: ["22", "23"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T13:06:40+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T15:10:52+09:00" }
 ---
 
 # 24 — newsletter in the starter, and review of tickets 22 and 23
@@ -79,3 +79,21 @@ Not verified: a deployed Worker (CPU time, the time difference that stays after
 `wait_until`), remote D1, real mail clients for the one-click `POST`, Safari and
 Firefox, a real screen reader.
 
+### The recheck of review 24 (branch `fix/newsletter-recheck`)
+
+The findings of [recheck 24](../reviews/24-newsletter-recheck.md) are corrected; see the
+second part of [the fixes](../reviews/24-fixes.md). In short: the newsletter form has the
+daily limits of `forms::sql::record` (20 for one client, 40 for one network, 200 in all)
+in one D1 batch directly before the subscribe (R1); each send of the starter stops after
+10 s with a log line, and the sign-in page tells a send that is not confirmed (R2);
+risk 6 says at most 5 in 30 days and 53 in a year (R3); R4 is accepted without a
+change; the confirm form carries the version of the consent sentence in a hidden field
+(R5); the e2e checks the exact `+tag` address of the email and of the row (R6); headings
+and fields fit at 320, 390 and 1440 pixels at 100 % and 200 % text size (R7).
+
+Checks (2026-12-23): `scripts/e2e.sh` 293 of 293 (also a mail provider of 12 s: the
+answer comes at once, the send is stopped after 10 s with its log line);
+`scripts/browser.sh` 241 of 241 (Chromium 161). Nine guards were turned off one at a
+time and a test failed each time (the list is in the fixes). The Worker is 838 461 B raw
+and 297 738 B gzip -9. One subscribe of a new inbox reads 9 rows and writes 13 on local
+D1. Not verified: the time limit on a deployed Worker, remote D1.

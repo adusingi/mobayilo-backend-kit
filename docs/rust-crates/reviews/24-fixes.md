@@ -2,7 +2,7 @@
 type: Review
 title: "Fixes of review 24 (newsletter)"
 description: What was corrected for each finding of review 24 in the newsletter crate and its SQLite example, with the commit and the test that fails without the correction, the local D1 measurements, and what the starter must change.
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:14:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T15:10:52+09:00" }
 ---
 
 # Fixes of review 24
@@ -10,7 +10,9 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:14:00+09:00" 
 The findings are in [review 24](24-newsletter-checkbox.md). The CTO session decided each
 correction. Nothing of `newsletter` was released, so the API and the schema changed in
 place, without an upgrade note. The starter (`examples/worker-starter`) was not touched;
-its changes are listed at the end. **No agent reviewed these fixes yet.** Each new
+its changes are listed at the end. A fresh agent reviewed these fixes and the starter
+afterwards ([recheck 24](24-newsletter-recheck.md)); its findings and their corrections
+are in the second part, "Corrections after the recheck". Each new
 guard was turned off once, alone, and a test failed (not a compile error); the file was
 then restored with `git checkout`. 26 of 26 guards were killed.
 
@@ -105,3 +107,44 @@ statements use the unique token index; both unsubscribe statements
 - `MAX_URL_BYTES` is gone (`MAX_PAGE_URL_BYTES`, `MAX_HEADER_URL_BYTES`).
 - The migration: the new `SCHEMA` (column `mailbox`, `consent` nullable, two table
   checks, `UNIQUE (list, mailbox)`, index `newsletter_subscribers_mailbox`).
+
+## Corrections after the recheck
+
+The findings are in [recheck 24](24-newsletter-recheck.md); the CTO session decided each
+correction. The work is on the branch `fix/newsletter-recheck`. The code went in one
+commit (`83c6262`) before its tests (`e0ba84a`, `86c7ea5`): this is a deviation from
+test first. To show that each test guards its correction, each guard was turned off
+alone, the e2e or the browser test failed (column "Test"), and the file was restored
+with `git checkout`. 9 of 9 guards were killed.
+
+| Finding | Correction | Commit | Test that fails without it |
+| --- | --- | --- | --- |
+| R1 — only minute limits on the subscribe | The starter runs `forms::sql::record` (form `newsletter`) as one D1 batch after every check of the input and directly before the subscribe, with `DailyLimits::new(20, 40, 200)` (a comment gives the reason of each number). `AlreadySent` 409, `LimitReached` 429, a failed batch 503, each with a true text and the form again with the values and a new stamp. The record never sees the address. `contact_store.rs` became `form_store.rs` (both forms use it). The `newsletter` README asks for a minute limit and a daily limit (step 4, "What the host must do itself"), and has risks 9 and 10; the rows of the record batch are below. | `83c6262`, `ea7dbab` | e2e "the same stamp twice: 409" (the record removed); "the 21st subscribe of one client in a day" (client limit 21); "the form limit (200 in a day)" (form limit 201); "a failed record batch: 503, never sent" (`Unavailable` treated as `Send`) |
+| R2 — a send that hangs is cancelled without a log line | `mail::send` has an `AbortSignal` of 10 s (`AbortSignal::timeout`) for the request and the answer body; a stopped send is `Unknown { Timeout }` with the log line "mail: the send was stopped after 10000 ms". The sign-in page now tells `Rejected` ("could not be sent") from `Unknown` ("We could not confirm that the sign-in email was sent ..."); the contact page already did. The Worker adapter in the `mail-delivery` README has the same time limit (CHANGELOG "Unreleased"). | `83c6262` | e2e "stuck mail provider: the send is stopped, with a log line" (a slow provider of 12 s; the send without the signal) |
+| R3 — risk 6 said about 4 in 30 days, 52 in a year | "At most 5 in 30 days (days 0, 7, 14, 21 and 28), 53 in a year", also in the first part of this record. | `83c6262` | — (text) |
+| R4 — the button keeps the stranger's name by default | **Accepted, no change.** The person sees the name in a field and can change it; risk 7 of the README names it; an empty field would make every honest person type the name again. | — | — |
+| R5 — the consent version is the one of the `POST` | The confirm form has a hidden field `consent_version` of `forms`. When it is missing or not `CONSENT_VERSION`, nothing is written: 409, the current sentence, the typed name, a new stamp and the text "The text of this page changed after you opened it ...". The field is only compared; `Consent::new` gets the constant. README step 7 says it. | `83c6262`, `ea7dbab` | e2e "another consent version: nothing is confirmed" (the check removed); "no consent version: nothing is confirmed" (a missing field accepted) |
+| R6 — the e2e does not see where the email goes | A new `+tag` address gets the email at exactly that address, the row keeps it in `address` (its `mailbox` is without the tag), and the address without the tag gets nothing. | `e0ba84a` | e2e "a new +tag address: the email goes to exactly that address" (the email sent to `mailbox`) |
+| R7 — the heading goes past the edge at 200 % | `h1` wraps (`overflow-wrap: break-word`, `hyphens: auto`); fields are never wider than the page (`max-width: 100%`, found by the new check at 320 px and 200 % on the sign-in page). The layout check runs at 320, 390 and 1440 pixels, at 100 % and 200 % text size, on the newsletter pages, the contact page and the sign-in page. | `83c6262`, `e0ba84a` | browser "confirm page at 320 px, 200 %: nothing overflows" (the wrap of `h1` removed) |
+
+Also: each subscribe of the e2e has its own stamp (a pool of stamps), the exit cleanup
+stops the slow mail provider when a check fails (`86c7ea5`), and `stamp` no longer
+uses `sed -i` (macOS only).
+
+### Rows of one subscribe on local D1
+
+The record batch of `forms::sql::record` that runs directly before the subscribe
+(`RECORD_SEND` and `FIND_STAMP`, bound values, limits 20, 40 and 200; measured on
+2026-12-23 with a throwaway Worker under `wrangler dev` 4.176.2):
+
+| Path | Rows returned | `rows_read` | `rows_written` |
+| --- | --- | --- | --- |
+| record, new stamp, empty table | `[1, 1]` | 5 + 1 | 6 + 0 |
+| record, the same stamp again (`AlreadySent`) | `[0, 1]` | 3 + 1 | 0 |
+| record, new stamp, 199 sends of the form today | `[1, 1]` | 203 + 1 | 6 + 0 |
+| record, new stamp, 200 sends of the form today (`LimitReached`) | `[0, 0]` | 204 + 0 | 0 |
+
+One subscribe of a new inbox is the record and the subscribe: 6 + 3 = 9 rows read and
+6 + 7 = 13 rows written on an empty table. The count of the form reads one index entry
+for each send of the last 24 hours, so a subscribe reads at most 205 rows more
+than the subscribe alone (the limit of the form is 200).

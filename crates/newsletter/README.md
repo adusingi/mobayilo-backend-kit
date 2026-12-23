@@ -324,6 +324,11 @@ statements and values of the crate, one list with two rows). Remote D1 can diffe
 | forget of one row | 0 | 1 | 1 |
 | count of a list of 2 rows | 2 | 2 | 0 |
 
+The host also runs the daily limits of `forms::sql::record` before the subscribe
+(step 4). On local D1 that batch reads 6 rows and writes 6 for a new stamp on an empty
+table, so one subscribe of a new inbox reads 9 rows and writes 13. Its count of the
+form reads one index entry for each send of the last 24 hours (204 rows at 200 sends).
+
 A refused subscribe writes one row on D1: the table does not change, but the next
 `AUTOINCREMENT` value does, and D1 counts that write (100 000 rows written a day on the
 Workers Free plan). So the ids are not dense (risk 8).
