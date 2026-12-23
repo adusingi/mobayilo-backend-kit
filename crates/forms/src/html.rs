@@ -3,7 +3,7 @@
 //! value is escaped. The ids are `<form>-<field>`, with `-hint` and
 //! `-error` for the texts that `aria-describedby` names.
 
-use crate::definition::{Field, Kind};
+use crate::definition::{CHECKBOX_VALUE, Field, Kind};
 use crate::entry::Entry;
 use crate::{Form, STAMP_FIELD, Stamp, TRAP_FIELD};
 
@@ -124,24 +124,25 @@ impl Form {
             );
         }
         let id = format!("{}-{}", self.name(), field.name);
-        let mut out = format!(
-            "<div class=\"{p}field\"><label class=\"{p}label\" for=\"{id}\">{}",
+        let mut label = format!(
+            "<label class=\"{p}label\" for=\"{id}\">{}",
             escape(field.label)
         );
         if !field.required {
-            out.push_str(&format!(" <span class=\"{p}optional\">(optional)</span>"));
+            label.push_str(&format!(" <span class=\"{p}optional\">(optional)</span>"));
         }
-        out.push_str("</label>");
+        label.push_str("</label>");
+        let mut texts = String::new();
         let mut described = Vec::new();
         if let Some(hint) = field.hint {
-            out.push_str(&format!(
+            texts.push_str(&format!(
                 "<p class=\"{p}hint\" id=\"{id}-hint\">{}</p>",
                 escape(hint)
             ));
             described.push(format!("{id}-hint"));
         }
         if let Some(problem) = problem {
-            out.push_str(&format!(
+            texts.push_str(&format!(
                 "<p class=\"{p}error\" id=\"{id}-error\">{}</p>",
                 escape(problem)
             ));
@@ -160,9 +161,14 @@ impl Form {
         if focus {
             attributes.push_str(" autofocus");
         }
-        out.push_str(&control(field, &attributes, value));
-        out.push_str("</div>");
-        out
+        let control = control(field, &attributes, value);
+        // A box comes before its label, as a person expects it; the other
+        // controls come after their label and its texts.
+        let inner = match field.kind {
+            Kind::Checkbox => [control, label, texts],
+            _ => [label, texts, control],
+        };
+        format!("<div class=\"{p}field\">{}</div>", inner.concat())
     }
 }
 
@@ -216,6 +222,16 @@ fn control(field: &Field, attributes: &str, value: &str) -> String {
             out.push_str("</select>");
             out
         }
+        // Checked only when the person sent the one value of the crate: a
+        // new entry is empty, so a new page never has a checked box.
+        Kind::Checkbox => format!(
+            "<input type=\"checkbox\" {attributes} value=\"{CHECKBOX_VALUE}\"{}>",
+            if value == CHECKBOX_VALUE {
+                " checked"
+            } else {
+                ""
+            }
+        ),
         Kind::Hidden => String::new(),
     }
 }

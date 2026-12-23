@@ -1,12 +1,13 @@
 //! Reading a urlencoded `POST` body, and the checks of each field.
 
-use crate::definition::{Field, Kind};
+use crate::definition::{CHECKBOX_VALUE, Field, Kind};
 use crate::entry::{Checked, Entry, Problem};
 use crate::{Form, STAMP_FIELD, TRAP_FIELD, TURNSTILE_FIELD};
 
-/// The fields of one body: the typed values and the fields of the crate.
+/// The fields of one body: the typed values (`None` when a field is
+/// missing) and the fields of the crate.
 pub(crate) struct Posted {
-    pub(crate) values: Vec<String>,
+    pub(crate) values: Vec<Option<String>>,
     pub(crate) stamp: Option<String>,
     pub(crate) trap: Option<String>,
     pub(crate) turnstile: Option<String>,
@@ -20,7 +21,7 @@ pub(crate) enum ReadError {
     Repeated,
 }
 
-/// Reads `body`. A missing field is empty; an unknown field is ignored; a
+/// Reads `body`. A missing field is `None`; an unknown field is ignored; a
 /// field that comes twice refuses the whole body, so two values can never
 /// disagree.
 pub(crate) fn read(form: &Form, body: &[u8]) -> Result<Posted, ReadError> {
@@ -44,20 +45,32 @@ pub(crate) fn read(form: &Form, body: &[u8]) -> Result<Posted, ReadError> {
         }
     }
     Ok(Posted {
-        values: values.into_iter().map(Option::unwrap_or_default).collect(),
+        values,
         stamp,
         trap,
         turnstile,
     })
 }
 
+/// The typed values for the page: a missing field is empty.
+pub(crate) fn typed(values: &[Option<String>]) -> Vec<String> {
+    values
+        .iter()
+        .map(|v| v.clone().unwrap_or_default())
+        .collect()
+}
+
 /// Checks every field. `Ok` holds the checked values; `Err` holds the typed
 /// values with a problem for each field that has one.
-pub(crate) fn check(form: &Form, values: Vec<String>) -> Result<Checked, Entry> {
+pub(crate) fn check(form: &Form, values: &[Option<String>]) -> Result<Checked, Entry> {
     let mut checked = Vec::with_capacity(values.len());
     let mut problems = Vec::with_capacity(values.len());
-    for (field, typed) in form.fields().iter().zip(&values) {
-        match check_field(field, typed) {
+    for (field, sent) in form.fields().iter().zip(values) {
+        let result = match field.kind {
+            Kind::Checkbox => check_box(field, sent.as_deref()),
+            _ => check_field(field, sent.as_deref().unwrap_or("")),
+        };
+        match result {
             Ok(value) => {
                 checked.push(value);
                 problems.push(None);
@@ -69,13 +82,25 @@ pub(crate) fn check(form: &Form, values: Vec<String>) -> Result<Checked, Entry> 
         }
     }
     if problems.iter().any(Option::is_some) {
-        Err(Entry::from_parts(form, values, problems))
+        Err(Entry::from_parts(form, typed(values), problems))
     } else {
         Ok(Checked::new(form, checked))
     }
 }
 
-/// The checks of one field, in order: empty, length, kind, links.
+/// The check of a box: missing is "no", exactly [`CHECKBOX_VALUE`] is
+/// "yes", and any other value, also an empty one, is a problem.
+fn check_box(field: &Field, sent: Option<&str>) -> Result<String, Problem> {
+    match sent {
+        None if field.required => Err(Problem::Unchecked),
+        None => Ok(String::new()),
+        Some(CHECKBOX_VALUE) => Ok(CHECKBOX_VALUE.to_owned()),
+        Some(_) => Err(Problem::CheckboxValue),
+    }
+}
+
+/// The checks of one field that is not a box, in order: empty, length,
+/// kind, links.
 pub(crate) fn check_field(field: &Field, typed: &str) -> Result<String, Problem> {
     let value = normalize(field.kind, typed);
     if value.is_empty() {

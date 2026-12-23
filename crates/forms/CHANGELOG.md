@@ -3,10 +3,40 @@ type: Changelog
 title: forms changelog
 description: Changes of the forms crate, newest first.
 tags: [rust, forms, spam, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T09:47:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T10:40:00+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+### Added
+
+- A checkbox field: `Kind::Checkbox` and `Field::checkbox(name, label)`, one box, yes or
+  no. `.required()` means that the box must be checked.
+  - It is never checked on a new page: the definition has no way to check it in
+    advance. After a refusal, the box keeps what the person chose.
+  - A missing box is "no"; the value `yes` (`CHECKBOX_VALUE`) is "yes"; any other value,
+    also an empty one, is `Problem::CheckboxValue`; a required box that is missing is
+    `Problem::Unchecked` ("Check this box to continue."). A box that comes twice
+    refuses the form, as every field does.
+  - `Checked::checked(name)` gives the checked value as a `bool`.
+  - `Form::html` writes `<input type="checkbox" value="yes">` first, then its label, with
+    the hint and the problem tied by `aria-describedby`, `aria-invalid` and `autofocus`.
+  - A length, a link limit or an `autocomplete` on a box is
+    `DefinitionError::Checkbox`, so a `const` form with one does not compile.
+    `Form::max_body_bytes` and `Form::max_value_bytes` count the box (3 characters).
+
+### Upgrade
+
+- `Kind`, `Problem` and `DefinitionError` have new variants (`Kind::Checkbox`,
+  `Problem::Unchecked`, `Problem::CheckboxValue`, `DefinitionError::Checkbox`). A
+  `match` on one of them without a `_` arm stops to compile: add the new arms.
+- They stay exhaustive (not `#[non_exhaustive]`), by decision. An app that matches a
+  `Kind` writes its own HTML, and an app that matches a `Problem` writes its own texts;
+  with a `_` arm, a new kind would be dropped from the page and a new problem would get
+  a wrong text, without a signal. A compile error at the upgrade is the safer signal,
+  and a `0.x` version can break in a minor version.
 
 ## 0.4.0 — 2026-12-23
 
