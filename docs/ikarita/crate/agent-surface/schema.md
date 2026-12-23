@@ -29,7 +29,7 @@ None.
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line · [`crates/agent-surface/src/tool.rs:15`](../../../../crates/agent-surface/src/tool.rs#L15)
 - [module `agent-surface::views`](views.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/views/openapi.rs:11`](../../../../crates/agent-surface/src/views/openapi.rs#L11)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Neighbours
 

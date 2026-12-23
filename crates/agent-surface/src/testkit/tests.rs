@@ -2,12 +2,7 @@
 //! rule broken, is reported.
 #![allow(clippy::unwrap_used)]
 
-// The in-memory backend of the registry is for the integration tests.
-#[allow(dead_code)]
-#[path = "../../tests/common/registry.rs"]
-mod registry;
-#[path = "../../tests/common/types.rs"]
-mod types;
+use crate::fixtures::registry;
 
 use serde_json::json;
 

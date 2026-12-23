@@ -78,7 +78,29 @@ pub struct ToolDef<B: ?Sized> {
     output_root: fn() -> Schema,
     #[cfg(feature = "testkit")]
     parse: fn(Value) -> Result<(), String>,
-    call: for<'a> fn(&'a B, Value) -> ToolFuture<'a>,
+    run: for<'a> fn(&'a B, Value) -> RunFuture<'a>,
+}
+
+/// A run of a tool that tells input that does not fit the tool
+/// ([`Failed::Input`]) from an error of the tool ([`Failed::Tool`]).
+pub(crate) type RunFuture<'a> = Pin<Box<dyn Future<Output = Result<Box<RawValue>, Failed>> + 'a>>;
+
+/// Why a run failed.
+#[derive(Debug)]
+pub(crate) enum Failed {
+    /// The input does not parse as the input type (400 `invalid_request`).
+    Input(ToolError),
+    /// The tool returned this error.
+    Tool(ToolError),
+}
+
+impl Failed {
+    /// The error, whatever its source.
+    pub(crate) fn into_error(self) -> ToolError {
+        match self {
+            Self::Input(err) | Self::Tool(err) => err,
+        }
+    }
 }
 
 impl<B: ?Sized> ToolDef<B> {
@@ -100,7 +122,7 @@ impl<B: ?Sized> ToolDef<B> {
             output_root: root_schema::<T::Output>,
             #[cfg(feature = "testkit")]
             parse: parse_erased::<B, T>,
-            call: call_erased::<B, T>,
+            run: run_erased::<B, T>,
         }
     }
 
@@ -144,7 +166,15 @@ impl<B: ?Sized> ToolDef<B> {
     /// 400 `invalid_request` when `input` does not match the input type;
     /// otherwise what the backend returns.
     pub fn call<'a>(&self, backend: &'a B, input: Value) -> ToolFuture<'a> {
-        (self.call)(backend, input)
+        let run = self.run(backend, input);
+        Box::pin(async move { run.await.map_err(Failed::into_error) })
+    }
+
+    /// Parse `input` as the tool's input type and run it on `backend`, and
+    /// say whether a failure is the input or the tool. A2A answers them in
+    /// two ways.
+    pub(crate) fn run<'a>(&self, backend: &'a B, input: Value) -> RunFuture<'a> {
+        (self.run)(backend, input)
     }
 }
 
@@ -173,11 +203,15 @@ fn parse_erased<B: ?Sized, T: Tool<B>>(input: Value) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-fn call_erased<B: ?Sized, T: Tool<B>>(backend: &B, input: Value) -> ToolFuture<'_> {
+fn run_erased<B: ?Sized, T: Tool<B>>(backend: &B, input: Value) -> RunFuture<'_> {
     Box::pin(async move {
-        let input: T::Input = serde_json::from_value(input)
-            .map_err(|e| ToolError::invalid(format!("Invalid input: {}", cut(&e.to_string()))))?;
-        let output = T::call(backend, input).await?;
-        serde_json::value::to_raw_value(&output).map_err(|_| ToolError::internal())
+        let input: T::Input = serde_json::from_value(input).map_err(|e| {
+            Failed::Input(ToolError::invalid(format!(
+                "Invalid input: {}",
+                cut(&e.to_string())
+            )))
+        })?;
+        let output = T::call(backend, input).await.map_err(Failed::Tool)?;
+        serde_json::value::to_raw_value(&output).map_err(|_| Failed::Tool(ToolError::internal()))
     })
 }

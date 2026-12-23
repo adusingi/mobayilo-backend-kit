@@ -32,9 +32,10 @@ None.
 - [module `agent-surface::tool`](../tool.md) · approximate · `use` line · [`crates/agent-surface/src/mcp/methods.rs:15`](../../../../../crates/agent-surface/src/mcp/methods.rs#L15)
 - [module `agent-surface::views`](../views.md) · approximate · path in the code · [`crates/agent-surface/src/mcp/methods.rs:130`](../../../../../crates/agent-surface/src/mcp/methods.rs#L130)
 
+Indirect: 1 more part, through the parts above.
+
 ## Used by
 
-- [module `agent-surface::mcp::envelope`](envelope.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/mcp/envelope.rs:9`](../../../../../crates/agent-surface/src/mcp/envelope.rs#L9)
 - [module `agent-surface::mcp::usage`](usage.md) · approximate · `use` line · [`crates/agent-surface/src/mcp/usage.rs:9`](../../../../../crates/agent-surface/src/mcp/usage.rs#L9)
 
 ## Neighbours

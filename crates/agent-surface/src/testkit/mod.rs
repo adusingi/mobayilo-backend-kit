@@ -7,13 +7,19 @@
 //! }
 //! ```
 
+mod a2a;
 mod llms;
 mod outputs;
+mod paths;
 mod schemas;
 mod views;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_a2a;
+#[cfg(test)]
+mod tests_paths;
 
 use std::collections::BTreeSet;
 
@@ -25,6 +31,8 @@ use views::Documents;
 ///
 /// - Names are unique, 1 to 64 characters of `a-z`, `0-9` and `_`; every
 ///   method and path pair is unique; every path is under the API prefix.
+/// - Every path of [`Paths`](crate::Paths) is different, and no endpoint or
+///   document has the path of a tool route (it would hide the tool).
 /// - When a tool needs a token, [`TokenHelp::variable`](crate::TokenHelp)
 ///   is a shell variable name.
 /// - Every example is a JSON object that parses as the tool input, and the
@@ -35,12 +43,18 @@ use views::Documents;
 ///   manual, the A2A card and `llms.txt` list the same tools in the same
 ///   order, with the same input schemas once `$ref`s are resolved, and
 ///   declare a token on the same tools.
+/// - The A2A view: the card lists the A2A endpoint as its one interface;
+///   its `skill-call` extension holds the MCP input schema of every tool;
+///   the example of every skill, and the A2A example of `llms.txt`, are
+///   read by the code of the endpoint as a call of the tool with its
+///   example input.
 ///
 /// # Errors
 /// The list of problems.
 pub fn check<B: ?Sized>(registry: &Registry<B>) -> Result<(), Vec<String>> {
     let mut problems = Vec::new();
     rules(registry, &mut problems);
+    paths::check(registry, &mut problems);
     let docs = Documents::of(registry, "https://registry.test");
     for tool in registry.tools {
         if example(tool, &mut problems) {
@@ -49,6 +63,7 @@ pub fn check<B: ?Sized>(registry: &Registry<B>) -> Result<(), Vec<String>> {
         schemas::check_tool(tool, &mut problems);
     }
     views::check(registry, &docs, &mut problems);
+    a2a::check(registry, &docs, &mut problems);
     if problems.is_empty() {
         Ok(())
     } else {

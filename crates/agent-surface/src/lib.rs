@@ -16,7 +16,9 @@
 //! - MCP over stateless Streamable HTTP, revisions [`mcp::PROTOCOL_VERSIONS`]
 //!   ([`Registry::handle`], [`Registry::mcp_tools`]).
 //! - A UTCP 1.0 manual ([`Registry::utcp_manual`]).
-//! - An A2A 1.0 agent card ([`Registry::agent_card`]).
+//! - A2A 1.0 over JSON-RPC: a message names a tool, the answer is a
+//!   finished task ([`Registry::handle`]), and the agent card that lists
+//!   the endpoint ([`Registry::agent_card`]).
 //! - `llms.txt` ([`Registry::llms_txt`]).
 //!
 //! The crate does no I/O: no HTTP client, no runtime, no clock. The host
@@ -29,12 +31,14 @@
 #[cfg(all(test, feature = "testkit"))]
 extern crate self as agent_surface;
 
+pub mod a2a;
 mod binding;
 mod error;
 mod http;
 pub mod mcp;
 mod registry;
 pub mod rest;
+mod rpc;
 mod schema;
 mod serve;
 mod text;
@@ -43,6 +47,9 @@ mod views;
 
 #[cfg(feature = "testkit")]
 pub mod testkit;
+
+#[cfg(all(test, feature = "testkit"))]
+mod fixtures;
 
 pub use binding::{Access, Effects, Method, Param, ParamKind, Rest, RestInput, RestOutput};
 pub use error::{ErrorBody, ErrorKind, ToolError};

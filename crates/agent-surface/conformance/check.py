@@ -15,7 +15,9 @@ and the official SDK types.
   `schema.json` of that revision (pinned commit).
 - A2A: the agent card against the published `a2a.json` and as the
   protobuf `AgentCard` of the official Python SDK (unknown fields refused),
-  with the fields that `a2a.proto` marks REQUIRED.
+  with the fields that `a2a.proto` marks REQUIRED; then the client of the
+  SDK, made from the card URL only, calls the endpoint, and each answer is
+  checked against `a2a.json`.
 - UTCP: the manual as `UtcpManual` of python-utcp, then real calls through
   the UTCP client and its HTTP protocol.
 - OpenAPI: the document with openapi-spec-validator (3.1).
@@ -149,6 +151,76 @@ def check_a2a(base):
     print(f"A2A: the card is a valid AgentCard ({len(message.skills)} skills; a2a.json sha256 {digest}…), strict protobuf parse")
 
 
+async def check_a2a_calls(base):
+    """The A2A client of the SDK, made from the card URL only."""
+    import httpx
+    from a2a.client import ClientConfig, create_client
+    from a2a.client.errors import A2AClientError
+    from a2a.types import GetTaskRequest, Message, SendMessageRequest
+    from a2a.utils.errors import InvalidParamsError, TaskNotFoundError, VersionNotSupportedError
+    from google.protobuf import json_format
+
+    root = json.loads(fetch(A2A_SCHEMA)[2])
+    answers = []
+
+    async def keep(response):
+        await response.aread()
+        if response.request.url.path == "/a2a":
+            answers.append(json.loads(response.content))
+
+    async def client(headers=None):
+        http = httpx.AsyncClient(headers=headers or {}, event_hooks={"response": [keep]})
+        return await create_client(base, ClientConfig(httpx_client=http))
+
+    async def send(c, parts):
+        msg = json_format.ParseDict({"messageId": "conformance", "role": "ROLE_USER", "parts": parts}, Message())
+        events = [e async for e in c.send_message(SendMessageRequest(message=msg))]
+        assert len(events) == 1, events
+        return json_format.MessageToDict(events[0])
+
+    def call(skill, data):
+        return [{"data": {"skill": skill, "input": data}}]
+
+    async def refused(c, parts, error):
+        try:
+            await send(c, parts)
+        except error as e:
+            return str(e)
+        raise AssertionError(f"{parts}: not refused with {error.__name__}")
+
+    anonymous, token = await client(), await client({"Authorization": "Bearer test-token"})
+    done = await send(anonymous, call("search_items", {"q": "saw"}))
+    assert done["task"]["status"]["state"] == "TASK_STATE_COMPLETED", done
+    assert done["task"]["artifacts"][0]["parts"][0]["data"]["items"][0]["slug"] == "saw", done
+    failed = await send(anonymous, call("get_item", {"id": 99}))
+    assert failed["task"]["status"]["state"] == "TASK_STATE_FAILED", failed
+    assert failed["task"]["status"]["message"]["parts"][1]["data"]["error"]["code"] == "not_found", failed
+    await refused(anonymous, call("get_item", {"id": "x"}), InvalidParamsError)
+    help_ = await send(anonymous, [{"text": "what can you do?"}])
+    assert "Skills:" in help_["message"]["parts"][0]["text"], help_
+    assert "list_items" in await refused(anonymous, call("nope", {}), InvalidParamsError)
+    assert "401" in await refused(anonymous, call("save_item", {"id": 9, "slug": "plane", "title": "Plane", "tags": []}), A2AClientError)
+    saved = await send(token, call("save_item", {"id": 9, "slug": "plane", "title": "Plane", "tags": []}))
+    assert saved["task"]["artifacts"][0]["parts"][0]["data"]["created"] is True, saved
+    try:
+        await anonymous.get_task(GetTaskRequest(id="any"))
+        raise AssertionError("GetTask found a task")
+    except TaskNotFoundError:
+        pass
+    old = await client({"A2A-Version": "0.3"})
+    await refused(old, call("list_tags", {}), VersionNotSupportedError)
+    for c in (anonymous, token, old):
+        await c.close()
+    assert len(answers) == 9, f"{len(answers)} of 9 calls reached /a2a"
+    results = [a["result"] for a in answers if "result" in a]
+    for result in results:
+        expect(root, "SendMessageResponse", result, "A2A SendMessage result")
+    for a in answers:
+        data = a.get("error", {}).get("data", [])
+        assert isinstance(data, list) and all("@type" in d for d in data), a
+    print(f"A2A: the SDK client found {base}/a2a in the card; {len(answers)} answers ({len(results)} results valid against a2a.json): success, tool error, invalid input, text, unknown skill, token skill without and with a token, GetTask, wrong version")
+
+
 async def check_utcp(base):
     from utcp.data.utcp_manual import UtcpManual
     from utcp.utcp_client import UtcpClient
@@ -183,6 +255,7 @@ if __name__ == "__main__":
     base = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8794").rstrip("/")
     check_mcp(base)
     check_a2a(base)
+    asyncio.run(check_a2a_calls(base))
     asyncio.run(check_utcp(base))
     check_openapi(base)
     print("OK")

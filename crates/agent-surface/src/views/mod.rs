@@ -10,6 +10,11 @@ mod utcp;
 
 pub use utcp::UTCP_VERSION;
 
+#[cfg(feature = "testkit")]
+pub(crate) use card::{EXTENSION_BASE, SKILL_CALL};
+#[cfg(feature = "testkit")]
+pub(crate) use llms::A2A_EXAMPLE;
+
 use serde_json::{Value, json};
 
 use crate::binding::{Param, ParamKind};

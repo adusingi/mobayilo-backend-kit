@@ -33,7 +33,7 @@ Indirect: 4 more parts, through the parts above.
 
 ## Used by
 
-None.
+- [module `agent-surface::testkit::a2a`](a2a.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/testkit/a2a.rs:10`](../../../../../crates/agent-surface/src/testkit/a2a.rs#L10)
 
 ## Neighbours
 
@@ -41,9 +41,11 @@ None.
 flowchart TB
   crate__agent_surface__registry["module registry"]:::outside
   crate__agent_surface__rest["module rest"]:::outside
+  crate__agent_surface__testkit__a2a["module a2a"]
   crate__agent_surface__testkit__llms["module llms"]:::this
   crate__agent_surface__testkit__views["module views"]
   crate__agent_surface__tool["module tool"]:::outside
+  crate__agent_surface__testkit__a2a -.-> crate__agent_surface__testkit__llms
   crate__agent_surface__testkit__llms -.-> crate__agent_surface__registry
   crate__agent_surface__testkit__llms -.-> crate__agent_surface__rest
   crate__agent_surface__testkit__llms -.-> crate__agent_surface__testkit__views

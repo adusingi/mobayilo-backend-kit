@@ -31,7 +31,7 @@ None.
 - [module `agent-surface::testkit::outputs`](outputs.md) · approximate · `use` line · [`crates/agent-surface/src/testkit/outputs.rs:5`](../../../../../crates/agent-surface/src/testkit/outputs.rs#L5)
 - [module `agent-surface::testkit::views`](views.md) · approximate · `use` line · [`crates/agent-surface/src/testkit/views.rs:8`](../../../../../crates/agent-surface/src/testkit/views.rs#L8)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

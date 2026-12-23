@@ -32,6 +32,7 @@ Indirect: 2 more parts, through the parts above.
 
 ## Used by
 
+- [module `agent-surface::testkit::a2a`](a2a.md) · approximate · `use` line · [`crates/agent-surface/src/testkit/a2a.rs:11`](../../../../../crates/agent-surface/src/testkit/a2a.rs#L11)
 - [module `agent-surface::testkit::llms`](llms.md) · approximate · `use` line · [`crates/agent-surface/src/testkit/llms.rs:5`](../../../../../crates/agent-surface/src/testkit/llms.rs#L5)
 - [module `agent-surface::testkit::outputs`](outputs.md) · approximate · `use` line · [`crates/agent-surface/src/testkit/outputs.rs:6`](../../../../../crates/agent-surface/src/testkit/outputs.rs#L6)
 
@@ -41,10 +42,12 @@ Indirect: 2 more parts, through the parts above.
 flowchart TB
   crate__agent_surface__binding["module binding"]:::outside
   crate__agent_surface__registry["module registry"]:::outside
+  crate__agent_surface__testkit__a2a["module a2a"]
   crate__agent_surface__testkit__llms["module llms"]
   crate__agent_surface__testkit__outputs["module outputs"]
   crate__agent_surface__testkit__schemas["module schemas"]
   crate__agent_surface__testkit__views["module views"]:::this
+  crate__agent_surface__testkit__a2a -.-> crate__agent_surface__testkit__views
   crate__agent_surface__testkit__llms -.-> crate__agent_surface__testkit__views
   crate__agent_surface__testkit__outputs -.-> crate__agent_surface__testkit__views
   crate__agent_surface__testkit__views -.-> crate__agent_surface__binding

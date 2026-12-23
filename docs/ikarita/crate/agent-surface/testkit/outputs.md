@@ -35,7 +35,7 @@ Indirect: 2 more parts, through the parts above.
 
 - [module `agent-surface::testkit::views`](views.md) · approximate · path in the code · [`crates/agent-surface/src/testkit/views.rs:90`](../../../../../crates/agent-surface/src/testkit/views.rs#L90)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

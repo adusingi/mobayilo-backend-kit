@@ -59,29 +59,30 @@ pub(super) fn check<B: ?Sized>(
 }
 
 /// What a `curl` command line asks for.
-struct Call {
-    method: String,
+pub(super) struct Call {
+    pub method: String,
     /// Path and query, without the origin.
-    target: String,
-    body: String,
+    pub target: String,
+    /// The `-H` values, in order.
+    pub headers: Vec<String>,
+    pub body: String,
 }
 
 impl Call {
     /// Read `curl -s [-X M] URL [-H H]… [-d BODY]`; `None` for another form
     /// or a URL outside `origin`.
-    fn of(words: &[String], origin: &str) -> Option<Self> {
+    pub(super) fn of(words: &[String], origin: &str) -> Option<Self> {
         let mut words = words.iter();
         if words.next()? != "curl" {
             return None;
         }
         let (mut method, mut url, mut body) = ("GET".to_owned(), None, String::new());
+        let mut headers = Vec::new();
         while let Some(w) = words.next() {
             match w.as_str() {
                 "-s" => {}
                 "-X" => words.next()?.clone_into(&mut method),
-                "-H" => {
-                    words.next()?;
-                }
+                "-H" => headers.push(words.next()?.clone()),
                 "-d" => words.next()?.clone_into(&mut body),
                 _ if url.is_none() => url = Some(w.strip_prefix(origin)?.to_owned()),
                 _ => return None,
@@ -90,6 +91,7 @@ impl Call {
         Some(Self {
             method,
             target: url?,
+            headers,
             body,
         })
     }
@@ -97,7 +99,12 @@ impl Call {
 
 /// The `sh` code block after the heading of `tool`.
 fn curl_line<'a>(llms: &'a str, tool: &str) -> Option<&'a str> {
-    let section = llms.split_once(&format!("### {tool}\n"))?.1;
+    sh_block_after(llms, &format!("### {tool}\n"))
+}
+
+/// The first `sh` code block after `marker`.
+pub(super) fn sh_block_after<'a>(llms: &'a str, marker: &str) -> Option<&'a str> {
+    let section = llms.split_once(marker)?.1;
     let code = section.split_once("```sh\n")?.1;
     Some(code.split_once("\n```")?.0)
 }

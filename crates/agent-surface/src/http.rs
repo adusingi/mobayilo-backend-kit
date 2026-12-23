@@ -216,8 +216,8 @@ pub struct Context<'a, B: ?Sized> {
     pub backend: &'a B,
     /// The host's decision about the caller.
     pub admission: &'a Admission,
-    /// More browser origins that may call the MCP endpoint, exactly as a
-    /// browser sends them (`https://inspector.example`).
+    /// More browser origins that may call the MCP and A2A endpoints,
+    /// exactly as a browser sends them (`https://inspector.example`).
     pub allowed_origins: &'a [&'a str],
 }
 
@@ -230,16 +230,19 @@ pub enum Interface {
     Utcp,
     /// The MCP endpoint.
     Mcp,
+    /// The A2A endpoint (JSON-RPC, A2A 1.0).
+    A2a,
 }
 
 impl Interface {
-    /// `rest`, `utcp` or `mcp`.
+    /// `rest`, `utcp`, `mcp` or `a2a`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Rest => "rest",
             Self::Utcp => "utcp",
             Self::Mcp => "mcp",
+            Self::A2a => "a2a",
         }
     }
 }
@@ -248,8 +251,8 @@ impl Interface {
 /// address and no text of the caller except the cleaned MCP client name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    /// A registry tool name, `initialize`, or `unknown` (a `tools/call` of a
-    /// name that is not in the registry).
+    /// A registry tool name, `initialize`, or `unknown` (an MCP `tools/call`
+    /// or an A2A `SendMessage` of a name that is not in the registry).
     pub call: &'static str,
     /// The interface.
     pub interface: Interface,
@@ -266,6 +269,7 @@ pub struct Report {
 pub struct Answer {
     /// The response to send.
     pub response: Response,
-    /// The usage report, for a tool call or an MCP `initialize`.
+    /// The usage report, for a tool call (REST, UTCP, MCP or A2A) or an
+    /// MCP `initialize`.
     pub report: Option<Report>,
 }

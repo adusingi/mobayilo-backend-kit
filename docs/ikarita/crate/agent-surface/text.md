@@ -28,9 +28,11 @@ None.
 
 ## Used by
 
+- [module `agent-surface::a2a`](a2a.md) · approximate · 3 relations of parts inside · [`crates/agent-surface/src/a2a/message.rs:20`](../../../../crates/agent-surface/src/a2a/message.rs#L20)
 - [module `agent-surface::http`](http.md) · approximate · path in the code · [`crates/agent-surface/src/http.rs:155`](../../../../crates/agent-surface/src/http.rs#L155)
-- [module `agent-surface::mcp`](mcp.md) · approximate · `use` line, and 4 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:45`](../../../../crates/agent-surface/src/mcp/mod.rs#L45)
+- [module `agent-surface::mcp`](mcp.md) · approximate · 3 relations of parts inside · [`crates/agent-surface/src/mcp/era.rs:11`](../../../../crates/agent-surface/src/mcp/era.rs#L11)
 - [module `agent-surface::rest`](rest.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/rest/mod.rs:25`](../../../../crates/agent-surface/src/rest/mod.rs#L25)
+- [module `agent-surface::rpc`](rpc.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/rpc/browser.rs:12`](../../../../crates/agent-surface/src/rpc/browser.rs#L12)
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line · [`crates/agent-surface/src/tool.rs:16`](../../../../crates/agent-surface/src/tool.rs#L16)
 - [module `agent-surface::views`](views.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/views/llms.rs:17`](../../../../crates/agent-surface/src/views/llms.rs#L17)
 
@@ -38,18 +40,4 @@ Indirect: 3 more parts, through the parts above.
 
 ## Neighbours
 
-```mermaid
-flowchart TB
-  crate__agent_surface__http["module http"]
-  crate__agent_surface__mcp["module mcp"]
-  crate__agent_surface__rest["module rest"]
-  crate__agent_surface__text["module text"]:::this
-  crate__agent_surface__tool["module tool"]
-  crate__agent_surface__views["module views"]
-  crate__agent_surface__http -.-> crate__agent_surface__text
-  crate__agent_surface__mcp -.-> crate__agent_surface__text
-  crate__agent_surface__rest -.-> crate__agent_surface__text
-  crate__agent_surface__tool -.-> crate__agent_surface__text
-  crate__agent_surface__views -.-> crate__agent_surface__text
-  classDef this stroke-width:3px
-```
+This part has too many neighbours for a picture on this page. Run `ikarita open` to see them in the interactive page.

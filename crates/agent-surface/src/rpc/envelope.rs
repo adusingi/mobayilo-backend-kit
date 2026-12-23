@@ -5,21 +5,19 @@
 
 use serde_json::{Map, Value};
 
-use super::Era;
-use super::methods::Fail;
-use super::rpc::{INVALID_PARAMS, INVALID_REQUEST, PARSE_ERROR, RpcError};
+use super::{INVALID_PARAMS, INVALID_REQUEST, PARSE_ERROR, RpcError};
 use crate::text::cut;
 
 /// One JSON-RPC message.
-pub(super) enum Message {
-    /// A notification (no `id`): accepted with 202, nothing runs.
+pub(crate) enum Message {
+    /// A notification (no `id`).
     Notification,
     /// A request with a valid `id`.
     Request(Call),
 }
 
 /// The fields of a request that the dispatcher uses.
-pub(super) struct Call {
+pub(crate) struct Call {
     /// A string or an integer.
     pub id: Value,
     /// The method.
@@ -28,18 +26,15 @@ pub(super) struct Call {
     pub params: Map<String, Value>,
 }
 
-/// A failure before dispatch: the id (when known), the era of the answer
-/// and the error.
-pub(super) type Failure = (Option<Value>, Era, Fail);
+/// A message that is not valid: its id (when known) and the error.
+pub(crate) type Invalid = (Option<Value>, RpcError);
 
-/// A JSON-RPC error with `code`, answered in the modern era.
-pub(super) fn invalid(id: Option<&Value>, code: i64, message: impl Into<String>) -> Failure {
-    let err = RpcError::new(code, message);
-    (id.cloned(), Era::Modern, Fail::Rpc(err))
+fn invalid(id: Option<&Value>, code: i64, message: impl Into<String>) -> Invalid {
+    (id.cloned(), RpcError::new(code, message))
 }
 
 /// Parse `body` as one JSON-RPC 2.0 message.
-pub(super) fn parse(body: &[u8]) -> Result<Message, Failure> {
+pub(crate) fn parse(body: &[u8]) -> Result<Message, Invalid> {
     let body: Value = serde_json::from_slice(body).map_err(|e| {
         invalid(
             None,

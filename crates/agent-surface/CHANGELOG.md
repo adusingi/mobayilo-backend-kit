@@ -3,10 +3,49 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T18:00:00+09:00" }
 ---
 
 # Changelog
+
+## Unreleased (to be released as 0.6.0)
+
+Breaking:
+
+- `Paths` has a new field, `a2a` (`/a2a` in `Paths::DEFAULT`). A struct literal that
+  names every field does not compile until it adds it.
+- `Interface` has a new variant, `A2a` (`"a2a"`). A `match` without a wildcard arm
+  does not compile until it adds it.
+- `Registry::handle` now answers `/a2a`. A host route at that path must move, or the
+  host sets another `Paths::a2a`; the endpoint cannot be turned off.
+
+Added (ticket 25, review 25):
+
+- `/a2a`: A2A 1.0 over JSON-RPC 2.0. `SendMessage` with one data part
+  `{ "skill", "input" }` calls the tool and answers a finished `Task`; the output is
+  embedded byte for byte as in MCP and REST. A text message gets the skills and an
+  example. Other methods answer the A2A error of a server that keeps no task;
+  `ListTasks` checks its filters. A notification gets 202 with no body.
+- The agent card lists `/a2a` in `supportedInterfaces` and has a fourth extension,
+  `…/skill-call/v1`, with the input schema of each skill. Skill examples are data
+  parts, ready to send. `llms.txt` has an A2A line and a `curl` example.
+- `testkit::check` checks the A2A interface of the card, the extension schemas, each
+  skill example and the A2A example of `llms.txt`. It also refuses a path of `Paths`
+  that is used twice or that hides the REST route of a tool.
+- Dependency `getrandom` (with `wasm_js` on wasm32) for task identifiers.
+
+Changed:
+
+- Numbers are parsed exactly (`serde_json` feature `float_roundtrip`, set by this crate).
+  Before, some long decimals were read one unit in the last place off. At REST and MCP
+  this changes only the text of an input error that repeats such a number: 0.5.0 wrote
+  `9007199254740991.0` as `9007199254740990.0` in "invalid type: floating point …", and
+  now writes it as sent. A tool with an `f64` field gets the exact value. The Wasm of
+  the test registry grows by 64,502 bytes.
+- The origin rule, CORS, the JSON-RPC envelope and the 401, 403, 413 and 429 answers
+  of `/mcp` moved to a shared module. The answers of `/mcp` are unchanged.
+
+Upgrade: see "Update a host from 0.5.0" in the README.
 
 ## 0.5.0 — 2026-12-23
 

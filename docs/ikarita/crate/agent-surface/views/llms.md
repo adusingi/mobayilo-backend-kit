@@ -36,6 +36,9 @@ None.
 - [module `agent-surface::rest`](../rest.md) · approximate · `use` line · [`crates/agent-surface/src/views/llms.rs:16`](../../../../../crates/agent-surface/src/views/llms.rs#L16)
 - [module `agent-surface::text`](../text.md) · approximate · `use` line · [`crates/agent-surface/src/views/llms.rs:17`](../../../../../crates/agent-surface/src/views/llms.rs#L17)
 - [module `agent-surface::tool`](../tool.md) · approximate · `use` line · [`crates/agent-surface/src/views/llms.rs:18`](../../../../../crates/agent-surface/src/views/llms.rs#L18)
+- [module `agent-surface::views::card`](card.md) · approximate · `use` line · [`crates/agent-surface/src/views/llms.rs:19`](../../../../../crates/agent-surface/src/views/llms.rs#L19)
+
+Indirect: 1 more part, through the parts above.
 
 ## Used by
 
