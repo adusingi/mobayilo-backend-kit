@@ -7,7 +7,8 @@
 # send `Origin: null` on a form `POST`).
 #
 # The sign-in, contact and newsletter pages are also checked at 320, 390 and
-# 1440 pixels, at 100 % and 200 % text size (nothing overflows, each field has a label, focus is visible) and saved as screenshots.
+# 1440 pixels, at 100 % and 200 % text size (nothing overflows, each field
+# has a label, focus is visible) and saved as screenshots.
 #
 # Needs: what e2e.sh needs, `npm ci` done, and Chromium for Playwright
 # (`npx playwright install chromium`). Files go under .wrangler/browser.
