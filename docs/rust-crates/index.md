@@ -35,6 +35,7 @@ description: Map, tickets, reviews, decisions and log for the shared backend cra
 * [22 — forms: a checkbox field](tickets/22-forms-checkbox.md) - One checkbox in a form, for example "I agree to receive updates", checked and written as HTML by the same definition as the other fields.
 * [23 — newsletter: a list with confirmation and unsubscribe](tickets/23-newsletter.md) - A crate for the subscribers of a newsletter — a list in D1 or SQLite, a confirmation by email (double opt-in), and unsubscribe links that work for a mail client and for a person.
 * [24 — newsletter in the starter, and review of tickets 22 and 23](tickets/24-newsletter-starter-review.md) - A newsletter page in the example Worker with every step on D1, an end-to-end test, and an independent review of the checkbox and the newsletter crate.
+* [25 — agent-surface: tools callable by A2A messages](tickets/25-agent-surface-a2a.md) - One more view of the registry, at /a2a — an A2A 1.0 message names a tool and its input, and the answer is a finished task with the result; nothing is stored.
 
 ## Reviews
 
