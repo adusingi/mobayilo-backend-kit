@@ -32,7 +32,7 @@ ikarita writes the files in this folder from the code, at each commit. Do not ed
 
 ## Descriptions
 
-2 of 129 parts have no description in the code.
+2 of 141 parts have no description in the code.
 
 The description of a part is its doc comment in the code.
 
@@ -41,7 +41,7 @@ The description of a part is its doc comment in the code.
 
 ## The top of the repository
 
-The top of the repository has 14 parts and 5 relations.
+The top of the repository has 15 parts and 6 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -52,12 +52,13 @@ The rows are the rows of the interactive page. A part is above the parts that it
 - [crate `agent-surface`](crate/agent-surface.md) · library · One tool registry, every agent interface: REST dispatch, OpenAPI 3.1, MCP over stateless Streamable HTTP, a UTCP 1.0 manual, an A2A 1.0 agent card and llms.txt, all generated from the same tool definitions. · uses 0, used by 0
 - [crate `api-tokens`](crate/api-tokens.md) · library · API keys with a readable prefix: made from 192 random bits, stored only as a SHA-256 digest, read from the request headers, with the D1 and SQLite storage contract. · uses 0, used by 0
 - [crate `forms`](crate/forms.md) · library · Public forms with spam protection: fields checked by one definition, accessible HTML without JavaScript, a signed stamp, a trap field, a link limit, one guarded SQL statement for one send per stamp and the daily limits, and an optional Turnstile check. · uses 2, used by 0
+- [crate `newsletter`](crate/newsletter.md) · library · A newsletter list for D1 and SQLite: subscribe with a confirmation email (double opt-in), a guarded SQL contract with send limits, and unsubscribe links for a person and for the one-click POST of a mail client (RFC 8058). · uses 1, used by 0
 - [crate `passwordless-auth`](crate/passwordless-auth.md) · library · Passwordless sign-in challenges: a six-digit code and a link token, kept only as keyed digests, compared only on a reserved attempt, with the D1 and SQLite storage contract. · uses 0, used by 0
 - [crate `passwordless-email`](crate/passwordless-email.md) · library · Bounded rendering of the passwordless sign-in email (subject, text, HTML), with no I/O. · uses 0, used by 0
-- [crate `rate-limit`](crate/rate-limit.md) · library · Rate limits per caller with a pluggable counter: the client key from an address, levels for outer, anonymous and token callers, one order of checks, and a refusal with Retry-After. · uses 0, used by 0
 
 ### Row 2
 
+- [crate `rate-limit`](crate/rate-limit.md) · library · Rate limits per caller with a pluggable counter: the client key from an address, levels for outer, anonymous and token callers, one order of checks, and a refusal with Retry-After. · uses 0, used by 0
 - [crate `subscription-payments`](crate/subscription-payments.md) · library · Runtime-neutral Stripe monthly-subscription checkout and lifecycle decisions. · uses 1, used by 0
 - [crate `topup-payments`](crate/topup-payments.md) · library · Runtime-neutral lifecycle contracts for one-time Stripe credit top-ups. · uses 1, used by 0
 - [Node.js program `crates/agent-surface/conformance`](js-app/crates-agent~2dsurface-conformance.md) · The official MCP TypeScript client against the example server of agent-surface. · uses 0, used by 0
@@ -65,7 +66,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 3
 
-- [crate `mail-delivery`](crate/mail-delivery.md) · library · Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the response; optional native transport. · uses 1, used by 1
+- [crate `mail-delivery`](crate/mail-delivery.md) · library · Prepares one transactional email request for the ZeptoMail HTTP API or a loopback Mailpit, and classifies the response; optional native transport. · uses 1, used by 2
 - [crate `stripe-protocol`](crate/stripe-protocol.md) · library · Runtime-neutral Stripe protocol facts: webhook signature verification, typed events and canonical request encoding. · uses 0, used by 2
 
 ### Row 4

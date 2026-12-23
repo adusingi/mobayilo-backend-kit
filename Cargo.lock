@@ -818,6 +818,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "newsletter"
+version = "0.4.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "hkdf",
+ "hmac",
+ "mail-delivery",
+ "sha2 0.10.9",
+ "subtle",
+ "url",
+]
+
+[[package]]
+name = "newsletter-sqlite"
+version = "0.4.0"
+dependencies = [
+ "newsletter",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

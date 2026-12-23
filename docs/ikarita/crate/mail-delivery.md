@@ -52,6 +52,7 @@ None.
 ## Used by
 
 - [crate `forms`](forms.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/forms/Cargo.toml:18`](../../../crates/forms/Cargo.toml#L18)
+- [crate `newsletter`](newsletter.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/newsletter/Cargo.toml:17`](../../../crates/newsletter/Cargo.toml#L17)
 
 ## Neighbours
 
@@ -59,9 +60,11 @@ None.
 flowchart TB
   crate__forms("crate forms · library")
   crate__mail_delivery("crate mail-delivery · library"):::this
+  crate__newsletter("crate newsletter · library")
   outside_service__service_zeptomail[/"email service ZeptoMail"/]
   crate__forms --> crate__mail_delivery
   crate__mail_delivery -.-> outside_service__service_zeptomail
+  crate__newsletter --> crate__mail_delivery
   classDef this stroke-width:3px
 ```
 

@@ -1,0 +1,118 @@
+//! The checked input of one subscribe: the list, the address, the name,
+//! the consent version and the source.
+
+use crate::Error;
+
+/// The longest address, in bytes (the limit of `mail-delivery`).
+pub const MAX_ADDRESS_BYTES: usize = 254;
+/// The longest name, in characters (Unicode scalar values).
+pub const MAX_NAME_CHARS: usize = 100;
+/// The longest list name, consent version and source, in bytes.
+pub const MAX_LABEL_BYTES: usize = 64;
+
+/// One checked subscribe request. Deliberately without `Debug` and `Clone`:
+/// it holds an address and a name.
+pub struct Subscription {
+    pub(crate) list: String,
+    pub(crate) address: String,
+    pub(crate) name: Option<String>,
+    pub(crate) consent: String,
+    pub(crate) source: String,
+}
+
+impl Subscription {
+    /// Checks the input of a subscribe.
+    ///
+    /// - `list`: the name of the list, 1 to [`MAX_LABEL_BYTES`] bytes of
+    ///   `[a-z0-9._-]`, for example `news`.
+    /// - `address`: the address that the visitor typed. It is stored in
+    ///   lowercase, and only when `mail-delivery` accepts it as a recipient
+    ///   (a canonical address on a real domain).
+    /// - `name`: optional. White space at both ends is removed; an empty
+    ///   name is no name. At most [`MAX_NAME_CHARS`] characters, and the
+    ///   rule for display text of `mail-delivery`.
+    /// - `consent`: the version of the consent text that the visitor saw,
+    ///   for example `2026-12-v1`; `source`: where the form is, for example
+    ///   `footer`. Each 1 to [`MAX_LABEL_BYTES`] bytes of `[A-Za-z0-9._:-]`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidList`], [`Error::InvalidAddress`],
+    /// [`Error::InvalidName`] or [`Error::InvalidLabel`]. The error holds no
+    /// value.
+    pub fn new(
+        list: &str,
+        address: &str,
+        name: Option<&str>,
+        consent: &str,
+        source: &str,
+    ) -> Result<Self, Error> {
+        check_list(list)?;
+        let address = check_address(address)?;
+        let name = check_name(name)?;
+        if !label(consent) || !label(source) {
+            return Err(Error::InvalidLabel);
+        }
+        Ok(Self {
+            list: list.to_owned(),
+            address,
+            name,
+            consent: consent.to_owned(),
+            source: source.to_owned(),
+        })
+    }
+
+    /// The address in lowercase, as stored: the recipient of the
+    /// confirmation email.
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
+    /// The list name.
+    pub fn list(&self) -> &str {
+        &self.list
+    }
+}
+
+/// `Ok` when `list` is 1 to [`MAX_LABEL_BYTES`] bytes of `[a-z0-9._-]`.
+pub(crate) fn check_list(list: &str) -> Result<(), Error> {
+    let valid = (1..=MAX_LABEL_BYTES).contains(&list.len())
+        && list
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
+    if valid {
+        Ok(())
+    } else {
+        Err(Error::InvalidList)
+    }
+}
+
+/// The address in lowercase, when `mail-delivery` accepts it as a
+/// recipient. The same way as `forms` checks an email field.
+pub(crate) fn check_address(address: &str) -> Result<String, Error> {
+    let lower = address.trim().to_ascii_lowercase();
+    if lower.len() > MAX_ADDRESS_BYTES {
+        return Err(Error::InvalidAddress);
+    }
+    match mail_delivery::Message::new("newsletter-check", lower.as_str(), "check", "check", None) {
+        Ok(_) => Ok(lower),
+        Err(_) => Err(Error::InvalidAddress),
+    }
+}
+
+fn check_name(name: Option<&str>) -> Result<Option<String>, Error> {
+    let Some(name) = name.map(str::trim).filter(|name| !name.is_empty()) else {
+        return Ok(None);
+    };
+    if name.chars().count() > MAX_NAME_CHARS || !mail_delivery::is_display_text(name) {
+        return Err(Error::InvalidName);
+    }
+    Ok(Some(name.to_owned()))
+}
+
+fn label(value: &str) -> bool {
+    (1..=MAX_LABEL_BYTES).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
+}

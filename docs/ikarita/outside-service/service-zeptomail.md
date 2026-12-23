@@ -37,7 +37,7 @@ None.
 
 - [crate `mail-delivery`](../crate/mail-delivery.md) · approximate · address `api.zeptomail.com` · [`crates/mail-delivery/src/lib.rs:55`](../../../crates/mail-delivery/src/lib.rs#L55)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

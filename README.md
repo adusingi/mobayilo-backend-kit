@@ -31,6 +31,7 @@ PostgreSQL support is the next work.
 - [`subscription-payments`](crates/subscription-payments/README.md) — subscriptions and the access decision.
 - [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
 - [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service.
+- [`newsletter`](crates/newsletter/README.md) — a newsletter list: people subscribe, confirm by email, and unsubscribe (in progress, not in a tag yet).
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, the A2A card and `llms.txt`.
 
 ## Use a crate
