@@ -86,7 +86,9 @@ impl Entry {
 
     /// Sets the value of field `name` (for example a [`crate::Kind::Hidden`]
     /// value, or a value that the page fills in). `false` when the form has
-    /// no such field.
+    /// no such field. Set a box to [`crate::CHECKBOX_VALUE`] only when the
+    /// person sent it (for example to show checked values again): a box
+    /// that the app checks is not a consent.
     pub fn set(&mut self, name: &str, value: impl Into<String>) -> bool {
         match self.form.position(name) {
             Some(index) => {

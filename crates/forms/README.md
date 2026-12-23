@@ -43,6 +43,15 @@ itself"). It builds for `wasm32-unknown-unknown`
   the value yourself, before you route or label a message by it. When a hidden value has
   a problem, `Form::html` shows it as an error text at the start of the form (the visitor
   cannot correct it, so the text asks to open the page again from its link).
+- **A checkbox is never checked on a new page.** `Field::checkbox(name, label)` is one
+  box, yes or no; `.required()` means that the box must be checked. The definition has
+  no way to check it in advance: a consent that a person did not give is not a consent.
+  After a refusal, the box keeps what the person chose. A missing box is "no", the value
+  `yes` (`forms::CHECKBOX_VALUE`) is "yes", and any other value (also an empty one)
+  is a problem; a box that comes twice refuses the form. Read it with
+  `Checked::checked(name)`, a `bool`. A length, a link limit or an `autocomplete` on a
+  box does not compile (`DefinitionError::Checkbox`). The HTML puts the box first, then
+  its label, which can be clicked.
 - **Accessible HTML without JavaScript.** `Form::html` gives a label for each field, the
   hint and the problem tied with `aria-describedby`, `aria-invalid`, `autofocus` on the
   first field with a problem (the focus moves without a script), the right `type`,
