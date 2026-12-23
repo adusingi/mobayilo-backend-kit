@@ -15,8 +15,9 @@
 //! 4. A token: the host looks it up. Found: the token at the token level.
 //!    Not found: [`Denied::UnknownToken`], never the anonymous level.
 //!
-//! A route with one limit and no token uses [`check_client`], with the
-//! same failure rule.
+//! A route with one limit and no token uses [`check_client`], and a limit
+//! of a whole network uses [`check_network`], both with the same failure
+//! rule.
 //!
 //! The crate is pure: no I/O and no dependency. A counter gives only
 //! "within", "over" or "failed", so a [`Refusal`] carries the seconds for
@@ -32,6 +33,6 @@ mod admit;
 mod key;
 mod level;
 
-pub use admit::{Admitted, Count, Counter, Denied, Refusal, admit, check_client};
+pub use admit::{Admitted, Count, Counter, Denied, Refusal, admit, check_client, check_network};
 pub use key::{ClientKey, Key, MAX_ADDRESS_BYTES, NetworkKey, TokenKey};
 pub use level::{Level, Levels, OnFailure, Period};

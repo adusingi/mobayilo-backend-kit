@@ -1,19 +1,24 @@
 //! A copy-ready Cloudflare Worker: sign-in by email with a 6-digit code
 //! or a link, a session, one protected page, sign-out and sign-out
-//! everywhere, and a contact form with spam protection. Storage is D1; mail
-//! is ZeptoMail, or Mailpit in development.
+//! everywhere, a contact form with spam protection, and a newsletter list
+//! (subscribe, confirm, unsubscribe). Storage is D1; mail is ZeptoMail, or
+//! Mailpit in development.
 //!
 //! Modules: `config` reads and checks the settings, `routes` holds the
 //! handlers, `store` is the D1 adapter for the statements of
-//! `passwordless_auth::sql`, `contact_store` the one for `forms::sql`, `limits` the counter of
+//! `passwordless_auth::sql`, `contact_store` the one for `forms::sql`,
+//! `newsletter_store` the one for `newsletter::sql`, `limits` the counter of
 //! `rate-limit` over the rate-limit bindings, `mail` renders the email and sends it with
-//! `fetch`, `http` reads requests and builds responses, `pages` is the HTML.
+//! `fetch`, `http` reads requests and builds responses, `pages` and
+//! `newsletter_pages` are the HTML.
 
 mod config;
 mod contact_store;
 mod http;
 mod limits;
 mod mail;
+mod newsletter_pages;
+mod newsletter_store;
 mod pages;
 mod routes;
 mod store;
@@ -25,7 +30,7 @@ use worker::{Context, Env, Request, Response, ScheduleContext, ScheduledEvent, e
 /// Every request. A bad setting or a storage error gives a neutral error
 /// page; the log line names only the setting or the step, never a value.
 #[event(fetch)]
-async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response> {
+async fn fetch(req: Request, env: Env, worker_ctx: Context) -> worker::Result<Response> {
     let brand = setting(&env, "APP_NAME").unwrap_or_else(|| "Sign in".to_owned());
     let error = |status: u16, text: &str| {
         http::page(
@@ -45,6 +50,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
         config,
         db: env.d1("DB")?,
         env,
+        worker: worker_ctx,
     };
     match routes::handle(&ctx, req).await {
         Ok(response) => Ok(response),
@@ -56,8 +62,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> worker::Result<Response
 }
 
 /// Housekeeping from the cron trigger: one D1 batch deletes challenges,
-/// sends and sessions that ended more than a day ago, and the contact sends
-/// older than 7 days (the longest stamp policy, so no replay comes back).
+/// sends and sessions that ended more than a day ago, the contact sends
+/// older than 7 days (the longest stamp policy, so no replay comes back),
+/// and the pending newsletter rows older than 30 days (the longest
+/// validity of a confirmation link). Confirmed and unsubscribed rows stay.
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let Ok(db) = env.d1("DB") else {
@@ -79,5 +87,8 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     };
     if pruned.is_err() {
         worker::console_error!("prune: contact sends failed");
+    }
+    if newsletter_store::prune(&db, now()).await.is_err() {
+        worker::console_error!("prune: newsletter failed");
     }
 }

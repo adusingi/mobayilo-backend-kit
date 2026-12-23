@@ -3,6 +3,7 @@
 
 use forms::FormKeys;
 use mail_delivery::{Deployment, MailTransport};
+use newsletter::NewsletterKeys;
 use passwordless_auth::ChallengeKeys;
 use worker::Env;
 
@@ -26,6 +27,11 @@ pub struct Config {
     /// The keys of the contact form, derived from the same master key with
     /// their own salt and labels.
     pub forms: FormKeys,
+    /// The keys of the newsletter (confirmation digests and unsubscribe
+    /// links), derived from the same master key with their own salt and
+    /// labels. A new master key breaks the unsubscribe links in old emails
+    /// (newsletter README, "Risks you accept", 1).
+    pub newsletter: NewsletterKeys,
     /// Where the contact form sends its messages (`CONTACT_INBOX`), or
     /// `None`: the form then sends nothing and says so.
     pub contact_inbox: Option<String>,
@@ -75,6 +81,8 @@ impl Config {
             .ok_or(ConfigError("AUTH_MASTER_KEY"))?;
         let keys = ChallengeKeys::new(&master).map_err(|_| ConfigError("AUTH_MASTER_KEY"))?;
         let forms = FormKeys::new(&master).map_err(|_| ConfigError("AUTH_MASTER_KEY"))?;
+        let newsletter =
+            NewsletterKeys::new(&master).map_err(|_| ConfigError("AUTH_MASTER_KEY"))?;
         let contact_inbox = match setting(env, "CONTACT_INBOX").filter(|v| !v.is_empty()) {
             Some(inbox) if crate::mail::valid_recipient(&inbox) => Some(inbox),
             Some(_) => return Err(ConfigError("CONTACT_INBOX")),
@@ -90,6 +98,7 @@ impl Config {
             keys,
             mail,
             forms,
+            newsletter,
             contact_inbox,
         })
     }

@@ -1,6 +1,6 @@
 //! The adapter of `rate-limit` over the Cloudflare rate-limit bindings
 //! (rate-limit README, "Use it in a Worker with D1", step 3), and the
-//! minute limit of the contact form.
+//! minute limits of the contact form and of the newsletter form.
 
 use rate_limit::{Count, Counter, Key, Level, OnFailure, Period};
 use std::cell::Cell;
@@ -13,6 +13,24 @@ use worker::Env;
 /// D1 rows on each post, so the form never runs without this limit.
 pub const CONTACT_MINUTE: Level =
     Level::new("RATE_LIMIT_CONTACT", 5, Period::Sixty, OnFailure::Refuse);
+
+/// At most 5 subscribes per client in 60 seconds (binding
+/// `RATE_LIMIT_NEWSLETTER`), counted before the body is read. Each
+/// subscribe can send an email to an address that the visitor chose, so a
+/// counter failure closes the form (`Refuse`).
+pub const NEWSLETTER_MINUTE: Level =
+    Level::new("RATE_LIMIT_NEWSLETTER", 5, Period::Sixty, OnFailure::Refuse);
+
+/// At most 20 subscribes per network (the IPv6 /48, or the IPv4 address)
+/// in 60 seconds (binding `RATE_LIMIT_NEWSLETTER_NETWORK`), counted with
+/// `rate_limit::check_network` after the client: one /48 holds 65 536
+/// clients of [`NEWSLETTER_MINUTE`].
+pub const NEWSLETTER_NETWORK_MINUTE: Level = Level::new(
+    "RATE_LIMIT_NEWSLETTER_NETWORK",
+    20,
+    Period::Sixty,
+    OnFailure::Refuse,
+);
 
 /// Counts each level with the rate-limit binding of the same name, and
 /// remembers a failure of the counter, so that the page can tell "too

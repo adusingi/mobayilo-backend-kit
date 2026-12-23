@@ -24,21 +24,28 @@ pub fn escape(text: &str) -> String {
     out
 }
 
-fn layout(brand: &str, title: &str, body: &str, script: &str) -> String {
+/// The page frame. Its `<meta name="referrer">` is `strict-origin`, the
+/// value of the `Referrer-Policy` header of every page (`http::page`):
+/// the two must agree, because the `<meta>` wins in the browser.
+pub fn layout(brand: &str, title: &str, body: &str, script: &str) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
          <meta name=\"referrer\" content=\"strict-origin\">\
          <title>{title} · {brand}</title><style>\
          body{{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;\
-         color:#142139;line-height:1.5}}\
+         color:#142139;line-height:1.5}}h1{{line-height:1.2}}\
          input,button,select,textarea{{font:inherit;padding:.5rem .75rem}}button{{cursor:pointer}}\
          .big{{font-size:1.5rem;font-weight:600;overflow-wrap:anywhere}}\
          .note{{color:#53657c}}form{{margin:1rem 0}}[hidden]{{display:none!important}}\
-         .contact-field{{margin:0 0 1rem}}.contact-label{{display:block;font-weight:600}}\
-         .contact-optional,.contact-hint{{color:#53657c;font-weight:400}}.contact-hint{{margin:.25rem 0}}\
-         .contact-error{{color:#a3121b;font-weight:600;margin:.25rem 0}}\
-         .contact-control{{box-sizing:border-box;width:100%}}\
+         .contact-field,.news-field{{margin:0 0 1rem}}\
+         .contact-label,.news-label{{display:block;font-weight:600}}\
+         .contact-optional,.contact-hint,.news-optional,.news-hint{{color:#53657c;font-weight:400}}\
+         .contact-hint,.news-hint{{margin:.25rem 0}}\
+         .contact-error,.news-error{{color:#a3121b;font-weight:600;margin:.25rem 0}}\
+         .contact-control,.news-control{{box-sizing:border-box;width:100%}}\
+         .news-control[type=checkbox]{{width:1.25rem;height:1.25rem;margin:.15rem .5rem 0 0;\
+         padding:0;float:left}}[type=checkbox]+.news-label{{font-weight:400;overflow:hidden}}\
          [aria-invalid=true]{{outline:2px solid #a3121b}}.status{{padding:.75rem 1rem;border-left:4px solid #1f5fbf;background:#eef3fb}}\
          </style></head>\n<body><main><h1>{title}</h1>\n{body}\n</main>{script}</body></html>\n",
         brand = escape(brand),
@@ -52,7 +59,8 @@ pub fn sign_in(brand: &str) -> String {
         <label for=\"email\">Email address</label><br>\
         <input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email\" required> \
         <button type=\"submit\">Send me a sign-in email</button></form>\
-        <p class=\"note\"><a href=\"/contact\">Contact us</a></p>";
+        <p class=\"note\"><a href=\"/contact\">Contact us</a> · \
+        <a href=\"/newsletter\">Newsletter</a></p>";
     layout(brand, "Sign in", body, "")
 }
 

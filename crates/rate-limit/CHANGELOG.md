@@ -3,10 +3,25 @@ type: Changelog
 title: rate-limit changelog
 description: Changes of the rate-limit crate, newest first.
 tags: [rust, rate-limit, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T09:47:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:20:58+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+### Added
+
+- `check_network(counter, level, &NetworkKey)`: counts the network of a client at one
+  level, with the one failure rule of the crate (the same as `check_client`), for a
+  limit of a whole network next to the limit of the client.
+- `Key::Network(&NetworkKey)`: the key that a counter receives for it. Its text is the
+  text of the `NetworkKey` (`network:…`).
+
+### Upgrade
+
+- `Key` has a new variant. A `match` on `Key` without a `_` arm stops to compile: add
+  `Key::Network(network) => …`. A counter that uses `key.as_str()` needs no change.
 
 ## 0.4.0 — 2026-12-23
 

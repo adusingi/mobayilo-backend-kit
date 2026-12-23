@@ -167,8 +167,11 @@ fn a_confirm_link_is_read_tolerantly() {
         format!("t={token}%20"),
         format!("t=%0A{token}%0D%0A"),
         format!("t= {token}\t"),
+        format!("utm_source=x&t={token}&ref=%3Cb%3E"),
     ] {
-        assert!(ConfirmLink::read(&good).is_ok(), "{good}");
+        // The page writes the token back into the action of its form: the
+        // canonical token alone, never another field of the URL.
+        assert_eq!(ConfirmLink::read(&good).unwrap().as_hex(), token, "{good}");
     }
 }
 

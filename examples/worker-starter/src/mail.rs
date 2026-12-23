@@ -6,8 +6,8 @@ use passwordless_email::{Branding, LinkOnly, SignIn};
 use worker::js_sys::Uint8Array;
 use worker::{Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
 
-/// The accent colour of the email button (six hex digits).
-const ACCENT: &str = "1f5fbf";
+/// The accent colour of the email buttons (six hex digits).
+pub const ACCENT: &str = "1f5fbf";
 
 /// What one sign-in email says.
 pub struct SignInMail<'a> {

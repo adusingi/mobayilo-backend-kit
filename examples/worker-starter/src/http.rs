@@ -115,6 +115,18 @@ pub fn page(status: u16, html: String, script_nonce: Option<&str>) -> Result<Res
         .with_headers(headers))
 }
 
+/// A page of a newsletter link (the confirm and the unsubscribe pages,
+/// and their answers): [`page`] with `X-Robots-Tag: noindex`, as a search
+/// engine must not keep a link. Its `Referrer-Policy` stays
+/// `strict-origin`: a `Referer` holds only the origin, never the token of
+/// the URL, and the button still sends a real `Origin` (newsletter README,
+/// step 6).
+pub fn link_page(status: u16, html: String) -> Result<Response> {
+    let mut response = page(status, html, None)?;
+    response.headers_mut().set("x-robots-tag", "noindex")?;
+    Ok(response)
+}
+
 /// A `303 See Other` to a path of this site, with the same headers.
 pub fn redirect(location: &str) -> Result<Response> {
     let mut response = page(303, String::new(), None)?;

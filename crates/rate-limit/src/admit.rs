@@ -1,7 +1,7 @@
 //! The order of the checks of one request, the counter port and the
 //! outcomes.
 
-use crate::key::{ClientKey, Key, TokenKey};
+use crate::key::{ClientKey, Key, NetworkKey, TokenKey};
 use crate::level::{Level, Levels, OnFailure};
 
 /// What a counter answers for one call.
@@ -151,6 +151,26 @@ where
     C: Counter + ?Sized,
 {
     check(counter, level, Key::Client(client)).await
+}
+
+/// Counts `network` at `level`, for a limit of a whole network next to
+/// the limit of the client (for example 5 a minute per client and 20 per
+/// network). The same failure rule as [`check_client`]: a
+/// [`Count::Failed`] continues or refuses as the level says
+/// ([`OnFailure`]).
+///
+/// # Errors
+///
+/// [`Refusal`] when the request must stop.
+pub async fn check_network<C>(
+    counter: &C,
+    level: &Level,
+    network: &NetworkKey,
+) -> Result<(), Refusal>
+where
+    C: Counter + ?Sized,
+{
+    check(counter, level, Key::Network(network)).await
 }
 
 /// Counts `key` at `level`; `Err` when the request must stop. The one

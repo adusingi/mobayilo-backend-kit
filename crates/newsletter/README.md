@@ -170,6 +170,9 @@ its aliases (`sql::forget`).
      `<form method="post">`, a name field filled with `name` (the person can change or
      clear it), your consent sentence, and a "Confirm" button. A form without `action`
      posts to the same URL, so the token stays in the URL and never goes into a field.
+     A form that must have an `action` (for example the HTML of `forms`) uses
+     `<page_url>?t=<link.as_hex()>`: the token that was read, and no other field of the
+     URL.
    - `AlreadyConfirmed`: "You are already on the list."
    - `LinkDoesNotWork`: "This link does not work any more. Subscribe again to get a new
      one."

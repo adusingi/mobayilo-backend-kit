@@ -7,6 +7,7 @@
 #   E2E_INSPECTOR_PORT (9229)  the inspector of wrangler dev
 #   E2E_MAILPIT_PORT (18025)   the Mailpit HTTP API
 #   E2E_SMTP_PORT (port + 1)   the Mailpit SMTP port (the Worker never uses SMTP)
+#   E2E_SLOW_MAIL_PORT (Mailpit port + 2)  the slow mail provider of e2e.sh
 #
 # The caller sets WORK (a directory under .wrangler) before it sources this file.
 
@@ -14,6 +15,7 @@ PORT="${E2E_PORT:-8790}"
 INSPECTOR_PORT="${E2E_INSPECTOR_PORT:-9229}"
 MAILPIT_PORT="${E2E_MAILPIT_PORT:-18025}"
 SMTP_PORT="${E2E_SMTP_PORT:-$((MAILPIT_PORT + 1))}"
+SLOW_MAIL_PORT="${E2E_SLOW_MAIL_PORT:-$((MAILPIT_PORT + 2))}"
 ORIGIN="https://localhost:${PORT}"
 MAILPIT="http://127.0.0.1:${MAILPIT_PORT}"
 command -v mailpit >/dev/null || { echo "Mailpit is not installed (brew install mailpit)"; exit 1; }
