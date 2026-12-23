@@ -6,7 +6,7 @@
 [package]
 name = "worker-starter"
 description = "Copy-ready Cloudflare Worker: passwordless sign-in, a contact form and a newsletter list on D1, mail through ZeptoMail or a local Mailpit."
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"

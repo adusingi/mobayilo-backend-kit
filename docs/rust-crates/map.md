@@ -3,7 +3,7 @@ type: Map
 title: "Map: shared Rust crates"
 description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T01:53:27+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
 ---
 
 # Map: shared Rust crates
@@ -53,8 +53,7 @@ Release 0.3.0: ticket 20, from the needs of the first consumer.
 
 Release 0.4.0: ticket 21, forms with spam protection.
 
-Release 0.5.0 (needs the yes of the owner): tickets 22 to 24, a checkbox in `forms` and the crate
-`newsletter`.
+Release 0.5.0: tickets 22 to 24, a checkbox in `forms` and the crate `newsletter`.
 
 Later maps or tickets (not opened yet): PostgreSQL; Worker ports; the optional Google crate; the
 move of the existing projects to `agent-surface`. The first consumer is Inkoranyamuga

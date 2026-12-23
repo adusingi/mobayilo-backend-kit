@@ -3,9 +3,9 @@ type: Ticket
 title: "23 — newsletter: a list with confirmation and unsubscribe"
 description: A crate for the subscribers of a newsletter — a list in D1 or SQLite, a confirmation by email (double opt-in), and unsubscribe links that work for a mail client and for a person.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["21"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T10:55:35+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
 ---
 
 # 23 — newsletter: a list with confirmation and unsubscribe

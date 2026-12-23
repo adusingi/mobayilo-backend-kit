@@ -3,10 +3,14 @@ type: Changelog
 title: stripe-protocol changelog
 description: Changes of the stripe-protocol crate, newest first.
 tags: [rust, payments, stripe, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T09:47:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
 ---
 
 # Changelog
+
+## 0.5.0 — 2026-12-23
+
+No change; the version follows the workspace.
 
 ## 0.4.0 — 2026-12-23
 
