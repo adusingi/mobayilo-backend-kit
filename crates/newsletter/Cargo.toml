@@ -1,0 +1,29 @@
+[package]
+name = "newsletter"
+description = "A newsletter list for D1 and SQLite: subscribe with a confirmation email (double opt-in), a guarded SQL contract with send limits, and unsubscribe links for a person and for the one-click POST of a mail client (RFC 8058)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Pure-Rust RustCrypto crates and `url` only: no C compiler and no feature
+# flag is needed to build for Cloudflare Workers (wasm32-unknown-unknown).
+[dependencies]
+getrandom.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+mail-delivery.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+url.workspace = true
+
+# On wasm32-unknown-unknown the random source is the host's
+# `crypto.getRandomValues` (Workers, browsers, Node.js 19+). It is enabled
+# here so that a consumer has nothing to configure.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+
+[lints]
+workspace = true

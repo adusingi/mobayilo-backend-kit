@@ -11,6 +11,7 @@ members = [
     "crates/api-tokens",
     "crates/forms",
     "crates/mail-delivery",
+    "crates/newsletter",
     "crates/passwordless-auth",
     "crates/passwordless-email",
     "crates/rate-limit",
@@ -19,6 +20,7 @@ members = [
     "crates/topup-payments",
     "examples/api-tokens-sqlite",
     "examples/forms-sqlite",
+    "examples/newsletter-sqlite",
     "examples/passwordless-sqlite",
     "examples/payments-sqlite",
     "examples/sign-in-bench",
@@ -58,6 +60,7 @@ url = "2.5.9"
 api-tokens = { path = "crates/api-tokens" }
 forms = { path = "crates/forms" }
 mail-delivery = { path = "crates/mail-delivery" }
+newsletter = { path = "crates/newsletter" }
 passwordless-auth = { path = "crates/passwordless-auth" }
 passwordless-email = { path = "crates/passwordless-email" }
 stripe-protocol = { path = "crates/stripe-protocol" }

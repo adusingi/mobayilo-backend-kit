@@ -1,0 +1,19 @@
+[package]
+name = "newsletter-sqlite"
+description = "Reference SQLx/SQLite host for newsletter: subscribe, confirm, unsubscribe and the care statements as separate atomic units, as on D1, with requests at the same time and the query plans."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+newsletter.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true
