@@ -31,19 +31,22 @@ The doc comment:
 >
 > The steps:
 >
-> 1. [`Subscription::new`] checks the address, the name and the labels;
->    [`sql::subscribe`] makes a new confirmation token and ONE guarded
->    statement; [`sql::Subscribe::decide`] gives the token only when the
->    statement stored it. Show [`SUBSCRIBE_ANSWER`] in every case but a
->    storage failure.
+> 1. [`Subscription::new`] checks the address (its inbox,
+>    [`Subscription::mailbox`], is the key of the row), a name and the
+>    source; [`sql::subscribe`] makes a new confirmation token and ONE
+>    guarded statement; [`sql::Subscribe::decide`] gives the token only
+>    when the statement stored it. Show [`SUBSCRIBE_ANSWER`] in every case
+>    but a storage failure, and send the email after the answer.
 > 2. [`confirmation_email`] writes the email with the link to the confirm
->    page. The page (`GET`) changes nothing; its button (`POST`) runs
->    [`sql::confirm`], a batch of two statements.
+>    page. The page (`GET`) reads [`sql::confirm_page`] and changes
+>    nothing; it shows the name in a field and the consent sentence. Its
+>    button (`POST`) runs [`sql::confirm`], a batch of two statements,
+>    with the name and the consent version of that `POST` ([`Consent`]).
 > 3. [`NewsletterKeys::unsubscribe_url`] and [`unsubscribe_headers`] give
 >    the link of each newsletter email. [`UnsubscribeLink::read`] checks
->    it; only a `POST` gets the statement of [`sql::unsubscribe`].
+>    it; only a `POST` gets the batch of [`sql::unsubscribe`].
 > 4. [`sql`] also reads the confirmed subscribers in pages, counts them by
->    state, forgets one address, and prunes old pending rows.
+>    state, forgets one inbox, and prunes old pending rows.
 >
 > Keys, tokens, requests and statements have no `Debug` that shows them:
 >

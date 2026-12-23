@@ -3,12 +3,54 @@ type: Changelog
 title: newsletter changelog
 description: Changes of the newsletter crate, newest first.
 tags: [rust, newsletter, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T10:52:36+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:10:00+09:00" }
 ---
 
 # Changelog
 
 ## Unreleased
+
+### Changed after review 24
+
+The crate was not released, so these changes have no upgrade note.
+
+- **One inbox is one subscriber.** The schema has a column `mailbox`
+  (`Subscription::mailbox`: lowercase, without a `+tag`; Gmail also without dots and as
+  `gmail.com`), and `UNIQUE (list, mailbox)` replaces `UNIQUE (list, address)`. The
+  subscribe writes the typed address with each new token. `sql::forget` deletes by
+  mailbox (index `newsletter_subscribers_mailbox`). An address with nothing before the
+  `+` is `Error::InvalidAddress`.
+- **The person who has the inbox decides the name and the consent.**
+  `Subscription::new(list, address, name, source)` has no consent version any more. The
+  new `Consent::new(name, version)` holds the name field and the consent version of the
+  confirm `POST`; `sql::confirm(keys, list, link, &consent, method, policy, now)` writes
+  both. `consent` is `NULL` until the first confirm.
+- **The confirm page reads before it asks.** `sql::confirm_page` and
+  `sql::CONFIRM_PAGE`, with `ConfirmPage::decide` → `ConfirmPageDecision::Ask { name }`,
+  `AlreadyConfirmed`, `LinkDoesNotWork`, `Unavailable`. It writes nothing.
+- **The email says what the person agrees to:** the new field `Texts::agreement`, with
+  an English default.
+- **An unsubscribe stays.** The subscribe never changes the state: an unsubscribed row
+  gets the new token but stays `unsubscribed` until its confirm, which clears
+  `unsubscribed_at`. After an unsubscribe, at most one confirmation email in 7 days
+  (`sql::UNSUBSCRIBED_BETWEEN_SENDS_SECONDS`), counted only from emails after the
+  unsubscribe. The prune therefore never deletes an unsubscribed row. Two table checks
+  hold the states together.
+- **The unsubscribe is a batch of two** (`sql::UNSUBSCRIBE`, `sql::FIND_UNSUBSCRIBED`):
+  `sql::unsubscribe` gives an `Unsubscribe` with `statements()` and `decide()` →
+  `UnsubscribeDecision::Unsubscribed`, `AlreadyUnsubscribed`, `NoSuchSubscription`,
+  `Unavailable`. It also clears an open token of an unsubscribed row and keeps the first
+  `unsubscribed_at`.
+- **Tolerant links.** `ConfirmLink::read` and `UnsubscribeLink::read` percent-decode the
+  names and the value, remove white space at both ends and accept upper-case
+  hexadecimal. A second `t`, also as `%74`, is still refused.
+- **One header line.** `MAX_URL_BYTES` is gone. `MAX_PAGE_URL_BYTES` (894, measured
+  after the encoding of the URL) and `MAX_HEADER_URL_BYTES` (978) make
+  `List-Unsubscribe: <URL>` at most 998 characters. `unsubscribe_headers` refuses a
+  user, a password, a fragment and non-ASCII.
+- README: send the email after the answer, the time difference that stays, the rows of
+  each path on local D1, the complete quotes of ZeptoMail and Gmail, and risks 2, 6, 7
+  and 8.
 
 ### Added
 
