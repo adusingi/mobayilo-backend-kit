@@ -4,9 +4,10 @@
 //!
 //! The checks run in the order of `/mcp`, with the same code
 //! ([`crate::rpc`]): the browser origin, the body size (64 KiB), the rate
-//! limit of the host, the JSON-RPC parse (one request with an id; no
-//! batches), the `A2A-Version`, the host's refusal of the caller, then the
-//! method. A token tool runs only with [`Admission::Allowed`].
+//! limit of the host, the JSON-RPC parse (one request; no batches), the
+//! `A2A-Version`, the host's refusal of the caller, then the method. A token
+//! tool runs only with [`Admission::Allowed`]. A notification (no `id`)
+//! runs nothing and gets 202 with no body, as JSON-RPC 2.0 says.
 //!
 //! A JSON-RPC result or error is HTTP 200, as the binding wants; a refusal
 //! of the host is 401 (with `WWW-Authenticate`), 403 or 429 (with
@@ -17,6 +18,7 @@
 
 mod answer;
 mod error;
+mod list;
 mod message;
 mod methods;
 mod version;
@@ -38,7 +40,7 @@ use serde_json::Value;
 use crate::http::{Answer, Context, Interface, Report, Request, Response};
 use crate::registry::Registry;
 use crate::rpc::envelope::{self, Message};
-use crate::rpc::{INVALID_REQUEST, RpcError, browser, refusal};
+use crate::rpc::{RpcError, browser, refusal};
 use answer::Fill;
 use methods::{Call, Fail};
 
@@ -105,13 +107,7 @@ async fn post<B: ?Sized>(
     let (res, outcome) = match (refusal::limit(cx.admission), parsed) {
         (Some(secs), _) => (refusal::rate_limited(secs, Some(&unknown)), "rate_limited"),
         (None, Err((id, err))) => error(err, id.as_ref()),
-        (None, Ok(Message::Notification)) => error(
-            RpcError::new(
-                INVALID_REQUEST,
-                "A request needs an id; a notification runs nothing",
-            ),
-            None,
-        ),
+        (None, Ok(Message::Notification)) => (Response::empty(202), "ok"),
         (None, Ok(Message::Request(c))) => request(registry, req, cx, c, fill).await,
     };
     let report = call.map(|call| Report {
@@ -181,6 +177,7 @@ async fn request<B: ?Sized>(
     match methods::call(&call, &method, &params).await {
         Ok((result, outcome)) => (crate::rpc::result(&id, &result), outcome),
         Err(Fail::Rpc(err)) => error(err, Some(&id)),
+        Err(Fail::Input(err)) => (error(err, Some(&id)).0, "invalid_request"),
         Err(Fail::NeedsToken(message)) => {
             let challenge = registry.service.token.challenge.to_owned();
             let denied = refusal::needs_credential(&message, challenge);

@@ -27,6 +27,7 @@ None.
 
 - [module `agent-surface::a2a::answer`](answer.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/methods.rs:9`](../../../../../crates/agent-surface/src/a2a/methods.rs#L9)
 - [module `agent-surface::a2a::error`](error.md) · approximate · `use` line · [`crates/agent-surface/src/a2a/methods.rs:10`](../../../../../crates/agent-surface/src/a2a/methods.rs#L10)
+- [module `agent-surface::a2a::list`](list.md) · approximate · path in the code · [`crates/agent-surface/src/a2a/methods.rs:60`](../../../../../crates/agent-surface/src/a2a/methods.rs#L60)
 - [module `agent-surface::a2a::message`](message.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/methods.rs:12`](../../../../../crates/agent-surface/src/a2a/methods.rs#L12)
 - [module `agent-surface::binding`](../binding.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/methods.rs:13`](../../../../../crates/agent-surface/src/a2a/methods.rs#L13)
 - [module `agent-surface::http`](../http.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/methods.rs:14`](../../../../../crates/agent-surface/src/a2a/methods.rs#L14)

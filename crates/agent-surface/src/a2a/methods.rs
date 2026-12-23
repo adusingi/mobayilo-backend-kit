@@ -26,10 +26,12 @@ pub(super) struct Call<'a, B: ?Sized + 'static> {
     pub fill: Fill,
 }
 
-/// Why a method failed: a JSON-RPC error, or a token tool called without a
-/// credential (HTTP 401 with the service challenge).
+/// Why a method failed: a JSON-RPC error, input that does not fit the tool
+/// (`-32602`, reported as `invalid_request` as at REST and MCP), or a token
+/// tool called without a credential (HTTP 401 with the service challenge).
 pub(super) enum Fail {
     Rpc(RpcError),
+    Input(RpcError),
     NeedsToken(String),
 }
 
@@ -55,7 +57,9 @@ pub(super) async fn call<B: ?Sized>(
             TASK_NOT_FOUND,
             "This server keeps no task: each SendMessage answers with a finished task",
         ),
-        "ListTasks" => list_tasks(params).map(|r| (r, "ok")),
+        "ListTasks" => super::list::list_tasks(params)
+            .map(|r| (r, "ok"))
+            .map_err(Fail::Rpc),
         "SendStreamingMessage" | "SubscribeToTask" => refused(
             UNSUPPORTED_OPERATION,
             "Streaming is not supported: SendMessage answers with a finished task",
@@ -73,24 +77,6 @@ pub(super) async fn call<B: ?Sized>(
             format!("Method not found: {}", cut(method)),
         ))),
     }
-}
-
-/// `ListTasks`: always an empty page, with the page size of the request
-/// (1 to 100, else 50).
-fn list_tasks(params: &Map<String, Value>) -> Result<Box<RawValue>, Fail> {
-    let size = match params.get("pageSize") {
-        None | Some(Value::Null) => 50,
-        Some(n) => match n.as_u64().filter(|n| (1..=100).contains(n)) {
-            Some(n) => n,
-            None => {
-                return Err(
-                    invalid("pageSize", "pageSize must be an integer from 1 to 100").into(),
-                );
-            }
-        },
-    };
-    let page = json!({ "tasks": [], "nextPageToken": "", "pageSize": size, "totalSize": 0 });
-    serde_json::value::to_raw_value(&page).map_err(|_| internal().into())
 }
 
 /// Protocol errors (unknown skill) are JSON-RPC errors; a token tool
@@ -129,7 +115,9 @@ async fn run<B: ?Sized>(
     };
     let (result, outcome) = match def.run(c.cx.backend, s.input).await {
         Ok(output) => (answer::completed(&ids, def.name, &output), "ok"),
-        Err(Failed::Input(e)) => return Err(invalid(&format!("{field}.input"), e.message).into()),
+        Err(Failed::Input(e)) => {
+            return Err(Fail::Input(invalid(&format!("{field}.input"), e.message)));
+        }
         Err(Failed::Tool(err)) => (answer::failed(&ids, &err), err.code),
     };
     Ok((result.map_err(|()| internal())?, outcome))

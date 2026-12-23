@@ -29,7 +29,7 @@ None.
 
 ## Used by
 
-- [module `agent-surface::a2a`](../a2a.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/mod.rs:40`](../../../../../crates/agent-surface/src/a2a/mod.rs#L40)
+- [module `agent-surface::a2a`](../a2a.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/a2a/mod.rs:42`](../../../../../crates/agent-surface/src/a2a/mod.rs#L42)
 - [module `agent-surface::mcp`](../mcp.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/mcp/mod.rs:41`](../../../../../crates/agent-surface/src/mcp/mod.rs#L41)
 - [module `agent-surface::testkit`](../testkit.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/testkit/a2a.rs:14`](../../../../../crates/agent-surface/src/testkit/a2a.rs#L14)
 

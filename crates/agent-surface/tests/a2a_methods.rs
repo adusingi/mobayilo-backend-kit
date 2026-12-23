@@ -4,7 +4,7 @@
 
 mod common;
 
-use agent_surface::Request;
+use agent_surface::{Admission, Request};
 use common::a2a::{call, code, post, raw, rpc};
 use common::{Host, ORIGIN};
 use serde_json::{Value, json};
@@ -28,7 +28,7 @@ fn no_task_is_kept() {
     );
     let (_, v) = answer(&rpc("ListTasks", json!({ "pageSize": 7 })));
     assert_eq!(v["result"]["pageSize"], 7);
-    for bad in [json!(0), json!(101), json!("5"), json!(1.5)] {
+    for bad in [json!(0), json!(101), json!("5"), json!(1.5), json!(-1)] {
         let (_, v) = answer(&rpc("ListTasks", json!({ "pageSize": bad })));
         assert_eq!(code(&v), json!(-32602), "{bad}");
     }
@@ -76,15 +76,21 @@ fn the_envelope_is_one_json_rpc_request_with_an_id() {
     let notification = json!({ "jsonrpc": "2.0", "method": "SendMessage",
         "params": { "message": common::a2a::message(json!([common::a2a::skill_part("save_item", common::a2a::save_input())])) } });
     let host = Host::allowed();
-    let (status, v, sent) = host.mcp(&post(&notification));
-    assert_eq!(
-        (status, code(&v)),
-        (200, json!(-32600)),
-        "a notification runs nothing"
-    );
-    assert_eq!(v["id"], Value::Null);
+    let sent = host.send(&post(&notification));
+    assert_eq!(sent.response.status, 202, "a notification runs nothing");
+    assert!(sent.response.body.is_empty(), "and gets no reply");
     assert!(sent.report.is_none());
     assert!(host.backend.items.borrow().iter().all(|i| i.id != 7));
+    // The rules before the parse still hold for a notification.
+    let evil = post(&notification).with_header("origin", "https://evil.example");
+    assert_eq!(host.send(&evil).response.status, 403);
+    let mut big = post(&notification);
+    big.body.resize(64 * 1024 + 1, b' ');
+    assert_eq!(host.send(&big).response.status, 413);
+    let limited = Host::refused(Admission::RateLimited {
+        retry_after_secs: 9,
+    });
+    assert_eq!(limited.send(&post(&notification)).response.status, 429);
     for (body, want) in [
         ("{", -32700),
         ("[]", -32600),

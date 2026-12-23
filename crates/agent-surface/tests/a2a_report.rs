@@ -38,6 +38,11 @@ fn one_report_for_each_send_message_that_names_a_skill() {
         host.send(&call("alice@example.com", json!({}))).report,
         report("unknown", "invalid_params")
     );
+    // Input that does not fit the tool, as at REST and MCP.
+    assert_eq!(
+        host.send(&call("get_item", json!({ "id": "x" }))).report,
+        report("get_item", "invalid_request")
+    );
     let two = send_parts(json!([
         skill_part("list_tags", json!({})),
         skill_part("get_item", json!({}))
@@ -68,11 +73,16 @@ fn target_names_the_skill_of_the_message() {
     assert_eq!(REGISTRY.target(&req).map(|t| t.name), Some("rename_item"));
     let notification = post(&json!({ "jsonrpc": "2.0", "method": "SendMessage",
         "params": { "message": common::a2a::message(json!([skill_part("save_item", save_input())])) } }));
+    // A body above 64 KiB names nothing: the endpoint refuses it unread.
+    let mut big = common::a2a::message(json!([skill_part("save_item", save_input())]));
+    big["metadata"] = json!({ "pad": "x".repeat(agent_surface::MAX_BODY_BYTES) });
+    let big = rpc("SendMessage", json!({ "message": big }));
     for req in [
         text("hi"),
         rpc("GetTask", json!({ "id": "x" })),
         call("nope", json!({})),
         notification,
+        big,
     ] {
         assert!(REGISTRY.target(&req).is_none());
     }

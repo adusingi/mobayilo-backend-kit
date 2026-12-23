@@ -51,6 +51,8 @@ fn the_data_part_holds_a_skill_text_and_an_input_object() {
         json!({ "skill": 5, "input": save_input() }),
         json!({ "skill": "save_item", "input": "x" }),
         json!({ "skill": "save_item", "input": [1] }),
+        // A sequence that serde would read as the fields of the struct.
+        json!({ "skill": "save_item", "input": [7, "plane", "Plane", []] }),
     ] {
         let (code, _) = refused(&send_parts(json!([{ "data": data }])));
         assert_eq!(code, json!(-32602), "{data}");
@@ -62,6 +64,16 @@ fn the_data_part_holds_a_skill_text_and_an_input_object() {
         v["result"]["task"]["status"]["state"],
         "TASK_STATE_COMPLETED"
     );
+}
+
+#[test]
+fn a_text_part_holds_a_text() {
+    for text in [json!(5), json!({ "skill": "save_item" }), json!(["hi"])] {
+        let parts = json!([{ "text": text }, save_part()]);
+        assert_eq!(refused(&send_parts(parts)).0, json!(-32602), "{text}");
+        let (code, _) = refused(&send_parts(json!([{ "text": text }])));
+        assert_eq!(code, json!(-32602), "{text}");
+    }
 }
 
 #[test]

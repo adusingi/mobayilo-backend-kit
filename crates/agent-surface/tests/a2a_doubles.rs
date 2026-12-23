@@ -6,8 +6,8 @@
 mod common;
 
 use agent_surface::{
-    Access, Admission, Context, Effects, Method, Paths, Registry, Rest, Service, TokenHelp, Tool, ToolDef,
-    ToolError,
+    Access, Admission, Context, Effects, Method, Paths, Registry, Rest, Service, TokenHelp, Tool,
+    ToolDef, ToolError,
 };
 use common::block_on;
 use schemars::JsonSchema;
