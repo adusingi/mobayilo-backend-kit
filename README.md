@@ -16,7 +16,7 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** release `v0.3.1` (earlier: `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
+**Status:** release `v0.4.0` (earlier: `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
 Cloudflare D1 and SQLite.
 PostgreSQL support is the next work.
 
@@ -30,7 +30,7 @@ PostgreSQL support is the next work.
 - [`topup-payments`](crates/topup-payments/README.md) — one-time purchases of credit, with refunds and disputes.
 - [`subscription-payments`](crates/subscription-payments/README.md) — subscriptions and the access decision.
 - [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
-- [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service (not released yet).
+- [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service.
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, the A2A card and `llms.txt`.
 
 ## Use a crate
@@ -39,16 +39,19 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.3.1" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.4.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
 
-## Upgrade from 0.2.0
+## Upgrade from 0.3.x
 
-Use 0.3.1, not 0.3.0: 0.3.1 also accepts a ZeptoMail token that ends with `=`. From
-0.3.0 to 0.3.1 nothing else changes.
+0.4.0 adds the crate `forms`. The other crates have no change, so from 0.3.1 you change
+only the tag. From 0.3.0 you also get the correction of 0.3.1: a ZeptoMail token that
+ends with `=` is accepted.
+
+## Upgrade from 0.2.0
 
 These changes can break a build or a deployment; each crate's `CHANGELOG.md` has the
 steps:
