@@ -55,7 +55,7 @@ Branch `feat/forms-checkbox`. No version bump, no tag, no change of the starter.
 - `Kind`, `Problem` and `DefinitionError` stay exhaustive; the reason and the upgrade note
   are in the CHANGELOG ("Unreleased").
 - Tests: `crates/forms/tests/checkbox.rs` (8 tests) and a `compile_fail` doc test on
-  `Field::checkbox`. 18 mutations of the new code (required, other value, empty value,
+  `Field::checkbox`. 15 mutations of the new code (required, other value, empty value,
   bool only for a box, `checked` only for `yes`, new page unchecked, box before label,
   each of the four definition guards, body bytes, problem text) are each killed.
 - Docs: crate README, CHANGELOG, and the site page of v0.4.0 ("A checkbox field comes with
