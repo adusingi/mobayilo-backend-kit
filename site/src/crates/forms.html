@@ -1,0 +1,97 @@
+<!-- title: forms: contact forms and other public forms with spam protection, for Rust and Cloudflare Workers
+description: Public forms with spam protection, for any site: contact, feedback, a correction, a request to join a list. One definition checks the fields and writes the HTML. The spam protection needs no account at another service. Your app runs the SQL and sends the email. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Forms</p>
+<h1>forms <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">Contact forms and other public forms, with spam protection. You write the fields once. The crate checks what a visitor sends and writes the HTML of the form. The spam protection needs no account at another service. Your app runs the SQL and sends the email.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>The crate is for <strong>any public form on any site</strong>: a contact form, a feedback form, a correction, a request to join a list. It is not made for one product. Your app chooses the fields, the words on the page and the look.</p>
+<ul class="d-list">
+<li><strong>One definition.</strong> A form is a <code>const</code> list of fields: a line of text, an email address, a text of many lines, a choice from a list, a hidden value. The same definition checks a <code>POST</code> and writes the HTML, so the two cannot disagree. A wrong definition, for example a field name twice, does not compile.</li>
+<li><strong>Clear answers.</strong> The crate accepts the form and gives the checked values, or it refuses the form with a reason. A refusal keeps the typed values and gives one problem for each field, so the page can show the form again and the person loses nothing.</li>
+<li><strong>Accessible HTML without JavaScript.</strong> Each field has a label, and its hint and its problem are tied to it, so a screen reader reads them. The first field with a problem gets the focus. Every value is escaped. The HTML has no style and no script, so a strict content security policy works. An app that writes its own HTML takes only the two hidden fields.</li>
+<li><strong>No secret in a log.</strong> Keys, stamps and the values of the SQL cannot be printed for debugging. No error carries a value.</li>
+</ul>
+<h3>How spam is stopped</h3>
+<p>Each layer is simple. Together they stop simple bots and repeated sends.</p>
+<ul class="d-list">
+<li><strong>Another site cannot post the form.</strong> The browser says where a request comes from. A <code>POST</code> from another site is refused.</li>
+<li><strong>A trap field.</strong> The form has a field that a person cannot see or reach. A simple bot often fills every field. A value in the trap refuses the form.</li>
+<li><strong>A signed time stamp.</strong> The page carries the time when it was made, with a signature that only your server can make (an HMAC: a short code computed from the stamp and a secret key). A changed stamp is refused. A send less than 3 seconds after the page is too fast. A send after more than 24 hours is too old. A stamp that was used once is refused the second time.</li>
+<li><strong>A link limit.</strong> A field accepts at most 2 links. The page says how many are allowed, so a person can correct the text.</li>
+<li><strong>Daily limits.</strong> In 24 hours, at most 10 sends from one client, 30 from one network and 200 for the whole form. You can change these numbers.</li>
+<li><strong>A minute limit,</strong> with <a href="/crates/rate-limit/">rate-limit</a>, before the body is read. It is required: each post that reaches the database reads rows, and the minute limit slows a flood.</li>
+<li><strong>Cloudflare Turnstile, if you want it.</strong> It is off by default. With it, the page needs JavaScript and a script of Cloudflare.</li>
+</ul>
+<p>A person, or a full browser, that is paid to send spam can still pass these layers. The daily limits keep the volume small.</p>
+<h3>What it does not do</h3>
+<ul class="d-list">
+<li><strong>It sends no email.</strong> Your app sends the message with <a href="/crates/mail-delivery/">mail-delivery</a>, after the crate says that it can.</li>
+<li><strong>It stores no message.</strong> The database holds only the form name, the time of each send, and keyed digests (one-way values) of the stamp, the client and the network.</li>
+<li><strong>It has no checkbox field yet.</strong></li>
+<li><strong>It has no newsletter list and no double opt-in</strong> (an email that asks the person to confirm).</li>
+</ul>
+<p>The crate does not call the network, a database or the clock: your app gives the time, runs the SQL with its own driver, and sends the requests. It builds for <code>wasm32-unknown-unknown</code> with no feature flag. The <a href="{{repo}}/blob/main/crates/forms/CHANGELOG.md">CHANGELOG</a> lists each change.</p>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<ol class="d-steps">
+<li><strong>Schema.</strong> Put <code>forms::sql::SCHEMA</code> in a D1 migration.</li>
+<li><strong>Keys.</strong> <code>FormKeys::new(&amp;master)</code>, with the 32-byte master key of your app.</li>
+<li><strong>The page</strong> (<code>GET</code>). A new stamp for each page, and <code>Cache-Control: no-store</code>.</li>
+<li><strong>The <code>POST</code>, in this order.</strong> <code>check_request</code>, the minute limit, <code>receive</code>, then <code>sql::record</code> as one D1 batch.</li>
+<li><strong>Send only after <code>SendDecision::Send</code>,</strong> and only once.</li>
+<li><strong>Prune</strong> old rows from a cron trigger with <code>sql::prune</code>.</li>
+</ol>
+<figure class="code" aria-label="A contact form">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">a contact form, abridged</span></div>
+<pre><code><span class="k">const</span> CONTACT: Form = Form::new(<span class="s">"contact"</span>, &amp;[
+    Field::line(<span class="s">"name"</span>, <span class="s">"Your name"</span>).required().chars(<span class="s">2</span>, <span class="s">80</span>),
+    Field::email(<span class="s">"email"</span>, <span class="s">"Your email address"</span>).required(),
+    Field::text(<span class="s">"message"</span>, <span class="s">"Message"</span>).required().chars(<span class="s">10</span>, <span class="s">3_000</span>),
+]);
+
+<span class="c">// The page (GET): a new stamp for each page.</span>
+<span class="k">let</span> stamp = keys.stamp(&amp;CONTACT, now)?;
+<span class="k">let</span> page = Page {
+    action: <span class="s">"/contact"</span>, class_prefix: <span class="s">"contact-"</span>, submit: <span class="s">"Send"</span>,
+    stamp: &amp;stamp, turnstile_site_key: None,
+};
+<span class="k">let</span> html = CONTACT.html(&amp;page, &amp;Entry::new(&amp;CONTACT));
+
+<span class="c">// The POST, after check_request and the minute limit:</span>
+<span class="k">let</span> policy = StampPolicy::DEFAULT;
+<span class="k">let</span> accepted = <span class="k">match</span> CONTACT.receive(&amp;keys, &amp;body, now, policy)? {
+    Ok(accepted) =&gt; accepted,
+    <span class="c">// A refusal keeps the typed values: show them again.</span>
+    Err(refusal) =&gt; <span class="k">return</span> show_again(refusal),
+};
+<span class="k">let</span> (client, network) = (client.as_str(), network.as_str());
+<span class="k">let</span> limits = DailyLimits::DEFAULT;
+<span class="k">let</span> record =
+    sql::record(&amp;keys, &amp;accepted, client, network, limits, now)?;
+<span class="c">// Run record.statements() as ONE D1 batch.
+// Count the rows of each result, in order.</span>
+<span class="k">match</span> record.decide(Ok(&amp;counts)) {
+    <span class="c">// Send the email now, once, with mail-delivery.</span>
+    SendDecision::Send =&gt; send(message),
+    <span class="c">// Nothing was sent: say what happened.</span>
+    other =&gt; show(other),
+}</code></pre>
+</figure>
+<div class="callout"><strong>Never say "sent" when nothing was sent.</strong><p>A person who reads "sent" does not write the message again, so it is lost. Each answer of the crate is a type: the page can say what happened, for example "too fast, send it again" or "this form was already sent".</p></div>
+<p>The time is in Unix seconds. The client and network keys come from <a href="/crates/rate-limit/">rate-limit</a>. The <code>worker-starter</code> example has a working contact page with every layer except Turnstile. The <a href="{{repo}}/blob/main/crates/forms/README.md">README</a> has the full steps, a table of what to show for each answer, and the steps for Turnstile.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The contact page of <code>examples/worker-starter</code> (the crate, the minute limit, the D1 batch and the email) adds 66.0 KB raw, 21.6 KB gzip to the Wasm of the Worker (on a local machine, 2026-12-23). Its end-to-end test (part of the {{e2e}} checks) and a test in a real Chromium check the contact page, also with JavaScript off and with the keyboard only. The security review measured 204 database rows read for one post when the form is at its daily limit. We have not measured the CPU time on a deployed Worker yet.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>A person can be refused.</strong> A send within 3 seconds (a fast paste), a password manager that fills the trap, or a third link refuses the form. The values stay on the page, and the text says what to do. No real password manager was tested with the trap.</li>
+<li><strong>A bot that runs a full browser passes</strong> the trap, the stamp and the same-origin check. The daily limits keep the volume small. Turnstile adds a check of the browser.</li>
+<li><strong>One network shares a limit.</strong> All people behind one IPv4 address, for example an office or a mobile provider, share the 10 and the 30 a day.</li>
+<li><strong>A few addresses can close the form for everyone for 24 hours.</strong> About 20 IPv4 addresses fill the limit of 200, and you get their 200 messages. Put another way to reach you on the page, set a higher limit, or add Turnstile.</li>
+<li><strong>A stamp can be used once, from anywhere, for 24 hours.</strong> A bot can take many stamps from the page. The daily limits count the sends, not the stamps.</li>
+<li><strong>A flood can use up the database reads of your account.</strong> At the form limit, each post reads about 205 rows. On the Workers Free plan, about 4 clients at the minute limit of the starter (5 posts a minute) reach the daily read limit of the account in one day. Without the minute limit, one client is enough. Then every D1 query of the account fails until the next day. A Cloudflare rate limiting rule in front of the Worker stops larger floods.</li>
+<li><strong>A send with an unknown outcome uses the stamp.</strong> The crate records the send before your app sends it. If the answer of the provider is lost, a second send of the same page is "already sent".</li>
+<li><strong>Visitor text can imitate the lines after it.</strong> Put the message last in the email, after a separator line.</li>
+</ol>
