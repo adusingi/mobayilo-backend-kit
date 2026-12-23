@@ -1,11 +1,11 @@
 <!-- title: forms: contact forms and other public forms with spam protection, for Rust and Cloudflare Workers
-description: Public forms with spam protection, for any site: contact, feedback, a correction, a request to join a list. One definition checks the fields and writes the HTML. The spam protection needs no account at another service. Your app runs the SQL and sends the email. -->
+description: Public forms with spam protection, for any site: contact, feedback, a correction, a newsletter sign-up. One definition checks the fields and writes the HTML. The spam protection needs no account at another service. Your app runs the SQL and sends the email. -->
 <p class="d-crumb"><a href="/#areas">Crates</a> › Forms</p>
 <h1>forms <span class="badge badge-rel">{{tag}}</span></h1>
 <p class="d-lede">Contact forms and other public forms, with spam protection. You write the fields once. The crate checks what a visitor sends and writes the HTML of the form. The spam protection needs no account at another service. Your app runs the SQL and sends the email.</p>
 
 <h2 id="what"><a href="#what">1. What it does</a></h2>
-<p>The crate is for <strong>any public form on any site</strong>: a contact form, a feedback form, a correction, a request to join a list. It is not made for one product. Your app chooses the fields, the words on the page and the look.</p>
+<p>The crate is for <strong>any public form on any site</strong>: a contact form, a feedback form, a correction, a newsletter sign-up. It is not made for one product. Your app chooses the fields, the words on the page and the look.</p>
 <ul class="d-list">
 <li><strong>One definition.</strong> A form is a <code>const</code> list of fields: a line of text, an email address, a text of many lines, a choice from a list, a checkbox, a hidden value. The same definition checks a <code>POST</code> and writes the HTML, so the two cannot disagree. A wrong definition, for example a field name twice, does not compile.</li>
 <li><strong>Clear answers.</strong> The crate accepts the form and gives the checked values, or it refuses the form with a reason. A refusal keeps the typed values and gives one problem for each field, so the page can show the form again and the person loses nothing.</li>
@@ -25,6 +25,8 @@ description: Public forms with spam protection, for any site: contact, feedback,
 <li><strong>Cloudflare Turnstile, if you want it.</strong> It is off by default. With it, the page needs JavaScript and a script of Cloudflare.</li>
 </ul>
 <p>A person, or a full browser, that is paid to send spam can still pass these layers. The daily limits keep the volume small.</p>
+<h3>Newsletter sign-up</h3>
+<p>A newsletter sign-up page uses two crates. <code>forms</code> makes the form (name, email and a consent box) and checks it. Then <a href="/crates/newsletter/">newsletter</a> keeps the list, writes the email that asks the person to confirm, and handles the unsubscribe. The <code>worker-starter</code> example has the working pages.</p>
 <h3>What it does not do</h3>
 <ul class="d-list">
 <li><strong>It sends no email.</strong> Your app sends the message with <a href="/crates/mail-delivery/">mail-delivery</a>, after the crate says that it can.</li>
