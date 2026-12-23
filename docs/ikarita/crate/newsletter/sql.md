@@ -60,7 +60,7 @@ Indirect: 2 more parts, through the parts above.
 ## Used by
 
 - [module `newsletter::email`](email.md) · approximate · `use` line · [`crates/newsletter/src/email.rs:9`](../../../../crates/newsletter/src/email.rs#L9)
-- [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:13`](../../../../crates/newsletter/src/link.rs#L13)
+- [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:18`](../../../../crates/newsletter/src/link.rs#L18)
 
 Indirect: 1 more part, through the parts above.
 

@@ -79,8 +79,8 @@ mod subscription;
 pub use email::{Branding, Confirmation, ENGLISH, Email, Texts, confirmation_email};
 pub use keys::{ConfirmToken, MASTER_KEY_BYTES, NewsletterKeys};
 pub use link::{
-    ConfirmLink, LIST_UNSUBSCRIBE_POST, MAX_URL_BYTES, TOKEN_FIELD, UnsubscribeHeaders,
-    UnsubscribeLink, unsubscribe_headers,
+    ConfirmLink, LIST_UNSUBSCRIBE_POST, MAX_HEADER_URL_BYTES, MAX_PAGE_URL_BYTES, TOKEN_FIELD,
+    UnsubscribeHeaders, UnsubscribeLink, unsubscribe_headers,
 };
 pub use subscription::{MAX_ADDRESS_BYTES, MAX_LABEL_BYTES, MAX_NAME_CHARS, Subscription};
 
