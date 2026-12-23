@@ -3,9 +3,9 @@ type: Ticket
 title: "25 — agent-surface: tools callable by A2A messages"
 description: One more view of the registry, at /a2a — an A2A 1.0 message names a tool and its input, and the answer is a finished task with the result; nothing is stored.
 x-wayfinder-type: task
-x-wayfinder-status: open
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["15"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T18:25:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
 ---
 
 # 25 — agent-surface: tools callable by A2A messages
@@ -123,11 +123,11 @@ skill chosen from free text.
 
 ## Done when
 
-- [ ] An A2A client that knows only the card calls a tool and gets its result
-- [ ] No message runs a token tool without `Admission::Allowed`
-- [ ] MCP and REST answers did not change
-- [ ] The review is done and its findings are corrected
-- [ ] The owner said yes to the release
+- [x] An A2A client that knows only the card calls a tool and gets its result
+- [x] No message runs a token tool without `Admission::Allowed`
+- [x] MCP and REST answers did not change
+- [x] The review is done and its findings are corrected
+- [x] The owner said yes to the release
 
 ## Outcome
 
@@ -212,3 +212,8 @@ fresh agent found 1 High, 1 Medium and 8 Low; all are corrected, see
 - A2A clients other than `a2a-sdk` 1.4.1 (and `@a2a-js/sdk` 1.3.0, which the review ran).
 - A second review of the fixes by a fresh agent.
 
+### Closed
+
+The owner said yes to the release on 2026-12-23, on the condition that the checks find no
+problem. The CTO session read every change, ran all gates and both conformance scripts
+again on the corrected code, and released it as 0.6.0.

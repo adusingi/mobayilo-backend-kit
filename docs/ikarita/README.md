@@ -3,7 +3,7 @@ type: Map
 title: "Map of this repository"
 description: "The map of the architecture of this repository, made from its code by ikarita."
 x-ikarita-format: "1"
-x-ikarita-version: "0.1.0-alpha.16"
+x-ikarita-version: "0.1.0-alpha.17"
 ---
 
 # Map of this repository

@@ -3,10 +3,14 @@ type: Changelog
 title: rate-limit changelog
 description: Changes of the rate-limit crate, newest first.
 tags: [rust, rate-limit, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
 ---
 
 # Changelog
+
+## 0.6.0 — 2026-12-23
+
+No change; the version follows the workspace.
 
 ## 0.5.0 — 2026-12-23
 
