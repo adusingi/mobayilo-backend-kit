@@ -28,7 +28,7 @@ fn token() -> ConfirmToken {
 fn input<'a>(token: &'a ConfirmToken, texts: &'a Texts<'a>) -> Confirmation<'a> {
     Confirmation {
         brand: Branding {
-            name: "Umuzika <News>",
+            name: "Example <News>",
             accent: "0a7cff",
         },
         origin: "https://example.com",
@@ -44,17 +44,17 @@ fn the_english_email_has_the_brand_the_link_and_the_ignore_sentence() {
     let token = token();
     let email = confirmation_email(&input(&token, &ENGLISH)).unwrap();
     let link = format!("{PAGE}?t={}", token.as_hex());
-    assert_eq!(email.subject, "Confirm your subscription to Umuzika <News>");
+    assert_eq!(email.subject, "Confirm your subscription to Example <News>");
     for needed in [
         link.as_str(),
-        "Umuzika <News>",
+        "Example <News>",
         "If you did not ask for this, ignore this email.",
         "This link works for 7 days.",
     ] {
         assert!(email.text.contains(needed), "{needed}");
     }
     assert!(email.html.contains(&format!("href=\"{link}\"")));
-    assert!(email.html.contains("Umuzika &lt;News&gt;"));
+    assert!(email.html.contains("Example &lt;News&gt;"));
     assert!(!email.html.contains("<News>"));
     assert!(email.html.contains("<html lang=\"en\">"));
     assert!(
@@ -80,13 +80,13 @@ fn the_english_email_has_the_brand_the_link_and_the_ignore_sentence() {
 fn the_email_says_what_the_person_agrees_to() {
     let token = token();
     let email = confirmation_email(&input(&token, &ENGLISH)).unwrap();
-    let sentence = "If you confirm, you agree to get the newsletter of Umuzika <News> by email, \
+    let sentence = "If you confirm, you agree to get the newsletter of Example <News> by email, \
                     and you can unsubscribe at any time with the link in each newsletter.";
     assert!(email.text.contains(sentence), "{}", email.text);
     assert!(
         email
             .html
-            .contains("you agree to get the newsletter of Umuzika &lt;News&gt; by email")
+            .contains("you agree to get the newsletter of Example &lt;News&gt; by email")
     );
 }
 
@@ -115,13 +115,13 @@ fn the_app_can_give_texts_in_another_language() {
     };
     let token = token();
     let email = confirmation_email(&input(&token, &FRENCH)).unwrap();
-    assert_eq!(email.subject, "Confirmez votre abonnement à Umuzika <News>");
+    assert_eq!(email.subject, "Confirmez votre abonnement à Example <News>");
     assert!(email.html.contains("<html lang=\"fr\">"));
     assert!(email.text.contains("Ce lien marche 7 jours."));
     assert!(
         email
             .text
-            .contains("vous acceptez de recevoir la lettre de Umuzika <News>.")
+            .contains("vous acceptez de recevoir la lettre de Example <News>.")
     );
     assert!(email.html.contains(">Confirmer</a>"));
 }
