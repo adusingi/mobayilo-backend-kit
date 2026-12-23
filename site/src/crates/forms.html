@@ -28,7 +28,7 @@ description: Public forms with spam protection, for any site: contact, feedback,
 <ul class="d-list">
 <li><strong>It sends no email.</strong> Your app sends the message with <a href="/crates/mail-delivery/">mail-delivery</a>, after the crate says that it can.</li>
 <li><strong>It stores no message.</strong> The database holds only the form name, the time of each send, and keyed digests (one-way values) of the stamp, the client and the network.</li>
-<li><strong>It has no checkbox field yet.</strong></li>
+<li><strong>It has no checkbox field in this version.</strong> A checkbox field comes with the next version.</li>
 <li><strong>It has no newsletter list and no double opt-in</strong> (an email that asks the person to confirm).</li>
 </ul>
 <p>The crate does not call the network, a database or the clock: your app gives the time, runs the SQL with its own driver, and sends the requests. It builds for <code>wasm32-unknown-unknown</code> with no feature flag. The <a href="{{repo}}/blob/main/crates/forms/CHANGELOG.md">CHANGELOG</a> lists each change.</p>

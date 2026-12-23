@@ -2,7 +2,7 @@
 //! wrong definition stops the build when the form is a `const`.
 
 use crate::definition::{
-    Choice, DefinitionError, Field, Kind, MAX_CHOICES, MAX_FIELD_CHARS, MAX_FIELDS,
+    CHECKBOX_VALUE, Choice, DefinitionError, Field, Kind, MAX_CHOICES, MAX_FIELD_CHARS, MAX_FIELDS,
     MAX_FORM_NAME_BYTES, MAX_NAME_BYTES, RESERVED_NAMES,
 };
 
@@ -153,8 +153,22 @@ const fn check_field(field: &Field) -> Result<(), DefinitionError> {
     {
         return Err(DefinitionError::Autocomplete);
     }
-    if let Kind::Choice(choices) = field.kind {
-        return check_choices(choices, field.max_chars);
+    match field.kind {
+        Kind::Choice(choices) => check_choices(choices, field.max_chars),
+        Kind::Checkbox => check_checkbox(field),
+        _ => Ok(()),
+    }
+}
+
+/// A box has the lengths of [`CHECKBOX_VALUE`], no link limit and no
+/// `autocomplete`.
+const fn check_checkbox(field: &Field) -> Result<(), DefinitionError> {
+    if field.min_chars != 0
+        || field.max_chars as usize != CHECKBOX_VALUE.len()
+        || field.max_links.is_some()
+        || field.autocomplete.is_some()
+    {
+        return Err(DefinitionError::Checkbox);
     }
     Ok(())
 }

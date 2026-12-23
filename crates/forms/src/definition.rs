@@ -14,6 +14,11 @@ pub const MAX_FIELD_CHARS: u32 = 20_000;
 pub const MAX_CHOICES: usize = 64;
 /// The default most links in a field of one line or of many lines.
 pub const DEFAULT_MAX_LINKS: u32 = 2;
+/// The one value that a checked [`Kind::Checkbox`] sends. The crate writes
+/// it in the HTML and accepts no other.
+pub const CHECKBOX_VALUE: &str = "yes";
+/// The longest value of a box: [`CHECKBOX_VALUE`], in characters.
+const CHECKBOX_CHARS: u32 = CHECKBOX_VALUE.len() as u32;
 
 /// The names that the crate uses itself; a field cannot have them.
 pub(crate) const RESERVED_NAMES: [&str; 3] = [
@@ -52,6 +57,12 @@ pub enum Kind {
     /// yourself. [`crate::Form::html`] shows its problem as an error at the
     /// start of the form.
     Hidden,
+    /// One box, yes or no: `<input type="checkbox">`, then its label. It is
+    /// never checked on a new page. A missing box is "no"; the value
+    /// [`CHECKBOX_VALUE`] is "yes"; any other value is a problem. Read it
+    /// with [`crate::Checked::checked`]. Lengths, links and `autocomplete`
+    /// cannot be set on it: [`DefinitionError::Checkbox`].
+    Checkbox,
 }
 
 /// One field of a form. Make it with the `const` functions, for example
@@ -64,7 +75,7 @@ pub struct Field {
     pub label: &'static str,
     /// What the field holds.
     pub kind: Kind,
-    /// An empty value is an error.
+    /// An empty value is an error; a box must be checked.
     pub required: bool,
     /// The shortest value, in characters, when the value is not empty.
     pub min_chars: u32,
@@ -125,7 +136,33 @@ impl Field {
         Self::new(name, name, Kind::Hidden, 200)
     }
 
-    /// An empty value is an error.
+    /// One box, not checked, optional; with [`Field::required`] the box
+    /// must be checked. See [`Kind::Checkbox`].
+    ///
+    /// ```
+    /// use forms::{Field, Form};
+    /// const NEWS: Form = Form::new("news", &[
+    ///     Field::email("email", "Your email address").required(),
+    ///     Field::checkbox("updates", "Send me the news"),
+    /// ]);
+    /// # let _ = NEWS;
+    /// ```
+    ///
+    /// A length, a link limit or an `autocomplete` on a box does not
+    /// compile:
+    ///
+    /// ```compile_fail
+    /// use forms::{Field, Form};
+    /// const BAD: Form = Form::new("news", &[Field::checkbox("a", "A").chars(1, 3)]);
+    /// let _ = BAD;
+    /// ```
+    pub const fn checkbox(name: &'static str, label: &'static str) -> Self {
+        let mut field = Self::new(name, label, Kind::Checkbox, CHECKBOX_CHARS);
+        field.max_links = None;
+        field
+    }
+
+    /// An empty value is an error; a box must be checked.
     pub const fn required(mut self) -> Self {
         self.required = true;
         self
@@ -189,6 +226,9 @@ pub enum DefinitionError {
     /// An `autocomplete` token is empty or has a character other than
     /// `a`–`z`, `0`–`9`, `-` and space.
     Autocomplete,
+    /// A [`Kind::Checkbox`] has a length, a link limit or an
+    /// `autocomplete` token: none of them has a meaning for a box.
+    Checkbox,
 }
 
 impl DefinitionError {
@@ -205,6 +245,7 @@ impl DefinitionError {
             }
             Self::Choices => "forms: a choice has no option, a repeated value or a value too long",
             Self::Autocomplete => "forms: an autocomplete token is not valid",
+            Self::Checkbox => "forms: a checkbox has a length, a link limit or an autocomplete",
         }
     }
 }

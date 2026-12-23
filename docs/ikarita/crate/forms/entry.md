@@ -24,7 +24,7 @@ None.
 
 ## Uses
 
-- [module `forms::definition`](definition.md) · approximate · `use` line · [`crates/forms/src/entry.rs:6`](../../../../crates/forms/src/entry.rs#L6)
+- [module `forms::definition`](definition.md) · approximate · `use` line, path in the code · [`crates/forms/src/entry.rs:6`](../../../../crates/forms/src/entry.rs#L6)
 
 ## Used by
 
