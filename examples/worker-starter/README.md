@@ -273,7 +273,7 @@ Worker answers the button of a person and the one-click `POST` of a mail app.
 1. `npx wrangler d1 create worker-starter`; put the id into `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply DB --remote`. A Worker of an earlier version
    that is already deployed: apply the migrations **before** you deploy the new code
-   (0002 is new in 0.3.0, 0003 in 0.4.0, 0004 after 0.4.0); the old Worker keeps
+   (0002 is new in 0.3.0, 0003 in 0.4.0, 0004 in 0.5.0); the old Worker keeps
    working on the migrated database.
 3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN`, `EMAIL_FROM` (a sender verified in
    ZeptoMail) and `CONTACT_INBOX` (where the contact form sends; without it the form

@@ -3,12 +3,12 @@ type: Changelog
 title: forms changelog
 description: Changes of the forms crate, newest first.
 tags: [rust, forms, spam, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T10:40:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-23
 
 ### Added
 
