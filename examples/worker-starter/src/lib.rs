@@ -63,9 +63,10 @@ async fn fetch(req: Request, env: Env, worker_ctx: Context) -> worker::Result<Re
 
 /// Housekeeping from the cron trigger: one D1 batch deletes challenges,
 /// sends and sessions that ended more than a day ago, the sends of the
-/// contact and the newsletter forms older than 7 days (the longest stamp policy, so no replay comes back),
-/// and the pending newsletter rows older than 30 days (the longest
-/// validity of a confirmation link). Confirmed and unsubscribed rows stay.
+/// contact and the newsletter forms older than 7 days (the longest stamp
+/// policy, so no replay comes back), and the pending newsletter rows older
+/// than 30 days (the longest validity of a confirmation link). Confirmed
+/// and unsubscribed rows stay.
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let Ok(db) = env.d1("DB") else {

@@ -30,7 +30,7 @@ stamps_for() {
 stamp() {
   stamps_for 1
   head -n 1 "$WORK/stamps"
-  sed -i '' 1d "$WORK/stamps"
+  tail -n +2 "$WORK/stamps" > "$WORK/stamps.rest" && mv "$WORK/stamps.rest" "$WORK/stamps"
 }
 # new_stamps: forgets the stamps of the pool (after a start with another key)
 new_stamps() { rm -f "$WORK/stamps"; }

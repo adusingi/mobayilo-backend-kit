@@ -11,10 +11,14 @@ start_slow() {
   python3 -I scripts/slow-mail.py "$SLOW_MAIL_PORT" "$MAILPIT" "$1" "$WORK/slow-mail.log" \
     > "$WORK/slow-mail.out" 2>&1 &
   SLOW_PID="$!"
+  PIDS+=("$SLOW_PID") # the cleanup of serve.sh stops it when a check fails
   wait_ready "slow mail" "$SLOW_PID" "$WORK/slow-mail.out" curl -sf -o /dev/null "http://127.0.0.1:$SLOW_MAIL_PORT/livez"
 }
 stop_slow() {
   { stop_group "$SLOW_PID"; wait "$SLOW_PID"; } 2> /dev/null || true
+  local keep=() pid
+  for pid in "${PIDS[@]}"; do [ "$pid" = "$SLOW_PID" ] || keep+=("$pid"); done
+  PIDS=(${keep[@]+"${keep[@]}"})
 }
 
 # slow_subscribe TO: a subscribe of TO; prints "<status> <seconds>"
