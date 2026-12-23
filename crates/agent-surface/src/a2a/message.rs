@@ -3,6 +3,10 @@
 //! with text only. The dispatcher, the usage report, `Registry::target` and
 //! `testkit::check` all read a message with this code.
 //!
+//! A data part is a `google.protobuf.Value`, so a protobuf client (the SDK
+//! of the standard) sends every number as a double: `2` arrives as `2.0`.
+//! The input reads an exact integer double as an integer ([`integral`]).
+//!
 //! A2A 1.0 has no field that names a skill, so the data part is the form of
 //! the `skill-call/v1` card extension. Every part with another media type
 //! is refused, so that a form that the standard agrees on later can be
@@ -209,7 +213,7 @@ fn skill_call(index: usize, data: &Value, context: Option<String>) -> Result<Ask
     };
     let input = match data.get("input") {
         None | Some(Value::Null) => Value::Object(Map::new()),
-        Some(input @ Value::Object(_)) => input.clone(),
+        Some(input @ Value::Object(_)) => integral(input.clone()),
         Some(_) => {
             return Err(invalid(
                 &format!("{field}.input"),
@@ -223,4 +227,26 @@ fn skill_call(index: usize, data: &Value, context: Option<String>) -> Result<Ask
         input,
         context,
     }))
+}
+
+/// The largest integer below which every integer is exact as a double (2^53).
+const EXACT: f64 = 9_007_199_254_740_992.0;
+
+/// `value` with every double that has no fraction and is below 2^53 (in
+/// absolute value) as an integer, so that a typed input reads `2.0` from a
+/// protobuf client as `2`. Any other number stays as it is: a larger
+/// double may have lost digits, and an integer field refuses it.
+fn integral(value: Value) -> Value {
+    match value {
+        Value::Number(n) => match n.as_f64() {
+            #[allow(clippy::cast_possible_truncation)]
+            Some(f) if n.is_f64() && f.fract() == 0.0 && f.abs() < EXACT => Value::from(f as i64),
+            _ => Value::Number(n),
+        },
+        Value::Array(items) => Value::Array(items.into_iter().map(integral).collect()),
+        Value::Object(map) => {
+            Value::Object(map.into_iter().map(|(k, v)| (k, integral(v))).collect())
+        }
+        other => other,
+    }
 }

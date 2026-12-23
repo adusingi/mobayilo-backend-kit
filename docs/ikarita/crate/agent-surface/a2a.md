@@ -42,7 +42,7 @@ None.
 - [module `agent-surface::http`](http.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:38`](../../../../crates/agent-surface/src/a2a/mod.rs#L38)
 - [module `agent-surface::registry`](registry.md) · approximate · `use` line, and 1 relation of a part inside · [`crates/agent-surface/src/a2a/mod.rs:39`](../../../../crates/agent-surface/src/a2a/mod.rs#L39)
 - [module `agent-surface::rpc`](rpc.md) · approximate · `use` line, path in the code, and 7 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:41`](../../../../crates/agent-surface/src/a2a/mod.rs#L41)
-- [module `agent-surface::text`](text.md) · approximate · 3 relations of parts inside · [`crates/agent-surface/src/a2a/message.rs:16`](../../../../crates/agent-surface/src/a2a/message.rs#L16)
+- [module `agent-surface::text`](text.md) · approximate · 3 relations of parts inside · [`crates/agent-surface/src/a2a/message.rs:20`](../../../../crates/agent-surface/src/a2a/message.rs#L20)
 - [module `agent-surface::tool`](tool.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/a2a/methods.rs:18`](../../../../crates/agent-surface/src/a2a/methods.rs#L18)
 
 Indirect: 1 more part, through the parts above.

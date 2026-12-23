@@ -194,3 +194,27 @@ fn a2a_errors_carry_an_error_info() {
         }])
     );
 }
+
+/// A protobuf client sends the data part as a `google.protobuf.Value`, so
+/// every number is a double (`2.0`). An exact integer (below 2^53) is read
+/// as an integer, in nested values too; any other number stays as it is.
+#[test]
+fn integral_doubles_of_a_protobuf_client_are_integers() {
+    let host = Host::allowed();
+    let state = |req: &Request| host.mcp(req).1["result"]["task"]["status"]["state"].clone();
+    assert_eq!(
+        state(&common::a2a::call("get_item", json!({ "id": 2.0 }))),
+        "TASK_STATE_COMPLETED"
+    );
+    let save = json!({ "id": 7.0, "slug": "plane", "title": "Plane", "tags": [] });
+    let (_, v, _) = host.mcp(&common::a2a::call("save_item", save));
+    let item = &v["result"]["task"]["artifacts"][0]["parts"][0]["data"]["item"];
+    assert_eq!(item["id"], json!(7), "{v}");
+    for id in [json!(2.5), json!(9_007_199_254_740_992.0_f64), json!(-1.0)] {
+        let (_, v, _) = host.mcp(&common::a2a::call("get_item", json!({ "id": id })));
+        assert_eq!(code(&v), json!(-32602), "{id}");
+    }
+    // REST and MCP read their JSON as it is.
+    let (_, v, _) = host.mcp(&common::call("get_item", json!({ "id": 2.0 })));
+    assert_eq!(v["result"]["isError"], true);
+}
