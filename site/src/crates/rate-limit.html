@@ -9,7 +9,7 @@ description: Limit how many requests each user or app can make. The crate decide
 <li><strong>One order, in one function.</strong> <code>admit</code> first counts the client at the outer level, so a refused request costs no database read. Without a token, it counts at the anonymous level. With a token, it runs your lookup. A token that is found counts at the token level. A token that is not found, or is malformed, gets <code>Denied::UnknownToken</code> (401). It never falls back to the anonymous level.</li>
 <li><strong>The crate never sees the token text.</strong> <code>admit</code> takes the result of your parser, for example <code>TokenFormat::from_headers</code> of <a href="/crates/api-tokens/">api-tokens</a>.</li>
 <li><strong>Client keys.</strong> An IPv4 address stays as it is. An IPv6 address is cut to its /64, in canonical text. An IPv4 address inside IPv6 gives the IPv4 key. A missing or invalid address gives the one shared key <code>client:unknown</code>.</li>
-<li><strong>Network keys.</strong> For a limit on a whole network, <code>NetworkKey</code> cuts IPv6 to its /48 and keeps IPv4 whole.</li>
+<li><strong>Network keys.</strong> For a limit on a whole network, <code>NetworkKey</code> cuts IPv6 to its /48 and keeps IPv4 whole. <code>check_network</code> counts it at its own level.</li>
 <li><strong>Clients and tokens never share a counter:</strong> their keys start with <code>client:</code> and <code>token:</code>.</li>
 <li><strong>You choose what happens when the counter fails,</strong> for each level: <code>OnFailure::Allow</code> or <code>Refuse</code>. There is no default.</li>
 <li><strong>One refusal:</strong> the name of the level and the seconds for <code>Retry-After</code>.</li>
@@ -34,7 +34,7 @@ description: Limit how many requests each user or app can make. The crate decide
 };</code></pre>
 </figure>
 <div class="callout"><strong>Never write <code>format.from_headers(..)?</code> before <code>admit</code>.</strong><p>If you do, a malformed token returns before the outer level, and a flood of them is never limited. Give the <code>Result</code> itself.</p></div>
-<p>A route with one limit and no token, such as the sign-in form, uses <code>check_client</code> with its own level. The tests compile and run the README code of step 4 against <code>api-tokens</code>, with a fake store. The full steps are in the <a href="{{repo}}/blob/main/crates/rate-limit/README.md">README</a>.</p>
+<p>A route with one limit and no token, such as the sign-in form, uses <code>check_client</code> with its own level, and <code>check_network</code> for the whole network. The tests compile and run the README code of step 4 against <code>api-tokens</code>, with a fake store. The full steps are in the <a href="{{repo}}/blob/main/crates/rate-limit/README.md">README</a>.</p>
 
 <h2 id="measure"><a href="#measure">4. Measurements</a></h2>
 <p>Under <code>wrangler dev</code> (on a local machine, 2026-12-22), the bindings refused at each limit, with <code>Retry-After</code> 10 and 60. An unknown token got 401, and a level without a binding refused. A test Worker with the crate is 24 KB raw, 6.6 KB gzip larger than the same Worker with one binding call and no crate. We have not measured the CPU time on a deployed Worker yet.</p>

@@ -7,8 +7,9 @@ description: Public forms with spam protection, for any site: contact, feedback,
 <h2 id="what"><a href="#what">1. What it does</a></h2>
 <p>The crate is for <strong>any public form on any site</strong>: a contact form, a feedback form, a correction, a request to join a list. It is not made for one product. Your app chooses the fields, the words on the page and the look.</p>
 <ul class="d-list">
-<li><strong>One definition.</strong> A form is a <code>const</code> list of fields: a line of text, an email address, a text of many lines, a choice from a list, a hidden value. The same definition checks a <code>POST</code> and writes the HTML, so the two cannot disagree. A wrong definition, for example a field name twice, does not compile.</li>
+<li><strong>One definition.</strong> A form is a <code>const</code> list of fields: a line of text, an email address, a text of many lines, a choice from a list, a checkbox, a hidden value. The same definition checks a <code>POST</code> and writes the HTML, so the two cannot disagree. A wrong definition, for example a field name twice, does not compile.</li>
 <li><strong>Clear answers.</strong> The crate accepts the form and gives the checked values, or it refuses the form with a reason. A refusal keeps the typed values and gives one problem for each field, so the page can show the form again and the person loses nothing.</li>
+<li><strong>A checkbox for consent.</strong> For example "I agree to receive updates". The box is never checked on a new page, so the person makes the choice. A box can be required.</li>
 <li><strong>Accessible HTML without JavaScript.</strong> Each field has a label, and its hint and its problem are tied to it, so a screen reader reads them. The first field with a problem gets the focus. Every value is escaped. The HTML has no style and no script, so a strict content security policy works. An app that writes its own HTML takes only the two hidden fields.</li>
 <li><strong>No secret in a log.</strong> Keys, stamps and the values of the SQL cannot be printed for debugging. No error carries a value.</li>
 </ul>
@@ -28,8 +29,7 @@ description: Public forms with spam protection, for any site: contact, feedback,
 <ul class="d-list">
 <li><strong>It sends no email.</strong> Your app sends the message with <a href="/crates/mail-delivery/">mail-delivery</a>, after the crate says that it can.</li>
 <li><strong>It stores no message.</strong> The database holds only the form name, the time of each send, and keyed digests (one-way values) of the stamp, the client and the network.</li>
-<li><strong>It has no checkbox field in this version.</strong> A checkbox field comes with the next version.</li>
-<li><strong>It has no newsletter list and no double opt-in</strong> (an email that asks the person to confirm).</li>
+<li><strong>It has no newsletter list.</strong> Use <a href="/crates/newsletter/">newsletter</a> for the list and the email that asks the person to confirm.</li>
 </ul>
 <p>The crate does not call the network, a database or the clock: your app gives the time, runs the SQL with its own driver, and sends the requests. It builds for <code>wasm32-unknown-unknown</code> with no feature flag. The <a href="{{repo}}/blob/main/crates/forms/CHANGELOG.md">CHANGELOG</a> lists each change.</p>
 <!-- install -->
