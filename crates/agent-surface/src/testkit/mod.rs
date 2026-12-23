@@ -10,6 +10,7 @@
 mod a2a;
 mod llms;
 mod outputs;
+mod paths;
 mod schemas;
 mod views;
 
@@ -17,6 +18,8 @@ mod views;
 mod tests;
 #[cfg(test)]
 mod tests_a2a;
+#[cfg(test)]
+mod tests_paths;
 
 use std::collections::BTreeSet;
 
@@ -28,6 +31,8 @@ use views::Documents;
 ///
 /// - Names are unique, 1 to 64 characters of `a-z`, `0-9` and `_`; every
 ///   method and path pair is unique; every path is under the API prefix.
+/// - Every path of [`Paths`](crate::Paths) is different, and no endpoint or
+///   document has the path of a tool route (it would hide the tool).
 /// - When a tool needs a token, [`TokenHelp::variable`](crate::TokenHelp)
 ///   is a shell variable name.
 /// - Every example is a JSON object that parses as the tool input, and the
@@ -49,6 +54,7 @@ use views::Documents;
 pub fn check<B: ?Sized>(registry: &Registry<B>) -> Result<(), Vec<String>> {
     let mut problems = Vec::new();
     rules(registry, &mut problems);
+    paths::check(registry, &mut problems);
     let docs = Documents::of(registry, "https://registry.test");
     for tool in registry.tools {
         if example(tool, &mut problems) {
