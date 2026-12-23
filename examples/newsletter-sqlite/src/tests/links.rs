@@ -87,3 +87,58 @@ async fn an_id_is_never_used_again_after_a_delete() {
     );
     assert_eq!(row(pool, "cleo@example.com").await.unwrap().1, "confirmed");
 }
+
+#[tokio::test]
+async fn the_statements_also_check_the_list_of_the_row() {
+    let fixture = Fixture::new("list-guard").await;
+    let pool = &fixture.first;
+    // A row of "offers", and a valid "news" link for its id: the SQL
+    // changes nothing, also if the signature were wrongly accepted.
+    sign_up_to(pool, "offers", "ana@example.com", None, NOW)
+        .await
+        .unwrap();
+    let id: i64 = sqlx::query_scalar("SELECT id FROM newsletter_subscribers")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        unsubscribe_post(pool, &unsubscribe_query(id), NOW + 1).await,
+        0
+    );
+    // A "news" token whose row moved to "offers": the confirm changes
+    // nothing.
+    let token = sign_up(pool, "bob@example.com", None, NOW).await.unwrap();
+    sqlx::query(
+        "UPDATE newsletter_subscribers SET list = 'offers' WHERE address = 'bob@example.com'",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        confirm_post(pool, &token, NOW + 2).await,
+        ConfirmDecision::LinkDoesNotWork
+    );
+    let states: Vec<String> =
+        sqlx::query_scalar("SELECT state FROM newsletter_subscribers ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .unwrap();
+    assert_eq!(states, ["pending", "pending"]);
+    // A confirmed "news" token whose row moved to "offers": not "already
+    // confirmed".
+    let token = sign_up(pool, "cleo@example.com", None, NOW).await.unwrap();
+    assert_eq!(
+        confirm_post(pool, &token, NOW + 3).await,
+        ConfirmDecision::Confirmed
+    );
+    sqlx::query(
+        "UPDATE newsletter_subscribers SET list = 'offers' WHERE address = 'cleo@example.com'",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        confirm_post(pool, &token, NOW + 4).await,
+        ConfirmDecision::LinkDoesNotWork
+    );
+}

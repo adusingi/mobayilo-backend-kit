@@ -142,7 +142,7 @@ impl NewsletterKeys {
 }
 
 /// The values of the two headers of one-click unsubscribe (RFC 8058).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Deliberately without `Debug`: the URL holds the unsubscribe token.
 pub struct UnsubscribeHeaders {
     /// The value of `List-Unsubscribe`: `<URL>`.
     pub list_unsubscribe: String,

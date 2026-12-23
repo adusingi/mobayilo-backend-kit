@@ -41,6 +41,30 @@
 //! println!("{:?}", statement.params()[0]);
 //! ```
 //!
+//! ```compile_fail,E0277
+//! let keys = newsletter::NewsletterKeys::new(&[7; 32]).unwrap();
+//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+//! let decision = newsletter::sql::subscribe(&keys, &s, 1_766_000_000).unwrap().decide(Ok(1));
+//! println!("{:?}", decision);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let keys = newsletter::NewsletterKeys::new(&[7; 32]).unwrap();
+//! let url = keys.unsubscribe_url("news", 1, "https://example.com/u").unwrap();
+//! let link = newsletter::UnsubscribeLink::read(&keys, "news", &url[22..]).unwrap();
+//! println!("{:?}", link);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let headers = newsletter::unsubscribe_headers("https://example.com/u?t=1.00").unwrap();
+//! println!("{:?}", headers);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! let link = newsletter::ConfirmLink::read("t=00").unwrap();
+//! println!("{:?}", link);
+//! ```
+//!
 //! Modules: `keys` derives the keys and makes the tokens, `subscription`
 //! checks the input of a subscribe, `link` reads and writes the links and
 //! the headers, `email` writes the confirmation email, [`sql`] holds the
