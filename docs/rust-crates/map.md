@@ -51,7 +51,10 @@ Release 0.2.0:
 
 Release 0.3.0: ticket 20, from the needs of the first consumer.
 
-Release 0.4.0 (needs the yes of the owner): ticket 21, forms with spam protection.
+Release 0.4.0: ticket 21, forms with spam protection.
+
+Release 0.5.0 (needs the yes of the owner): tickets 22 to 24, a checkbox in `forms` and the crate
+`newsletter`.
 
 Later maps or tickets (not opened yet): PostgreSQL; Worker ports; the optional Google crate; the
 move of the existing projects to `agent-surface`. The first consumer is Inkoranyamuga

@@ -2,7 +2,8 @@
 
 ## 2026-12-23
 
-- Released: tag `v0.4.0` on `ec83c87` with green CI, and the site for it deployed to `kit.mobayilo.com` (36 views checked live, every external link answers). A new project that takes `forms` by the tag builds and runs. Ideas for a next version, not decided: a checkbox field, and a crate for a newsletter list with double opt-in.
+- Tickets 22 to 24 opened with the yes of the owner: a checkbox in `forms`, the crate `newsletter` (list, double opt-in, unsubscribe), then the starter page and the review. The terms of ZeptoMail forbid newsletters, so the crate manages the list and does not send the newsletter.
+- Released: tag `v0.4.0` on `ec83c87` with green CI, and the site for it deployed to `kit.mobayilo.com` (36 views checked live, every external link answers). A new project that takes `forms` by the tag builds and runs.
 - Version 0.4.0 prepared, with the yes of the owner: the new crate `forms`. The other crates have no code change since 0.3.1.
 - Ticket 21 resolved, not released: the crate `forms` (public forms with spam protection), `examples/forms-sqlite` and a contact page in the starter. Review 21 by a fresh agent: no Critical or High, 4 Medium, 4 Low, all corrected with a test for each guard; the fixes had a check by the CTO session, no second review. CTO review: all gates run again (548 workspace tests, 111 end-to-end and 44 browser checks). Open: the release 0.4.0 needs the yes of the owner.
 

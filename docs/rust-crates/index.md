@@ -32,6 +32,9 @@ description: Map, tickets, reviews, decisions and log for the shared backend cra
 * [19 — Independent review and release 0.2.0](tickets/19-review-v0-2-0.md) - A fresh agent attacks the new crates, the fixes get a second review, and the owner approves the tag.
 * [20 — Network limits, a guarded key replace and the confirm page policy (0.3.0)](tickets/20-mail-volume-and-safe-replace.md) - What the first product that uses 0.2.0 found missing — a daily mail limit for a whole network, a client key for an IPv6 /48, a replace of an API key that cannot lose a race, a referrer policy that works in Chromium, and the display-text rule as a public function.
 * [21 — forms: public forms with spam protection](tickets/21-forms.md) - A crate for contact and feedback forms — fields checked by one definition, a form in accessible HTML, and spam protection in layers that needs no account at another service.
+* [22 — forms: a checkbox field](tickets/22-forms-checkbox.md) - One checkbox in a form, for example "I agree to receive updates", checked and written as HTML by the same definition as the other fields.
+* [23 — newsletter: a list with confirmation and unsubscribe](tickets/23-newsletter.md) - A crate for the subscribers of a newsletter — a list in D1 or SQLite, a confirmation by email (double opt-in), and unsubscribe links that work for a mail client and for a person.
+* [24 — newsletter in the starter, and review of tickets 22 and 23](tickets/24-newsletter-starter-review.md) - A newsletter page in the example Worker with every step on D1, an end-to-end test, and an independent review of the checkbox and the newsletter crate.
 
 ## Reviews
 
