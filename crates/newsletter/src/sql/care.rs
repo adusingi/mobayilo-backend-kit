@@ -30,7 +30,9 @@ FROM newsletter_subscribers WHERE list = ?1 GROUP BY state ORDER BY state";
 pub const FORGET: &str = "DELETE FROM newsletter_subscribers WHERE mailbox = ?1";
 
 /// Deletes the pending rows whose newest confirmation email is older than
-/// `?1`. Confirmed and unsubscribed rows stay.
+/// `?1`. Confirmed and unsubscribed rows stay. A row that was ever
+/// unsubscribed is never `pending` again, so the record of an unsubscribe
+/// stays.
 pub const PRUNE_PENDING: &str = "DELETE FROM newsletter_subscribers \
 WHERE state = 'pending' AND token_at < ?1";
 

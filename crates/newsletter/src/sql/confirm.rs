@@ -2,7 +2,7 @@
 
 use super::{Statement, Value};
 use crate::subscription::check_list;
-use crate::{ConfirmLink, Error, NewsletterKeys, check_post, check_time};
+use crate::{ConfirmLink, Consent, Error, NewsletterKeys, check_post, check_time};
 
 /// The shortest validity of a confirmation link, in days: a person who
 /// reads email once a day can still confirm.
@@ -39,7 +39,7 @@ impl ConfirmPolicy {
         self.valid_days
     }
 
-    fn valid_seconds(self) -> i64 {
+    pub(crate) fn valid_seconds(self) -> i64 {
         i64::from(self.valid_days) * 86_400
     }
 }
@@ -50,14 +50,18 @@ impl Default for ConfirmPolicy {
     }
 }
 
-/// Statement 1 of the confirm batch: `pending` becomes `confirmed`, only
-/// for the newest token of the row, while it is younger than the validity.
-/// A confirmed or unsubscribed row is not written. `?1` token digest, `?2`
-/// list, `?3` now (Unix seconds), `?4` validity in seconds. Returns `id`;
-/// one row: confirmed now.
+/// Statement 1 of the confirm batch: a `pending` or `unsubscribed` row
+/// becomes `confirmed`, only for the newest token of the row, while it is
+/// younger than the validity. It writes the name and the consent version of
+/// the confirm `POST` ([`Consent`]) and clears `unsubscribed_at`. A
+/// confirmed row is not written. An unsubscribe clears the token, so only a
+/// confirmation email that went out after the unsubscribe confirms. `?1`
+/// token digest, `?2` list, `?3` now (Unix seconds), `?4` validity in
+/// seconds, `?5` name or `NULL`, `?6` consent version. Returns `id`; one
+/// row: confirmed now.
 pub const CONFIRM: &str = "UPDATE newsletter_subscribers \
-SET state = 'confirmed', confirmed_at = ?3 \
-WHERE token_digest = ?1 AND list = ?2 AND state = 'pending' AND token_at > ?3 - ?4 \
+SET state = 'confirmed', confirmed_at = ?3, unsubscribed_at = NULL, name = ?5, consent = ?6 \
+WHERE token_digest = ?1 AND list = ?2 AND state <> 'confirmed' AND token_at > ?3 - ?4 \
 RETURNING id";
 
 /// Statement 2 of the confirm batch: whether the row of this token is
@@ -68,9 +72,10 @@ WHERE token_digest = ?1 AND list = ?2 AND state = 'confirmed'";
 
 /// The confirm of one link: two statements for ONE D1 `batch` (one
 /// transaction on SQLite), and the reader of their results. Deliberately
-/// without `Debug` and `Clone`: it holds a keyed digest.
+/// without `Debug` and `Clone`: it holds a keyed digest and a name.
 pub struct Confirm<'a> {
     list: &'a str,
+    consent: &'a Consent,
     digest: [u8; 32],
     now: i64,
     valid_seconds: i64,
@@ -78,7 +83,8 @@ pub struct Confirm<'a> {
 
 /// The confirm batch for `link` of `list`, only for a `POST` (the button
 /// of the confirm page): mail scanners open links, and a `GET` changes
-/// nothing.
+/// nothing. `consent` holds the name field and the consent version of that
+/// page: the person who has the inbox decides them.
 ///
 /// # Errors
 ///
@@ -88,6 +94,7 @@ pub fn confirm<'a>(
     keys: &NewsletterKeys,
     list: &'a str,
     link: &ConfirmLink,
+    consent: &'a Consent,
     method: &str,
     policy: ConfirmPolicy,
     now: i64,
@@ -97,6 +104,7 @@ pub fn confirm<'a>(
     check_time(now)?;
     Ok(Confirm {
         list,
+        consent,
         digest: keys.confirm_digest(list, &link.token),
         now,
         valid_seconds: policy.valid_seconds(),
@@ -115,6 +123,11 @@ impl Confirm<'_> {
                     Value::Text(self.list),
                     Value::Integer(self.now),
                     Value::Integer(self.valid_seconds),
+                    self.consent
+                        .name
+                        .as_deref()
+                        .map_or(Value::Null, Value::Text),
+                    Value::Text(&self.consent.version),
                 ],
             ),
             Statement::new(
@@ -151,7 +164,7 @@ pub enum ConfirmDecision {
     /// This link was already used: "You are already on the list."
     AlreadyConfirmed,
     /// The link is older than the validity, a newer link was sent, the
-    /// person unsubscribed or was forgotten, or the token is unknown: "This
+    /// person unsubscribed after it or was forgotten, or the token is unknown: "This
     /// link does not work any more. Subscribe again to get a new one."
     LinkDoesNotWork,
     /// The storage failed: nothing changed for sure; "Try again later."

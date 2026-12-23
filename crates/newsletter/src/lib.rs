@@ -32,7 +32,7 @@
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "footer").unwrap();
 //! println!("{:?}", s);
 //! ```
 //!
@@ -43,7 +43,7 @@
 //!
 //! ```compile_fail,E0277
 //! let keys = newsletter::NewsletterKeys::new(&[7; 32]).unwrap();
-//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "footer").unwrap();
 //! let decision = newsletter::sql::subscribe(&keys, &s, 1_766_000_000).unwrap().decide(Ok(1));
 //! println!("{:?}", decision);
 //! ```
@@ -82,7 +82,7 @@ pub use link::{
     ConfirmLink, LIST_UNSUBSCRIBE_POST, MAX_HEADER_URL_BYTES, MAX_PAGE_URL_BYTES, TOKEN_FIELD,
     UnsubscribeHeaders, UnsubscribeLink, unsubscribe_headers,
 };
-pub use subscription::{MAX_ADDRESS_BYTES, MAX_LABEL_BYTES, MAX_NAME_CHARS, Subscription};
+pub use subscription::{Consent, MAX_ADDRESS_BYTES, MAX_LABEL_BYTES, MAX_NAME_CHARS, Subscription};
 
 /// The text that the visitor sees after every subscribe whose storage
 /// worked: a new address, a pending one, an unsubscribed one, a confirmed

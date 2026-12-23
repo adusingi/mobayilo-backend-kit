@@ -37,8 +37,8 @@ pub struct Branding<'a> {
     pub accent: &'a str,
 }
 
-/// The texts of the email, for another language. `{brand}` in `subject`
-/// and `intro` becomes the brand name; `{days}` in `validity` becomes the
+/// The texts of the email, for another language. `{brand}` in `subject`,
+/// `intro` and `agreement` becomes the brand name; `{days}` in `validity` becomes the
 /// validity in days. After that, each text is not empty, at most 600 bytes,
 /// and passes the rule for display text of `mail-delivery` (one paragraph,
 /// no line break).
@@ -51,6 +51,8 @@ pub struct Texts<'a> {
     pub subject: &'a str,
     /// The first paragraph: who asked, and what the button does.
     pub intro: &'a str,
+    /// One plain sentence: what the person agrees to when they confirm.
+    pub agreement: &'a str,
     /// The label of the button.
     pub button: &'a str,
     /// The sentence before the link as text.
@@ -67,6 +69,8 @@ pub const ENGLISH: Texts<'static> = Texts {
     subject: "Confirm your subscription to {brand}",
     intro: "Someone asked to add this email address to the newsletter of {brand}. \
             To confirm, use the button below. It opens a page; confirm there.",
+    agreement: "If you confirm, you agree to get the newsletter of {brand} by email, \
+                and you can unsubscribe at any time with the link in each newsletter.",
     button: "Confirm",
     fallback: "If the button does not work, copy this link into your browser:",
     validity: "This link works for {days} days.",
@@ -97,6 +101,7 @@ pub(crate) struct Filled {
     pub(crate) lang: String,
     pub(crate) subject: String,
     pub(crate) intro: String,
+    pub(crate) agreement: String,
     pub(crate) button: String,
     pub(crate) fallback: String,
     pub(crate) validity: String,
@@ -160,6 +165,7 @@ fn fill(texts: &Texts<'_>, brand: &str, days: u32) -> Result<Filled, Error> {
         lang: texts.lang.to_owned(),
         subject: checked(texts.subject.replace("{brand}", brand))?,
         intro: checked(texts.intro.replace("{brand}", brand))?,
+        agreement: checked(texts.agreement.replace("{brand}", brand))?,
         button: checked(texts.button.to_owned())?,
         fallback: checked(texts.fallback.to_owned())?,
         validity: checked(texts.validity.replace("{days}", &days))?,

@@ -25,12 +25,16 @@ pub(crate) fn email(texts: &Filled, accent: &str, link: &str) -> Email {
         lang,
         subject,
         intro,
+        agreement,
         button,
         fallback,
         validity,
         ignore,
     } = texts;
-    let text = format!("{subject}\n\n{intro}\n\n{fallback}\n{link}\n\n{validity}\n\n{ignore}\n");
+    let text = format!(
+        "{subject}\n\n{intro}\n\n{agreement}\n\n{fallback}\n{link}\n\n{validity}\n\n{ignore}\n"
+    );
+    let agreement = escape(agreement);
     let (title, intro, button) = (escape(subject), escape(intro), escape(button));
     let (fallback, validity, ignore) = (escape(fallback), escape(validity), escape(ignore));
     let (lang, link) = (escape(lang), escape(link));
@@ -47,6 +51,7 @@ pub(crate) fn email(texts: &Filled, accent: &str, link: &str) -> Email {
          padding:28px 20px;background:#ffffff;border:1px solid #e2edf6;border-radius:24px\">\n\
          <h1 style=\"margin:0 0 20px;font-size:26px;line-height:1.2\">{title}</h1>\n\
          <p style=\"margin:0 0 16px;line-height:1.6\">{intro}</p>\n\
+         <p style=\"margin:0 0 16px;line-height:1.6\">{agreement}</p>\n\
          <p style=\"margin:24px 0 28px\"><a data-confirm-button href=\"{link}\" \
          style=\"display:inline-block;padding:16px 28px;background:#{accent};color:#ffffff;\
          border-radius:999px;font-weight:bold;text-decoration:none\">{button}</a></p>\n\

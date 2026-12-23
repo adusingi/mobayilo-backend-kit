@@ -8,20 +8,27 @@
 //! on a real SQLite database, with requests at the same time.
 //!
 //! 1. **Subscribe** ([`subscribe`]) is ONE statement ([`SUBSCRIBE`]): an
-//!    insert, or an update of a pending or unsubscribed row, only while the
-//!    send limits of the address allow a new confirmation email. A
-//!    confirmed address and a refused repeat write nothing.
-//!    [`Subscribe::decide`] gives the token only when the row was written.
-//! 2. **Confirm** ([`confirm`]) is ONE batch of two statements
-//!    ([`CONFIRM`], [`FIND_CONFIRMED`]), only for a `POST`.
-//!    [`Confirm::decide`] tells "confirmed now", "already confirmed" and
-//!    "this link does not work" apart.
-//! 3. **Unsubscribe** ([`unsubscribe`], [`UNSUBSCRIBE`]) is one statement,
-//!    only for a `POST`. A repeat changes nothing and is a success.
-//! 4. **Care**: [`confirmed_page`] reads the confirmed subscribers in pages
+//!    insert, or an update of a pending or unsubscribed row of the same
+//!    inbox, only while the send limits of the inbox allow a new
+//!    confirmation email. A confirmed inbox and a refused repeat write
+//!    nothing. [`Subscribe::decide`] gives the token only when the row was
+//!    written.
+//! 2. **Confirm page** ([`confirm_page`], [`CONFIRM_PAGE`]) reads the row
+//!    of a link for the `GET` and writes nothing: ask, "already
+//!    confirmed", or "this link does not work".
+//! 3. **Confirm** ([`confirm`]) is ONE batch of two statements
+//!    ([`CONFIRM`], [`FIND_CONFIRMED`]), only for a `POST`, with the name
+//!    and the consent version of that `POST`. [`Confirm::decide`] tells
+//!    "confirmed now", "already confirmed" and "this link does not work"
+//!    apart.
+//! 4. **Unsubscribe** ([`unsubscribe`]) is ONE batch of two statements
+//!    ([`UNSUBSCRIBE`], [`FIND_UNSUBSCRIBED`]), only for a `POST`.
+//!    [`Unsubscribe::decide`] tells "now", "before" and "no such
+//!    subscription any more" apart.
+//! 5. **Care**: [`confirmed_page`] reads the confirmed subscribers in pages
 //!    by id; [`count_by_state`] counts a list in one statement;
 //!    [`forget`] deletes one address from every list; [`prune`] deletes
-//!    pending rows after 30 days. Run the prune from a cron trigger.
+//!    pending rows after 30 days (never a row that was unsubscribed). Run the prune from a cron trigger.
 //!
 //! Time: the host binds `now` in Unix **seconds**, below
 //! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
@@ -32,6 +39,7 @@
 
 mod care;
 mod confirm;
+mod confirm_page;
 mod schema;
 mod subscribe;
 mod unsubscribe;
@@ -44,11 +52,15 @@ pub use confirm::{
     CONFIRM, Confirm, ConfirmDecision, ConfirmPolicy, FIND_CONFIRMED, MAX_VALID_DAYS,
     MIN_VALID_DAYS, confirm,
 };
+pub use confirm_page::{CONFIRM_PAGE, ConfirmPage, ConfirmPageDecision, confirm_page};
 pub use schema::SCHEMA;
 pub use subscribe::{
-    BETWEEN_SENDS_SECONDS, SENDS_PER_DAY, SUBSCRIBE, Subscribe, SubscribeDecision, subscribe,
+    BETWEEN_SENDS_SECONDS, SENDS_PER_DAY, SUBSCRIBE, Subscribe, SubscribeDecision,
+    UNSUBSCRIBED_BETWEEN_SENDS_SECONDS, subscribe,
 };
-pub use unsubscribe::{UNSUBSCRIBE, unsubscribe};
+pub use unsubscribe::{
+    FIND_UNSUBSCRIBED, UNSUBSCRIBE, Unsubscribe, UnsubscribeDecision, unsubscribe,
+};
 
 /// The highest subscriber id that the crate accepts: 2^53 - 1, so a
 /// JavaScript number holds it exactly.

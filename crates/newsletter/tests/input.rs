@@ -5,10 +5,10 @@
     reason = "a test fails loudly on an unexpected error; that is the intent"
 )]
 
-use newsletter::{Error, MAX_NAME_CHARS, Subscription};
+use newsletter::{Consent, Error, MAX_NAME_CHARS, Subscription};
 
 fn new(address: &str, name: Option<&str>) -> Result<Subscription, Error> {
-    Subscription::new("news", address, name, "2026-12-v1", "footer")
+    Subscription::new("news", address, name, "footer")
 }
 
 #[test]
@@ -91,22 +91,34 @@ fn a_name_is_optional_trimmed_and_follows_the_display_rule() {
 
 #[test]
 fn the_list_and_the_labels_have_a_small_alphabet() {
-    let ok =
-        |list, consent, source| Subscription::new(list, "a@example.com", None, consent, source);
-    assert!(ok("news.weekly-2", "2026-12:v1", "Footer_Form").is_ok());
+    let ok = |list, source| Subscription::new(list, "a@example.com", None, source);
+    assert!(ok("news.weekly-2", "Footer_Form").is_ok());
+    assert!(Consent::new(None, "2026-12:v1").is_ok());
     let long = "a".repeat(65);
     for list in ["", "News", "news letter", long.as_str(), "news/1"] {
         assert!(
-            matches!(ok(list, "v1", "footer"), Err(Error::InvalidList)),
+            matches!(ok(list, "footer"), Err(Error::InvalidList)),
             "{list:?}"
         );
     }
     for label in ["", "v 1", "v1\n", long.as_str(), "é"] {
+        assert!(matches!(ok("news", label), Err(Error::InvalidLabel)));
         assert!(matches!(
-            ok("news", label, "footer"),
+            Consent::new(None, label),
             Err(Error::InvalidLabel)
         ));
-        assert!(matches!(ok("news", "v1", label), Err(Error::InvalidLabel)));
+    }
+}
+
+#[test]
+fn the_name_of_the_confirm_has_the_rules_of_the_subscribe() {
+    assert!(Consent::new(Some(" Ana "), "v1").is_ok());
+    assert!(Consent::new(Some("  "), "v1").is_ok());
+    for bad in ["Ana\nBob", "Ana\u{202E}", &"é".repeat(MAX_NAME_CHARS + 1)] {
+        assert!(
+            matches!(Consent::new(Some(bad), "v1"), Err(Error::InvalidName)),
+            "{bad:?}"
+        );
     }
 }
 

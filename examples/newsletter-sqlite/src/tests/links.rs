@@ -13,7 +13,12 @@ async fn the_get_of_both_pages_changes_nothing() {
     // What a host does on a GET: read the link and show the page.
     let link = ConfirmLink::read(&format!("utm=x&t={token}")).unwrap();
     let policy = ConfirmPolicy::DEFAULT;
-    assert!(sql::confirm(&KEYS, LIST, &link, "GET", policy, NOW + 1).is_err());
+    let consent = Consent::new(None, "v1").unwrap();
+    assert!(sql::confirm(&KEYS, LIST, &link, &consent, "GET", policy, NOW + 1).is_err());
+    assert!(matches!(
+        confirm_get(pool, &token, NOW + 1).await,
+        ConfirmPageDecision::Ask { name: None }
+    ));
     let unsubscribe = UnsubscribeLink::read(&KEYS, LIST, &unsubscribe_query(id)).unwrap();
     assert!(sql::unsubscribe(&unsubscribe, "GET", NOW + 1).is_err());
     assert!(sql::unsubscribe(&unsubscribe, "HEAD", NOW + 1).is_err());
@@ -57,7 +62,7 @@ async fn the_old_links_of_a_forgotten_person_change_nothing() {
     let before = snapshot(pool).await;
     assert_eq!(
         unsubscribe_post(pool, &unsubscribe_query(id), NOW + 1).await,
-        0
+        UnsubscribeDecision::NoSuchSubscription
     );
     assert_eq!(
         confirm_post(pool, &token, NOW + 2).await,
@@ -83,7 +88,7 @@ async fn an_id_is_never_used_again_after_a_delete() {
     // Bob's old link changes nothing for Cleo.
     assert_eq!(
         unsubscribe_post(pool, &unsubscribe_query(bob), NOW + 2).await,
-        0
+        UnsubscribeDecision::NoSuchSubscription
     );
     assert_eq!(row(pool, "cleo@example.com").await.unwrap().1, "confirmed");
 }
@@ -103,7 +108,7 @@ async fn the_statements_also_check_the_list_of_the_row() {
         .unwrap();
     assert_eq!(
         unsubscribe_post(pool, &unsubscribe_query(id), NOW + 1).await,
-        0
+        UnsubscribeDecision::NoSuchSubscription
     );
     // A "news" token whose row moved to "offers": the confirm changes
     // nothing.

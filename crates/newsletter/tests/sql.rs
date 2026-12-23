@@ -10,7 +10,7 @@ use newsletter::sql::{
     self, ConfirmDecision, ConfirmPolicy, MAX_ID, MAX_PAGE_ROWS, PRUNE_KEEP_SECONDS,
     SubscribeDecision, Value,
 };
-use newsletter::{ConfirmLink, Error, NewsletterKeys, Subscription, UnsubscribeLink};
+use newsletter::{ConfirmLink, Consent, Error, NewsletterKeys, Subscription, UnsubscribeLink};
 
 const NOW: i64 = 1_766_000_000;
 
@@ -19,7 +19,11 @@ fn keys() -> NewsletterKeys {
 }
 
 fn subscription(name: Option<&str>) -> Subscription {
-    Subscription::new("news", "Ana+News@Example.com", name, "2026-12-v1", "footer").unwrap()
+    Subscription::new("news", "Ana+News@Example.com", name, "footer").unwrap()
+}
+
+fn consent() -> Consent {
+    Consent::new(Some("Ana"), "2026-12-v1").unwrap()
 }
 
 /// The highest `?n` in `sql`.
@@ -61,7 +65,6 @@ fn subscribe_binds_every_parameter_in_order() {
             "ana+news@example.com",
             "ana@example.com",
             "Ana",
-            "2026-12-v1",
             "footer",
             "blob32",
             "1766000000"
@@ -76,7 +79,7 @@ fn subscribe_binds_every_parameter_in_order() {
 fn two_subscribes_get_two_different_tokens() {
     let keys = keys();
     let sub = subscription(None);
-    let digest = |s: &sql::Subscribe<'_>| match s.statement().params()[6] {
+    let digest = |s: &sql::Subscribe<'_>| match s.statement().params()[5] {
         Value::Blob(bytes) => *bytes,
         _ => panic!("a digest"),
     };
@@ -101,10 +104,11 @@ fn only_one_stored_row_gives_the_token() {
 
 #[test]
 fn the_token_of_the_email_is_the_one_whose_digest_is_stored() {
+    let consent = consent();
     let keys = keys();
     let sub = subscription(None);
     let subscribe = sql::subscribe(&keys, &sub, NOW).unwrap();
-    let Value::Blob(stored) = subscribe.statement().params()[6] else {
+    let Value::Blob(stored) = subscribe.statement().params()[5] else {
         panic!("a digest");
     };
     let stored = *stored;
@@ -112,17 +116,36 @@ fn the_token_of_the_email_is_the_one_whose_digest_is_stored() {
         panic!("send");
     };
     let link = ConfirmLink::read(&format!("t={}", token.as_hex())).unwrap();
-    let confirm = sql::confirm(&keys, "news", &link, "POST", ConfirmPolicy::DEFAULT, NOW).unwrap();
+    let confirm = sql::confirm(
+        &keys,
+        "news",
+        &link,
+        &consent,
+        "POST",
+        ConfirmPolicy::DEFAULT,
+        NOW,
+    )
+    .unwrap();
     let [update, find] = confirm.statements();
     assert!(matches!(update.params()[0], Value::Blob(d) if *d == stored));
     assert!(matches!(find.params()[0], Value::Blob(d) if *d == stored));
     // The same token for another list has another digest.
-    let other = sql::confirm(&keys, "offers", &link, "POST", ConfirmPolicy::DEFAULT, NOW).unwrap();
+    let other = sql::confirm(
+        &keys,
+        "offers",
+        &link,
+        &consent,
+        "POST",
+        ConfirmPolicy::DEFAULT,
+        NOW,
+    )
+    .unwrap();
     assert!(matches!(other.statements()[0].params()[0], Value::Blob(d) if *d != stored));
 }
 
 #[test]
 fn a_clock_in_milliseconds_is_refused_everywhere() {
+    let consent = consent();
     let keys = keys();
     let sub = subscription(None);
     let ms = NOW * 1000;
@@ -137,7 +160,7 @@ fn a_clock_in_milliseconds_is_refused_everywhere() {
     let link = ConfirmLink::read(&format!("t={}", "ab".repeat(32))).unwrap();
     let policy = ConfirmPolicy::DEFAULT;
     assert!(matches!(
-        sql::confirm(&keys, "news", &link, "POST", policy, ms),
+        sql::confirm(&keys, "news", &link, &consent, "POST", policy, ms),
         Err(Error::InvalidTime)
     ));
     let url = keys
@@ -153,12 +176,13 @@ fn a_clock_in_milliseconds_is_refused_everywhere() {
 
 #[test]
 fn a_get_gets_no_statement_that_changes_a_row() {
+    let consent = consent();
     let keys = keys();
     let link = ConfirmLink::read(&format!("t={}", "ab".repeat(32))).unwrap();
     let policy = ConfirmPolicy::DEFAULT;
     for method in ["GET", "HEAD", "post", "PUT", ""] {
         assert!(matches!(
-            sql::confirm(&keys, "news", &link, method, policy, NOW),
+            sql::confirm(&keys, "news", &link, &consent, method, policy, NOW),
             Err(Error::NotPost)
         ));
     }
@@ -172,16 +196,29 @@ fn a_get_gets_no_statement_that_changes_a_row() {
             Err(Error::NotPost)
         ));
     }
-    let statement = sql::unsubscribe(&unsubscribe, "POST", NOW).unwrap();
-    assert_eq!(texts(statement.params()), ["3", "news", "1766000000"]);
-    assert_eq!(highest_parameter(statement.sql()), 3);
+    let batch = sql::unsubscribe(&unsubscribe, "POST", NOW).unwrap();
+    let [update, find] = batch.statements();
+    assert_eq!(texts(update.params()), ["3", "news", "1766000000"]);
+    assert_eq!(highest_parameter(update.sql()), 3);
+    assert_eq!(texts(find.params()), ["3", "news"]);
+    assert_eq!(highest_parameter(find.sql()), 2);
 }
 
 #[test]
 fn the_confirm_reader_needs_both_results_in_order() {
+    let consent = consent();
     let keys = keys();
     let link = ConfirmLink::read(&format!("t={}", "ab".repeat(32))).unwrap();
-    let confirm = sql::confirm(&keys, "news", &link, "POST", ConfirmPolicy::DEFAULT, NOW).unwrap();
+    let confirm = sql::confirm(
+        &keys,
+        "news",
+        &link,
+        &consent,
+        "POST",
+        ConfirmPolicy::DEFAULT,
+        NOW,
+    )
+    .unwrap();
     let decide = |rows: &[usize]| confirm.decide(Ok(rows));
     assert_eq!(decide(&[1, 1]), ConfirmDecision::Confirmed);
     assert_eq!(decide(&[0, 1]), ConfirmDecision::AlreadyConfirmed);
@@ -202,8 +239,20 @@ fn the_confirm_reader_needs_both_results_in_order() {
     assert_eq!(highest_parameter(find.sql()), find.params().len());
     assert_eq!(
         texts(update.params())[1..],
-        ["news", "1766000000", "604800"]
+        ["news", "1766000000", "604800", "Ana", "2026-12-v1"]
     );
+    let nameless = Consent::new(Some(" "), "v2").unwrap();
+    let confirm = sql::confirm(
+        &keys,
+        "news",
+        &link,
+        &nameless,
+        "POST",
+        ConfirmPolicy::DEFAULT,
+        NOW,
+    )
+    .unwrap();
+    assert_eq!(texts(confirm.statements()[0].params())[4..], ["NULL", "v2"]);
 }
 
 #[test]

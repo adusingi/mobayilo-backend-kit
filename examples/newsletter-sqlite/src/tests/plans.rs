@@ -25,26 +25,30 @@ async fn plan(pool: &SqlitePool, statement: &sql::Statement<'_>) -> Vec<String> 
 const TABLE: &str = "newsletter_subscribers";
 
 async fn check_plans(pool: &SqlitePool) {
-    let request = Subscription::new(LIST, "ana@example.com", None, "v1", "footer").unwrap();
+    let request = Subscription::new(LIST, "ana@example.com", None, "footer").unwrap();
     let subscribe = sql::subscribe(&KEYS, &request, NOW).unwrap();
     // The insert reads no table; the conflict is found by the unique index.
     let lines = plan(pool, &subscribe.statement()).await;
     assert!(lines.iter().all(|line| !line.contains("SCAN")), "{lines:?}");
     let link = ConfirmLink::read(&format!("t={}", "ab".repeat(32))).unwrap();
-    let batch = sql::confirm(&KEYS, LIST, &link, "POST", ConfirmPolicy::DEFAULT, NOW).unwrap();
+    let consent = Consent::new(None, "v1").unwrap();
+    let policy = ConfirmPolicy::DEFAULT;
+    let batch = sql::confirm(&KEYS, LIST, &link, &consent, "POST", policy, NOW).unwrap();
     let [update, find] = batch.statements();
     let token = format!("SEARCH {TABLE} USING INDEX sqlite_autoindex_{TABLE}_1 (token_digest=?)");
     assert_eq!(plan(pool, &update).await, [token.as_str()]);
     assert_eq!(plan(pool, &find).await, [token.as_str()]);
+    let page = sql::confirm_page(&KEYS, LIST, &link, policy, NOW).unwrap();
+    assert_eq!(plan(pool, &page.statement()).await, [token.as_str()]);
     let query = unsubscribe_query(1);
     let link = UnsubscribeLink::read(&KEYS, LIST, &query).unwrap();
     let unsubscribe = sql::unsubscribe(&link, "POST", NOW).unwrap();
-    assert_eq!(
-        plan(pool, &unsubscribe).await,
-        [format!(
-            "SEARCH {TABLE} USING INTEGER PRIMARY KEY (rowid=?)"
-        )]
-    );
+    let by_id = [format!(
+        "SEARCH {TABLE} USING INTEGER PRIMARY KEY (rowid=?)"
+    )];
+    for statement in unsubscribe.statements() {
+        assert_eq!(plan(pool, &statement).await, by_id);
+    }
     let page = sql::confirmed_page(LIST, 0, 100).unwrap();
     assert_eq!(
         plan(pool, &page).await,
@@ -93,11 +97,13 @@ async fn every_statement_uses_an_index_with_many_rows_and_statistics() {
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000) \
          INSERT INTO newsletter_subscribers (list, address, mailbox, state, consent, source, \
-         token_digest, token_at, sent_at_1, created_at) \
+         token_digest, token_at, sent_at_1, created_at, confirmed_at, unsubscribed_at) \
          SELECT 'list-' || (i % 3), 'p' || i || '@example.com', 'p' || i || '@example.com', \
          CASE i % 10 WHEN 0 THEN 'pending' WHEN 1 THEN 'unsubscribed' ELSE 'confirmed' END, \
          'v1', 'test', CASE i % 10 WHEN 1 THEN NULL ELSE randomblob(32) END, \
-         ?1 - (i % 5000000), ?1 - (i % 5000000), ?1 - (i % 5000000) FROM n",
+         ?1 - (i % 5000000), ?1 - (i % 5000000), ?1 - (i % 5000000), \
+         CASE i % 10 WHEN 0 THEN NULL WHEN 1 THEN NULL ELSE ?1 END, \
+         CASE i % 10 WHEN 1 THEN ?1 END FROM n",
     )
     .bind(NOW)
     .execute(pool)

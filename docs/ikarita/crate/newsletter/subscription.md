@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module newsletter::subscription"
-description: "The checked input of one subscribe: the list, the address, the name, the consent version and the source."
+description: "The checked input of one subscribe (the list, the address, a name and the source) and of one confirm (the name and the consent version that the person who has the inbox chose)."
 x-ikarita-format: "1"
 ---
 
@@ -14,8 +14,9 @@ x-ikarita-format: "1"
 
 ## What it does
 
-> The checked input of one subscribe: the list, the address, the name,
-> the consent version and the source.
+> The checked input of one subscribe (the list, the address, a name and
+> the source) and of one confirm (the name and the consent version that
+> the person who has the inbox chose).
 
 ## Entry points and pages
 
@@ -23,12 +24,12 @@ None.
 
 ## Uses
 
-- [crate `mail-delivery`](../mail-delivery.md) · approximate · path in the code · [`crates/newsletter/src/subscription.rs:110`](../../../../crates/newsletter/src/subscription.rs#L110)
+- [crate `mail-delivery`](../mail-delivery.md) · approximate · path in the code · [`crates/newsletter/src/subscription.rs:141`](../../../../crates/newsletter/src/subscription.rs#L141)
 
 ## Used by
 
 - [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:17`](../../../../crates/newsletter/src/link.rs#L17)
-- [module `newsletter::sql`](sql.md) · approximate · 2 relations of parts inside · [`crates/newsletter/src/sql/care.rs:6`](../../../../crates/newsletter/src/sql/care.rs#L6)
+- [module `newsletter::sql`](sql.md) · approximate · 3 relations of parts inside · [`crates/newsletter/src/sql/care.rs:6`](../../../../crates/newsletter/src/sql/care.rs#L6)
 
 Indirect: 2 more parts, through the parts above.
 

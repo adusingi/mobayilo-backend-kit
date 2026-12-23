@@ -9,8 +9,11 @@ async fn fill(pool: &SqlitePool, list: &str, state: &str, count: i64, offset: i6
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) \
          INSERT INTO newsletter_subscribers \
-         (list, address, mailbox, state, consent, source, sent_at_1, token_at, created_at) \
-         SELECT ?2, 'p' || (i + ?4) || '@example.com', 'p' || (i + ?4) || '@example.com', ?3, 'v1', 'test', ?5, ?5, ?5 FROM n",
+         (list, address, mailbox, state, consent, source, sent_at_1, token_at, created_at, \
+         confirmed_at, unsubscribed_at) \
+         SELECT ?2, 'p' || (i + ?4) || '@example.com', 'p' || (i + ?4) || '@example.com', ?3, \
+         'v1', 'test', ?5, ?5, ?5, CASE WHEN ?3 = 'confirmed' THEN ?5 END, \
+         CASE WHEN ?3 = 'unsubscribed' THEN ?5 END FROM n",
     )
     .bind(count)
     .bind(list)
@@ -124,9 +127,10 @@ async fn the_prune_deletes_only_pending_rows_older_than_30_days() {
     let confirmed = sign_up(pool, "fan@example.com", None, old - 10)
         .await
         .unwrap();
-    let link = ConfirmLink::read(&format!("t={confirmed}")).unwrap();
-    let batch = sql::confirm(&KEYS, LIST, &link, "POST", ConfirmPolicy::DEFAULT, old).unwrap();
-    assert_eq!(confirm(pool, &batch).await, ConfirmDecision::Confirmed);
+    assert_eq!(
+        confirm_post(pool, &confirmed, old).await,
+        ConfirmDecision::Confirmed
+    );
     assert_eq!(execute(pool, &sql::prune(NOW).unwrap()).await.unwrap(), 1);
     assert_eq!(row(pool, "old@example.com").await, None);
     assert!(row(pool, "edge@example.com").await.is_some());
@@ -134,6 +138,7 @@ async fn the_prune_deletes_only_pending_rows_older_than_30_days() {
     // The longest policy: a link of 30 days still works until the prune.
     let longest = ConfirmPolicy::new(sql::MAX_VALID_DAYS).unwrap();
     let link = ConfirmLink::read(&format!("t={kept}")).unwrap();
-    let batch = sql::confirm(&KEYS, LIST, &link, "POST", longest, NOW - 1).unwrap();
+    let consent = Consent::new(None, "v1").unwrap();
+    let batch = sql::confirm(&KEYS, LIST, &link, &consent, "POST", longest, NOW - 1).unwrap();
     assert_eq!(confirm(pool, &batch).await, ConfirmDecision::Confirmed);
 }
