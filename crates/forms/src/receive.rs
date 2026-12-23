@@ -138,8 +138,8 @@ impl Form {
         let checked = keys.check_stamp(self.name(), stamp, now, policy);
         // The typed values stay for the page, with the problems of the
         // fields, whatever the reason of a refusal.
-        let typed = posted.values.clone();
-        let fields = read::check(self, posted.values);
+        let typed = read::typed(&posted.values);
+        let fields = read::check(self, &posted.values);
         let entry = |fields: Result<Checked, Entry>| match fields {
             Err(entry) => entry,
             Ok(_) => Entry::from_parts(self, typed, vec![None; self.fields().len()]),

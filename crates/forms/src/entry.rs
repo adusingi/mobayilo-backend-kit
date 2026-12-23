@@ -3,7 +3,7 @@
 //! it can hold a name, an address or a message.
 
 use crate::Form;
-use crate::definition::Field;
+use crate::definition::{CHECKBOX_VALUE, Field, Kind};
 
 /// Why the value of one field is refused. The text for the page is
 /// [`Problem::text`]; it never repeats the value.
@@ -30,6 +30,12 @@ pub enum Problem {
         /// The most links.
         max: u32,
     },
+    /// A required box is not checked.
+    Unchecked,
+    /// A box sent a value other than [`crate::CHECKBOX_VALUE`], or an
+    /// empty value. The browser never does this; a changed page or a
+    /// script can.
+    CheckboxValue,
 }
 
 impl Problem {
@@ -47,6 +53,11 @@ impl Problem {
             }
             Self::TooManyLinks { max } => {
                 format!("Use at most {max} links (http://, https:// or www.). Remove the others.")
+            }
+            Self::Unchecked => "Check this box to continue.".to_owned(),
+            Self::CheckboxValue => {
+                "This box sent a value that is not valid. Check it again, or leave it unchecked."
+                    .to_owned()
             }
         }
     }
@@ -163,11 +174,20 @@ impl Checked {
     }
 
     /// The checked value of field `name`; `None` when the form has no such
-    /// field. An optional field that was left empty is `Some("")`.
+    /// field. An optional field that was left empty is `Some("")`. For a
+    /// box, use [`Checked::checked`].
     pub fn get(&self, name: &str) -> Option<&str> {
         self.form
             .position(name)
             .map(|index| self.values[index].as_str())
+    }
+
+    /// Whether the box `name` is checked. `false` when it is not checked,
+    /// and when the form has no [`Kind::Checkbox`] called `name`.
+    pub fn checked(&self, name: &str) -> bool {
+        self.form.position(name).is_some_and(|index| {
+            self.form.fields()[index].kind == Kind::Checkbox && self.values[index] == CHECKBOX_VALUE
+        })
     }
 }
 

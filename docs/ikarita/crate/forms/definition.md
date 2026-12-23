@@ -28,7 +28,7 @@ None.
 
 ## Used by
 
-- [module `forms::entry`](entry.md) · approximate · `use` line · [`crates/forms/src/entry.rs:6`](../../../../crates/forms/src/entry.rs#L6)
+- [module `forms::entry`](entry.md) · approximate · `use` line, path in the code · [`crates/forms/src/entry.rs:6`](../../../../crates/forms/src/entry.rs#L6)
 - [module `forms::form`](form.md) · approximate · `use` line, path in the code · [`crates/forms/src/form.rs:5`](../../../../crates/forms/src/form.rs#L5)
 - [module `forms::html`](html.md) · approximate · `use` line, path in the code · [`crates/forms/src/html.rs:6`](../../../../crates/forms/src/html.rs#L6)
 - [module `forms::read`](read.md) · approximate · `use` line, path in the code · [`crates/forms/src/read.rs:3`](../../../../crates/forms/src/read.rs#L3)

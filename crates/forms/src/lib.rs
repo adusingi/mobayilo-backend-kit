@@ -58,8 +58,8 @@ mod stamp;
 pub mod turnstile;
 
 pub use definition::{
-    Choice, DEFAULT_MAX_LINKS, DefinitionError, Field, Kind, MAX_CHOICES, MAX_FIELD_CHARS,
-    MAX_FIELDS, MAX_FORM_NAME_BYTES, MAX_NAME_BYTES,
+    CHECKBOX_VALUE, Choice, DEFAULT_MAX_LINKS, DefinitionError, Field, Kind, MAX_CHOICES,
+    MAX_FIELD_CHARS, MAX_FIELDS, MAX_FORM_NAME_BYTES, MAX_NAME_BYTES,
 };
 pub use entry::{Checked, Entry, Problem};
 pub use form::Form;
