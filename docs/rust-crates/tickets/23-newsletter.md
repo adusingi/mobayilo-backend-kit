@@ -5,7 +5,7 @@ description: A crate for the subscribers of a newsletter — a list in D1 or SQL
 x-wayfinder-type: task
 x-wayfinder-status: claimed
 x-wayfinder-blocked-by: ["21"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T10:35:30+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T10:55:35+09:00" }
 ---
 
 # 23 — newsletter: a list with confirmation and unsubscribe
@@ -79,10 +79,48 @@ starter (ticket 24).
 
 ## Done when
 
-- [ ] Each rule above has a test that fails without it
-- [ ] Two requests for one address at the same time cause one email, on real SQLite
-- [ ] A `GET` never changes a row
-- [ ] Each statement uses an index, without statistics
-- [ ] No `Debug` output and no error holds an address, a name, a token or a key
-- [ ] README, CHANGELOG, root README, CI list for wasm32, sizes, and the catalogue of the site ("in progress")
-- [ ] All gates pass
+- [x] Each rule above has a test that fails without it
+- [x] Two requests for one address at the same time cause one email, on real SQLite
+- [x] A `GET` never changes a row
+- [x] Each statement uses an index, without statistics
+- [x] No `Debug` output and no error holds an address, a name, a token or a key
+- [x] README, CHANGELOG, root README, CI list for wasm32, sizes, and the catalogue of the site ("in progress")
+- [x] All gates pass
+
+## Outcome
+
+Branch `feat/newsletter`. The crate `crates/newsletter` and the example
+`examples/newsletter-sqlite` (27 tests on a real SQLite file with two connections).
+
+- **Subscribe** is one upsert (`sql::SUBSCRIBE`). The row keeps the times of the three newest
+  confirmation emails (`sent_at_1` to `sent_at_3`), so "1 in 10 minutes, 3 in 24 hours" is an
+  exact sliding window in the `WHERE` of `ON CONFLICT DO UPDATE`. A confirmed row and a refused
+  repeat are not written (checked with `total_changes()`). `Subscribe::decide` takes the
+  subscribe and gives the token only for one stored row.
+- **Confirm** is a batch of `CONFIRM` and `FIND_CONFIRMED`, read by `Confirm::decide` like
+  `forms::sql::Record`. The token digest stays after the confirm, so a second use is
+  `AlreadyConfirmed`; unsubscribe clears it, so an old link never subscribes again.
+- **Unsubscribe** tokens are `<id>.<HMAC-SHA256 hex>`, bound to the list, compared with
+  `subtle`. Ids are `AUTOINCREMENT`. `confirm` and `unsubscribe` refuse every method but
+  `POST` (`Error::NotPost`).
+- Checks: 30 guard mutations, each one killed by a test. Plans checked with and without
+  `ANALYZE` on 100 000 rows. Rows read measured with `sqlite3 .scanstats` (README).
+
+Deviations and choices for review:
+
+- The validity is 2 to 30 days (default 7); the prune keeps 30 days, so it never deletes a
+  link that works.
+- The send limits are per address **of a list**, not per address of the app (README risk 2).
+- The unsubscribe `POST` does not read the body: the signed link is enough, and so both
+  body encodings work without a multipart parser.
+- On the confirm page, the button posts to the same URL (a form without `action`), so the
+  token stays in the query and never goes into a form field.
+- The crate gives no HTML for the two pages (ticket 24 has the starter pages); the README
+  gives the texts.
+- The HTTPS URL and brand checks are a small copy of the rules of `passwordless-email`
+  (its `check` module is private); the display-text rule is the shared one of
+  `mail-delivery`.
+- Size: 340 406 B raw, 118 411 B gzip; much of it is `url` with its IDNA tables.
+
+Not verified: anything on D1 (the upsert with `RETURNING` when `DO UPDATE WHERE` is false,
+`AUTOINCREMENT`, `rows_read`), and the CPU time on a Worker.
