@@ -3,7 +3,7 @@ type: Changelog
 title: newsletter changelog
 description: Changes of the newsletter crate, newest first.
 tags: [rust, newsletter, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T12:18:55+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:21:46+09:00" }
 ---
 
 # Changelog
@@ -28,6 +28,8 @@ The crate was not released, so these changes have no upgrade note.
 - **The confirm page reads before it asks.** `sql::confirm_page` and
   `sql::CONFIRM_PAGE`, with `ConfirmPage::decide` → `ConfirmPageDecision::Ask { name }`,
   `AlreadyConfirmed`, `LinkDoesNotWork`, `Unavailable`. It writes nothing.
+  `ConfirmLink::as_hex` gives the token that was read, for the `action` of a confirm
+  form that must be written (the starter writes its form with `forms`).
 - **The email says what the person agrees to:** the new field `Texts::agreement`, with
   an English default.
 - **An unsubscribe stays.** The subscribe never changes the state: an unsubscribed row

@@ -132,6 +132,14 @@ impl ConfirmLink {
         let token = decode_hex(&token_field(query)?).ok_or(Error::InvalidLink)?;
         Ok(Self { token })
     }
+
+    /// The token that was read, as 64 lowercase hexadecimal characters:
+    /// for the `action` of a confirm form that must be written
+    /// (`<page URL>?t=<as_hex>`), so that the form carries this token and
+    /// no other field of the URL. Never log it.
+    pub fn as_hex(&self) -> String {
+        hex(&self.token)
+    }
 }
 
 /// A checked unsubscribe link: the subscriber id with a valid signature
