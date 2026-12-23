@@ -3,9 +3,9 @@ type: Ticket
 title: "06 — Backend page on the design-system site"
 description: One public page on the design-system website that presents the backend crates and links to this repository.
 x-wayfinder-type: task
-x-wayfinder-status: open
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["05"]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-22T07:53:38+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T17:13:51+09:00" }
 ---
 
 # 06 — Backend page on the design-system site
@@ -24,3 +24,10 @@ Part of [the map](../map.md).
 
 - [ ] Pages build and match the site's design, checked in a browser
 - [ ] First version tag proposed to the owner
+
+## Outcome
+
+Closed without this page, by decision of the owner on 2026-12-23. This repository has its own
+site, <https://kit.mobayilo.com>, with a home page and one page for each released crate, built
+from the READMEs. A second page on the design-system site is not needed, so the boxes above
+stay open.
