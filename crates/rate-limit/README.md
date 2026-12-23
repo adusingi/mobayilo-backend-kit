@@ -40,8 +40,8 @@ sign-in emails, stay in SQL (`passwordless-auth`).
   gives one key. IPv4 inside IPv6 (`::ffff:203.0.113.7`) is the IPv4 key. A missing or
   invalid address (empty, with a zone, a port, spaces, a list, longer than 45 bytes)
   gives the one shared key `client:unknown`, which is stricter.
-- **Kinds never share a counter.** A client key starts with `client:` and a token key
-  with `token:`, so the two are never equal.
+- **Kinds never share a counter.** A client key starts with `client:`, a token key
+  with `token:` and a network key with `network:`, so no two of them are equal.
 - **Network keys.** `NetworkKey::from_address` takes the same address text and gives
   the network of the client, for a limit of a whole network (for example the network
   limit of the send limits of `passwordless-auth`). IPv6 is cut to its /48
@@ -49,7 +49,8 @@ sign-in emails, stay in SQL (`passwordless-auth`).
   also inside IPv6, stays whole (`network:203.0.113.7`): a cut of IPv4 would put the
   customers of other providers together. A missing or invalid address gives the one
   shared key `network:unknown`. A network key starts with `network:`, so it is never
-  equal to a client key, also for one IPv4 address.
+  equal to a client key, also for one IPv4 address. `check_network` counts it at one
+  level (`Key::Network`), with the same failure rule as `check_client`.
 - **A counter failure is the host's choice per level.** `Level::new` needs an
   `OnFailure` (`Allow` or `Refuse`); there is no default.
 - **One refusal.** `Refusal` gives the level name and the seconds for `Retry-After`:
@@ -201,6 +202,24 @@ if let Err(refusal) = check_client(&Bindings(&env), &SIGN_IN_FORM, &client).awai
 }
 ```
 
+A form that sends an email to an address that the visitor chose also needs a limit of
+the whole network, because one IPv6 /48 holds 65 536 client keys. Count it after the
+client, with a level and a binding of its own:
+
+```rust
+const SIGN_IN_NETWORK: Level =
+    Level::new("RATE_LIMIT_SIGN_IN_NETWORK", 20, Period::Sixty, OnFailure::Refuse);
+
+let address = req.headers().get("cf-connecting-ip")?;
+let client = ClientKey::from_address(address.as_deref());
+let network = NetworkKey::from_address(address.as_deref());
+let counter = Bindings(&env);
+let limited = match check_client(&counter, &SIGN_IN_FORM, &client).await {
+    Ok(()) => check_network(&counter, &SIGN_IN_NETWORK, &network).await,
+    Err(refusal) => Err(refusal),
+};
+```
+
 Use `admit` instead on every route that accepts a token, also when most callers send
 none. Only `admit` keeps the outer level before the lookup, and only it refuses a
 presented token that is not found (401) instead of counting it as anonymous. Do not
@@ -225,8 +244,8 @@ build that order from `check_client` calls.
   stable id (or a digest), never from the secret: the counter receives the key. Check
   the app and the revoked state in the lookup (`api_tokens::sql::find_active` and
   `FindActive::accepted` do both).
-- Call `admit` on every route that accepts a token, and `check_client` on a route with
-  one limit and no token. Answer each outcome as in step 5.
+- Call `admit` on every route that accepts a token, and `check_client` (with
+  `check_network` for a limit of a whole network) on a route with no token. Answer each outcome as in step 5.
 - Put a Cloudflare rate limiting rule (WAF) in front of the Worker for floods: a
   request that the Worker refuses still costs a Worker request.
 

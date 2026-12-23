@@ -137,16 +137,20 @@ pub enum Key<'a> {
     Client(&'a ClientKey),
     /// A token that the host found.
     Token(&'a TokenKey),
+    /// The network of the client, for a limit of a whole network.
+    Network(&'a NetworkKey),
 }
 
 impl Key<'_> {
-    /// The key text. A client key starts with `client:` and a token key
-    /// with `token:`, so the two kinds never share a counter.
+    /// The key text. A client key starts with `client:`, a token key with
+    /// `token:` and a network key with `network:`, so no two kinds share a
+    /// counter.
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
             Self::Client(client) => &client.0,
             Self::Token(token) => &token.0,
+            Self::Network(network) => &network.0,
         }
     }
 }
