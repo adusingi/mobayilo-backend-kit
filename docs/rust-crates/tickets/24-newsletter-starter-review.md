@@ -3,9 +3,9 @@ type: Ticket
 title: "24 — newsletter in the starter, and review of tickets 22 and 23"
 description: A newsletter page in the example Worker with every step on D1, an end-to-end test, and an independent review of the checkbox and the newsletter crate.
 x-wayfinder-type: task
-x-wayfinder-status: claimed
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["22", "23"]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T15:10:52+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T15:19:33+09:00" }
 ---
 
 # 24 — newsletter in the starter, and review of tickets 22 and 23
@@ -21,8 +21,8 @@ generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T15:10:52+09:00" 
 ## Done when
 
 - [x] A person can subscribe, confirm and unsubscribe in the starter
-- [ ] The review is done and its findings are corrected
-- [ ] The owner said yes to the release
+- [x] The review is done and its findings are corrected
+- [x] The owner said yes to the release
 
 ## Outcome
 
@@ -97,3 +97,8 @@ answer comes at once, the send is stopped after 10 s with its log line);
 time and a test failed each time (the list is in the fixes). The Worker is 838 461 B raw
 and 297 738 B gzip -9. One subscribe of a new inbox reads 9 rows and writes 13 on local
 D1. Not verified: the time limit on a deployed Worker, remote D1.
+
+### Closed
+
+The owner said yes to the release on 2026-12-23, on the condition that the checks find no
+problem. The CTO session read every change and released it as 0.5.0.

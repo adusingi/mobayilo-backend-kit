@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Version 0.5.0 prepared, with the yes of the owner: the new crate `newsletter`, a checkbox in `forms`, `check_network` in `rate-limit`, and a time limit in the Worker adapter of the `mail-delivery` README. The other crates have no code change since 0.4.0.
+- Tickets 23 and 24 resolved. Review 24 of `newsletter` by a fresh agent (4 Medium, 5 Low) and its recheck by a second fresh agent (all nine closed; 1 Medium, 6 Low new): corrected with a test for each guard, one Low accepted with its reason. The corrections of the recheck had a check by the CTO session, not by a third agent.
 - Tickets 22 to 24 opened with the yes of the owner: a checkbox in `forms`, the crate `newsletter` (list, double opt-in, unsubscribe), then the starter page and the review. The terms of ZeptoMail forbid newsletters, so the crate manages the list and does not send the newsletter.
 - Released: tag `v0.4.0` on `ec83c87` with green CI, and the site for it deployed to `kit.mobayilo.com` (36 views checked live, every external link answers). A new project that takes `forms` by the tag builds and runs.
 - Version 0.4.0 prepared, with the yes of the owner: the new crate `forms`. The other crates have no code change since 0.3.1.

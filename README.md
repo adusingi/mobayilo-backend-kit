@@ -16,7 +16,7 @@ Each crate contains logic only. It opens no database connection, sends no HTTP r
 and starts no server. Your application does the I/O and passes the data in. This makes
 each crate small, easy to test, and usable on more than one platform.
 
-**Status:** release `v0.4.0` (earlier: `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
+**Status:** release `v0.5.0` (earlier: `v0.4.0`, `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
 Cloudflare D1 and SQLite.
 PostgreSQL support is the next work.
 
@@ -31,7 +31,7 @@ PostgreSQL support is the next work.
 - [`subscription-payments`](crates/subscription-payments/README.md) — subscriptions and the access decision.
 - [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
 - [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service.
-- [`newsletter`](crates/newsletter/README.md) — a newsletter list: people subscribe, confirm by email, and unsubscribe (in progress, not in a tag yet).
+- [`newsletter`](crates/newsletter/README.md) — a newsletter list: people subscribe, confirm by email, and unsubscribe.
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, the A2A card and `llms.txt`.
 
 ## Use a crate
@@ -40,11 +40,25 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.4.0" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.5.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
+
+## Upgrade from 0.4.0
+
+0.5.0 adds the crate `newsletter`, a checkbox in `forms` and a limit for a whole network
+in `rate-limit`. The crates that you use already need no migration; `newsletter` needs its
+schema in a new one. Two changes can break a build:
+
+- **`forms`:** `Kind`, `Problem` and `DefinitionError` have new variants for the checkbox.
+- **`rate-limit`:** `Key` has the new variant `Network`.
+
+A `match` on one of these types without a wildcard arm does not compile until you add
+the new variants. The adapter for a Worker in the README of `mail-delivery` now stops a
+send after 10 seconds. If you copied it, copy the new one: without a time limit, a send that hangs
+can end with no log line.
 
 ## Upgrade from 0.3.x
 
