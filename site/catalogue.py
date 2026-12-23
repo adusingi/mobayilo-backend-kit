@@ -19,6 +19,8 @@ AREAS = [
     {"name": "Messaging", "key": "@", "crates": [
         {"name": "mail-delivery", "status": "released",
          "line": "Send email with ZeptoMail, or with Mailpit while you build."},
+        {"name": "newsletter", "status": "progress",
+         "line": "A newsletter list: people subscribe, confirm by email, and unsubscribe."},
     ]},
     {"name": "Payments", "key": "$", "crates": [
         {"name": "stripe-protocol", "status": "released",
