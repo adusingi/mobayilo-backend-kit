@@ -15,7 +15,7 @@ const PAGE: &str = "https://example.com/newsletter/confirm";
 
 fn token() -> ConfirmToken {
     let keys = NewsletterKeys::new(&[7; 32]).unwrap();
-    let sub = Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+    let sub = Subscription::new("news", "ana@example.com", None, "footer").unwrap();
     match sql::subscribe(&keys, &sub, 1_766_000_000)
         .unwrap()
         .decide(Ok(1))
@@ -62,10 +62,32 @@ fn the_english_email_has_the_brand_the_link_and_the_ignore_sentence() {
             .html
             .contains("If you did not ask for this, ignore this email.")
     );
+    // No unsubscribe link: the only link is the confirm link, twice.
+    let hrefs: Vec<&str> = email.html.split("href=\"").skip(1).collect();
+    assert_eq!(hrefs.len(), 2);
+    assert!(
+        hrefs
+            .iter()
+            .all(|rest| rest.starts_with(&format!("{link}\"")))
+    );
+    assert_eq!(email.text.matches("https://").count(), 1);
     for part in [&email.text, &email.html] {
-        assert!(!part.to_lowercase().contains("unsubscribe"));
         assert!(!part.contains("<script") && !part.contains("<img"));
     }
+}
+
+#[test]
+fn the_email_says_what_the_person_agrees_to() {
+    let token = token();
+    let email = confirmation_email(&input(&token, &ENGLISH)).unwrap();
+    let sentence = "If you confirm, you agree to get the newsletter of Umuzika <News> by email, \
+                    and you can unsubscribe at any time with the link in each newsletter.";
+    assert!(email.text.contains(sentence), "{}", email.text);
+    assert!(
+        email
+            .html
+            .contains("you agree to get the newsletter of Umuzika &lt;News&gt; by email")
+    );
 }
 
 #[test]
@@ -85,6 +107,7 @@ fn the_app_can_give_texts_in_another_language() {
         lang: "fr",
         subject: "Confirmez votre abonnement à {brand}",
         intro: "Quelqu’un a demandé l’abonnement de cette adresse à {brand}.",
+        agreement: "En confirmant, vous acceptez de recevoir la lettre de {brand}.",
         button: "Confirmer",
         fallback: "Si le bouton ne marche pas, copiez ce lien :",
         validity: "Ce lien marche {days} jours.",
@@ -95,6 +118,11 @@ fn the_app_can_give_texts_in_another_language() {
     assert_eq!(email.subject, "Confirmez votre abonnement à Umuzika <News>");
     assert!(email.html.contains("<html lang=\"fr\">"));
     assert!(email.text.contains("Ce lien marche 7 jours."));
+    assert!(
+        email
+            .text
+            .contains("vous acceptez de recevoir la lettre de Umuzika <News>.")
+    );
     assert!(email.html.contains(">Confirmer</a>"));
 }
 
@@ -120,6 +148,14 @@ fn a_bad_text_brand_or_url_is_refused() {
         },
         Texts {
             ignore: "\u{202E}x",
+            ..ENGLISH
+        },
+        Texts {
+            agreement: "",
+            ..ENGLISH
+        },
+        Texts {
+            agreement: "One\ntwo",
             ..ENGLISH
         },
     ];

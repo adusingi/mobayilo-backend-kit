@@ -4,34 +4,44 @@ use super::{Statement, Value};
 use crate::keys::{ConfirmToken, NewsletterKeys};
 use crate::{Error, Subscription, check_time};
 
-/// At most one confirmation email for one address of a list in this time.
+/// At most one confirmation email for one inbox of a list in this time.
 pub const BETWEEN_SENDS_SECONDS: i64 = 600;
-/// At most this many confirmation emails for one address of a list in 24
+/// At most this many confirmation emails for one inbox of a list in 24
 /// hours.
 pub const SENDS_PER_DAY: u32 = 3;
+/// After an unsubscribe: at most one confirmation email in this time (7
+/// days), counted only from the emails that went out after the unsubscribe.
+/// The first email after an unsubscribe has only the limits above, so a
+/// person who unsubscribed by mistake can come back at once.
+pub const UNSUBSCRIBED_BETWEEN_SENDS_SECONDS: i64 = 7 * 86_400;
 
-/// Subscribes one address, in ONE statement: it inserts a pending row, or
-/// it updates a `pending` or `unsubscribed` row to `pending` with a new
-/// token, the name and the labels, only while no confirmation email went to
-/// this address of this list in the last 10 minutes and fewer than 3 in the
-/// last 24 hours. A `confirmed` row, and a refused repeat, are not written
-/// at all: the name, the token and the times stay, and the earlier link
-/// stays valid. Two requests at the same time give one row.
+/// Subscribes one inbox, in ONE statement. It inserts a `pending` row, or
+/// it updates a `pending` or `unsubscribed` row with the typed address, a
+/// new token, the name and the source; the state stays as it is (an
+/// unsubscribed row becomes `confirmed` only at the confirm). It writes
+/// only while no confirmation email went to this inbox of this list in the
+/// last 10 minutes and fewer than 3 in the last 24 hours, and, for an
+/// unsubscribed row, none in the last 7 days after the unsubscribe. The row
+/// is found by its mailbox, so every alias of one inbox shares the limits.
+/// A `confirmed` row, and a refused repeat, are not written at all: the
+/// name, the token and the times stay, and the earlier link stays valid.
+/// Two requests at the same time give one row.
 ///
-/// `?1` list, `?2` address, `?3` name or `NULL`, `?4` consent version,
-/// `?5` source, `?6` token digest, `?7` now (Unix seconds). Returns `id`:
-/// one row when the confirmation email must go out, no row when nothing
+/// `?1` list, `?2` address, `?3` mailbox, `?4` name or `NULL`, `?5`
+/// source, `?6` token digest, `?7` now (Unix seconds). Returns `id`: one
+/// row when the confirmation email must go out, no row when nothing
 /// changed.
 pub const SUBSCRIBE: &str = "INSERT INTO newsletter_subscribers \
-(list, address, name, state, consent, source, token_digest, token_at, sent_at_1, created_at) \
-VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?7, ?7, ?7) \
-ON CONFLICT (list, address) DO UPDATE SET \
-state = 'pending', name = excluded.name, consent = excluded.consent, \
-source = excluded.source, token_digest = excluded.token_digest, \
-token_at = excluded.token_at, sent_at_3 = sent_at_2, sent_at_2 = sent_at_1, \
-sent_at_1 = excluded.sent_at_1 \
+(list, address, mailbox, name, state, source, token_digest, token_at, sent_at_1, created_at) \
+VALUES (?1, ?2, ?3, ?4, 'pending', ?5, ?6, ?7, ?7, ?7) \
+ON CONFLICT (list, mailbox) DO UPDATE SET \
+address = excluded.address, name = excluded.name, source = excluded.source, \
+token_digest = excluded.token_digest, token_at = excluded.token_at, \
+sent_at_3 = sent_at_2, sent_at_2 = sent_at_1, sent_at_1 = excluded.sent_at_1 \
 WHERE state <> 'confirmed' AND sent_at_1 <= excluded.sent_at_1 - 600 \
 AND (sent_at_3 IS NULL OR sent_at_3 <= excluded.sent_at_1 - 86400) \
+AND (state = 'pending' OR sent_at_1 < unsubscribed_at \
+OR sent_at_1 <= excluded.sent_at_1 - 604800) \
 RETURNING id";
 
 /// One subscribe: the statement, and the new token that only
@@ -76,8 +86,8 @@ impl<'a> Subscribe<'a> {
             vec![
                 Value::Text(&s.list),
                 Value::Text(&s.address),
+                Value::Text(&s.mailbox),
                 s.name.as_deref().map_or(Value::Null, Value::Text),
-                Value::Text(&s.consent),
                 Value::Text(&s.source),
                 Value::Blob(&self.digest),
                 Value::Integer(self.now),
@@ -107,11 +117,13 @@ impl<'a> Subscribe<'a> {
 /// What the subscribe decided. Deliberately without `Debug`: it can hold
 /// the token.
 pub enum SubscribeDecision {
-    /// The row holds the digest of this token: send the confirmation email
-    /// with it now ([`crate::confirmation_email`]). Then show
-    /// [`crate::SUBSCRIBE_ANSWER`].
+    /// The row holds the digest of this token: show
+    /// [`crate::SUBSCRIBE_ANSWER`] first, then send the confirmation email
+    /// with it ([`crate::confirmation_email`]) after the answer
+    /// (`ctx.wait_until` on a Worker), so this case answers after the same
+    /// work as [`Self::NothingToSend`].
     SendConfirmation(ConfirmToken),
-    /// Nothing changed (the address is confirmed, or a confirmation email
+    /// Nothing changed (the inbox is confirmed, or a confirmation email
     /// went out a short time ago): send nothing, and show
     /// [`crate::SUBSCRIBE_ANSWER`], the same text.
     NothingToSend,

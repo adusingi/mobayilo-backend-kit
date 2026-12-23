@@ -7,6 +7,11 @@
 //! `<form method="post">` without `action`, and the token never goes into
 //! a form field. Other query fields (for example tracking fields that a
 //! mail service adds) are ignored; a second `t` makes the link invalid.
+//!
+//! The reader is tolerant of what a mail service or a copy can do to a
+//! link: it percent-decodes the names and the value, removes white space at
+//! both ends of the value, and accepts upper-case hexadecimal. The
+//! signature itself is compared exactly, in constant time.
 
 use crate::keys::{NewsletterKeys, TOKEN_BYTES};
 use crate::subscription::check_list;
@@ -15,15 +20,29 @@ use url::Url;
 
 /// The name of the query field of the token in both links.
 pub const TOKEN_FIELD: &str = "t";
-/// The longest page URL, in bytes.
-pub const MAX_URL_BYTES: usize = 2048;
 /// The value of the header `List-Unsubscribe-Post` (RFC 8058, section 3).
 pub const LIST_UNSUBSCRIBE_POST: &str = "List-Unsubscribe=One-Click";
+/// The name of the header that holds the unsubscribe URL.
+const LIST_UNSUBSCRIBE: &str = "List-Unsubscribe";
+/// The longest line of a header, without its line break (RFC 5322,
+/// section 2.1.1). RFC 2369 forbids white space inside the brackets, so the
+/// value cannot be folded: `List-Unsubscribe: <URL>` is one line.
+const MAX_LINE_BYTES: usize = 998;
+/// The longest URL that [`unsubscribe_headers`] accepts: 978 bytes, so the
+/// line `List-Unsubscribe: <URL>` has at most 998 characters.
+pub const MAX_HEADER_URL_BYTES: usize = MAX_LINE_BYTES - LIST_UNSUBSCRIBE.len() - ": <>".len();
+/// The longest token of an unsubscribe link with its field: `?t=`, an id
+/// of up to 16 digits, a dot and 64 hexadecimal digits.
+const MAX_UNSUBSCRIBE_SUFFIX_BYTES: usize = "?t=".len() + 16 + 1 + 64;
+/// The longest page URL after its encoding, in bytes: 894, so every
+/// unsubscribe link of this page fits in [`MAX_HEADER_URL_BYTES`].
+pub const MAX_PAGE_URL_BYTES: usize = MAX_HEADER_URL_BYTES - MAX_UNSUBSCRIBE_SUFFIX_BYTES;
 
-/// A checked page URL: HTTPS with a host, no user, no query, no fragment.
+/// A checked page URL: HTTPS with a host, no user, no query, no fragment,
+/// at most [`MAX_PAGE_URL_BYTES`] bytes as typed and as encoded.
 pub(crate) fn page_url(value: &str) -> Result<Url, Error> {
     if value.is_empty()
-        || value.len() > MAX_URL_BYTES
+        || value.len() > MAX_PAGE_URL_BYTES
         || value.chars().any(|c| c.is_control() || c.is_whitespace())
         || value.contains('\\')
     {
@@ -36,6 +55,7 @@ pub(crate) fn page_url(value: &str) -> Result<Url, Error> {
         || url.password().is_some()
         || url.query().is_some()
         || url.fragment().is_some()
+        || url.as_str().len() > MAX_PAGE_URL_BYTES
     {
         return Err(Error::InvalidEmailInput);
     }
@@ -47,20 +67,50 @@ pub(crate) fn with_token(page: &Url, token: &str) -> String {
     format!("{page}?{TOKEN_FIELD}={token}")
 }
 
-/// The one value of [`TOKEN_FIELD`] in `query` (with or without the `?`).
-fn token_field(query: &str) -> Result<&str, Error> {
+/// The one value of [`TOKEN_FIELD`] in `query` (with or without the `?`),
+/// percent-decoded and without white space at both ends. A name is
+/// percent-decoded before the compare, so `%74` is a second `t` too.
+fn token_field(query: &str) -> Result<Vec<u8>, Error> {
     let query = query.strip_prefix('?').unwrap_or(query);
     let mut found = None;
     for pair in query.split('&') {
         let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if name == TOKEN_FIELD {
+        if percent_decode(name) == TOKEN_FIELD.as_bytes() {
             if found.is_some() {
                 return Err(Error::InvalidLink);
             }
             found = Some(value);
         }
     }
-    found.ok_or(Error::InvalidLink)
+    let value = percent_decode(found.ok_or(Error::InvalidLink)?);
+    Ok(value.trim_ascii().to_vec())
+}
+
+/// `text` with each `%XX` (hexadecimal in either case) decoded. A `%` that
+/// is not followed by two hexadecimal digits stays as it is; `+` stays a
+/// `+` (it is not a space in a URL query).
+fn percent_decode(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        let pair = bytes
+            .get(index + 1)
+            .copied()
+            .and_then(digit)
+            .zip(bytes.get(index + 2).copied().and_then(digit));
+        match (byte, pair) {
+            (b'%', Some((high, low))) => {
+                out.push((high << 4) | low);
+                index += 3;
+            }
+            _ => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    out
 }
 
 /// The confirmation link of a request: the token from the query string.
@@ -76,10 +126,10 @@ impl ConfirmLink {
     /// # Errors
     ///
     /// [`Error::InvalidLink`] when the field is missing, repeated, or not 64
-    /// lowercase hexadecimal characters. Show the page "This link does not
-    /// work".
+    /// hexadecimal characters after the decoding. Show the page "This link
+    /// does not work".
     pub fn read(query: &str) -> Result<Self, Error> {
-        let token = decode_hex(token_field(query)?).ok_or(Error::InvalidLink)?;
+        let token = decode_hex(&token_field(query)?).ok_or(Error::InvalidLink)?;
         Ok(Self { token })
     }
 }
@@ -104,9 +154,12 @@ impl UnsubscribeLink {
     /// is not the one of this id and this list under these keys.
     pub fn read(keys: &NewsletterKeys, list: &str, query: &str) -> Result<Self, Error> {
         check_list(list)?;
-        let (id, mac) = token_field(query)?
-            .split_once('.')
+        let token = token_field(query)?;
+        let dot = token
+            .iter()
+            .position(|&b| b == b'.')
             .ok_or(Error::InvalidLink)?;
+        let (id, mac) = (&token[..dot], &token[dot + 1..]);
         let id = decimal_id(id).ok_or(Error::InvalidLink)?;
         let mac = decode_hex(mac).ok_or(Error::InvalidLink)?;
         if !keys.unsubscribe_matches(list, id, &mac) {
@@ -129,7 +182,9 @@ impl NewsletterKeys {
     ///
     /// [`Error::InvalidList`]; [`Error::InvalidPolicy`] for an id outside 1
     /// to [`MAX_ID`]; [`Error::InvalidEmailInput`] when `page_url` is not
-    /// HTTPS with a host and without user, query or fragment.
+    /// HTTPS with a host and without user, query or fragment, or longer
+    /// than [`MAX_PAGE_URL_BYTES`]. Every URL that it gives passes
+    /// [`unsubscribe_headers`].
     pub fn unsubscribe_url(&self, list: &str, id: i64, page_url: &str) -> Result<String, Error> {
         check_list(list)?;
         if !(1..=MAX_ID).contains(&id) {
@@ -156,13 +211,20 @@ pub struct UnsubscribeHeaders {
 ///
 /// # Errors
 ///
-/// [`Error::InvalidEmailInput`] when `url` is not an HTTPS URL of at most
-/// [`MAX_URL_BYTES`] bytes, without `<`, `>`, white space or a control
-/// character.
+/// [`Error::InvalidEmailInput`] when `url` is not an HTTPS URL with a host
+/// of at most [`MAX_HEADER_URL_BYTES`] ASCII bytes (so the header is one
+/// line of at most 998 characters), or has a user, a password, a fragment,
+/// `<`, `>`, `,`, white space or a control character.
 pub fn unsubscribe_headers(url: &str) -> Result<UnsubscribeHeaders, Error> {
+    if url.len() > MAX_HEADER_URL_BYTES || !url.is_ascii() {
+        return Err(Error::InvalidEmailInput);
+    }
     let parsed = Url::parse(url).map_err(|_| Error::InvalidEmailInput)?;
-    if url.len() > MAX_URL_BYTES
-        || parsed.scheme() != "https"
+    if parsed.scheme() != "https"
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.fragment().is_some()
         || url.chars().any(|c| c.is_control() || c.is_whitespace())
         || url.contains(['<', '>', ','])
     {
@@ -175,14 +237,18 @@ pub fn unsubscribe_headers(url: &str) -> Result<UnsubscribeHeaders, Error> {
 }
 
 /// An id in canonical decimal: 1 to [`MAX_ID`], no sign, no leading zero.
-fn decimal_id(text: &str) -> Option<i64> {
-    if text.is_empty() || text.len() > 16 || text.starts_with('0') {
+fn decimal_id(text: &[u8]) -> Option<i64> {
+    if text.is_empty() || text.len() > 16 || text.starts_with(b"0") {
         return None;
     }
-    if !text.bytes().all(|b| b.is_ascii_digit()) {
+    if !text.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    text.parse().ok().filter(|id| (1..=MAX_ID).contains(id))
+    std::str::from_utf8(text)
+        .ok()?
+        .parse()
+        .ok()
+        .filter(|id| (1..=MAX_ID).contains(id))
 }
 
 /// `bytes` as lowercase hexadecimal.
@@ -196,9 +262,8 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// Exactly 32 bytes of lowercase hexadecimal; anything else is `None`.
-fn decode_hex(text: &str) -> Option<[u8; 32]> {
-    let bytes = text.as_bytes();
+/// Exactly 32 bytes of hexadecimal (either case); anything else is `None`.
+fn decode_hex(bytes: &[u8]) -> Option<[u8; 32]> {
     if bytes.len() != 64 {
         return None;
     }
@@ -213,6 +278,7 @@ fn digit(byte: u8) -> Option<u8> {
     match byte {
         b'0'..=b'9' => Some(byte - b'0'),
         b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
         _ => None,
     }
 }

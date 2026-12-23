@@ -6,7 +6,8 @@
 )]
 
 use newsletter::{
-    ConfirmLink, Error, LIST_UNSUBSCRIBE_POST, NewsletterKeys, UnsubscribeLink, unsubscribe_headers,
+    ConfirmLink, Error, LIST_UNSUBSCRIBE_POST, MAX_HEADER_URL_BYTES, MAX_PAGE_URL_BYTES,
+    NewsletterKeys, UnsubscribeLink, unsubscribe_headers,
 };
 
 const PAGE: &str = "https://example.com/newsletter/unsubscribe";
@@ -33,17 +34,18 @@ fn the_master_key_must_be_32_bytes() {
 }
 
 #[test]
-fn a_confirm_link_has_exactly_one_token_of_64_lowercase_hex() {
+fn a_confirm_link_has_exactly_one_token_of_64_hex_digits() {
     let token = "ab".repeat(32);
     assert!(ConfirmLink::read(&format!("t={token}")).is_ok());
     assert!(ConfirmLink::read(&format!("?utm_source=x&t={token}&utm_medium=y")).is_ok());
     for bad in [
         String::new(),
         "t=".to_owned(),
-        format!("t={}", "AB".repeat(32)),
         format!("t={}", "ab".repeat(31)),
         format!("t={token}0"),
         format!("t={token}&t={token}"),
+        format!("t={token}&%74={token}"),
+        format!("%74={token}&t={token}"),
         format!("T={token}"),
         format!("t%3D{token}"),
     ] {
@@ -151,6 +153,118 @@ fn the_headers_follow_rfc_8058() {
         assert!(
             matches!(unsubscribe_headers(bad), Err(Error::InvalidEmailInput)),
             "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn a_confirm_link_is_read_tolerantly() {
+    let token = "ab".repeat(32);
+    for good in [
+        format!("t={}", token.to_uppercase()),
+        format!("t=%61{}", &token[1..]),
+        format!("%74={token}"),
+        format!("t={token}%20"),
+        format!("t=%0A{token}%0D%0A"),
+        format!("t= {token}\t"),
+    ] {
+        assert!(ConfirmLink::read(&good).is_ok(), "{good}");
+    }
+}
+
+#[test]
+fn an_unsubscribe_link_that_a_mail_service_rewrote_still_works() {
+    let keys = keys();
+    let url = keys.unsubscribe_url("news", 42, PAGE).unwrap();
+    let (id, mac) = query(&url)[2..].split_once('.').unwrap();
+    for good in [
+        format!("t={id}.{}", mac.to_uppercase()),
+        format!("t={id}%2E{mac}"),
+        format!("t=%34%32.{mac}"),
+        format!("t={id}.%{:X}{}", mac.as_bytes()[0], &mac[1..]),
+        format!("%74={id}.{mac}"),
+        format!("t={id}.{mac}%20"),
+        format!("t={id}.{mac}%0A"),
+        format!("t=%20{id}.{mac}"),
+        format!("utm=1&t={id}.{mac}&x=%74"),
+    ] {
+        assert!(
+            UnsubscribeLink::read(&keys, "news", &good).is_ok(),
+            "{good}"
+        );
+    }
+    for bad in [
+        format!("t={id}.{mac}&%74={id}.{mac}"),
+        format!("%74={id}.{mac}&t={id}.{mac}"),
+        format!("t=%2B{id}.{mac}"),
+        format!("t=+{id}.{mac}"),
+        format!("t=0{id}.{mac}"),
+        format!("t={id}.{mac}%00"),
+        format!("t={id}%20.{mac}"),
+        format!("t={id}.{}", &mac[..63]),
+        format!("t={id}.{mac}0"),
+    ] {
+        assert!(
+            matches!(
+                UnsubscribeLink::read(&keys, "news", &bad),
+                Err(Error::InvalidLink)
+            ),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn the_longest_unsubscribe_url_fits_in_one_header_line() {
+    let keys = keys();
+    let origin = "https://example.com/";
+    let page = format!("{origin}{}", "a".repeat(MAX_PAGE_URL_BYTES - origin.len()));
+    let max = newsletter::sql::MAX_ID;
+    let url = keys.unsubscribe_url("news", max, &page).unwrap();
+    assert_eq!(url.len(), MAX_HEADER_URL_BYTES);
+    let headers = unsubscribe_headers(&url).unwrap();
+    let line = format!("List-Unsubscribe: {}", headers.list_unsubscribe);
+    assert_eq!(line.len(), 998, "the line limit of RFC 5322, section 2.1.1");
+    assert!(UnsubscribeLink::read(&keys, "news", query(&url)).is_ok());
+    // One byte more is refused by both functions.
+    let longer = format!("{page}a");
+    assert!(matches!(
+        keys.unsubscribe_url("news", 1, &longer),
+        Err(Error::InvalidEmailInput)
+    ));
+    assert!(matches!(
+        unsubscribe_headers(&format!("{url}0")),
+        Err(Error::InvalidEmailInput)
+    ));
+}
+
+#[test]
+fn a_page_url_is_measured_after_its_encoding() {
+    // Each "é" is 2 bytes typed and 6 bytes encoded (%C3%A9).
+    let keys = keys();
+    let page = format!("https://example.com/{}", "é".repeat(200));
+    assert!(page.len() < MAX_PAGE_URL_BYTES);
+    assert!(matches!(
+        keys.unsubscribe_url("news", 1, &page),
+        Err(Error::InvalidEmailInput)
+    ));
+    let short = format!("https://example.com/{}", "é".repeat(10));
+    let url = keys.unsubscribe_url("news", 1, &short).unwrap();
+    assert!(url.contains("%C3%A9") && unsubscribe_headers(&url).is_ok());
+}
+
+#[test]
+fn the_headers_refuse_a_user_a_fragment_and_non_ascii() {
+    for bad in [
+        "https://u:p@example.com/x?t=1",
+        "https://u@example.com/x?t=1",
+        "https://example.com/x?t=1#frag",
+        "https://example.com/x?t=1#",
+        "https://example.com/é?t=1",
+    ] {
+        assert!(
+            matches!(unsubscribe_headers(bad), Err(Error::InvalidEmailInput)),
+            "{bad}"
         );
     }
 }

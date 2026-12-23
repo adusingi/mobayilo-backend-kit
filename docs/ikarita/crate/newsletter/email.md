@@ -25,7 +25,7 @@ None.
 
 ## Uses
 
-- [crate `mail-delivery`](../mail-delivery.md) · approximate · path in the code · [`crates/newsletter/src/email.rs:144`](../../../../crates/newsletter/src/email.rs#L144)
+- [crate `mail-delivery`](../mail-delivery.md) · approximate · path in the code · [`crates/newsletter/src/email.rs:149`](../../../../crates/newsletter/src/email.rs#L149)
 - [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/email.rs:8`](../../../../crates/newsletter/src/email.rs#L8)
 - [module `newsletter::sql`](sql.md) · approximate · `use` line · [`crates/newsletter/src/email.rs:9`](../../../../crates/newsletter/src/email.rs#L9)
 

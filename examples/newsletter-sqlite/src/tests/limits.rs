@@ -71,17 +71,27 @@ async fn an_unsubscribe_keeps_the_send_history() {
 }
 
 #[tokio::test]
-async fn a_new_email_writes_the_new_labels_of_the_link() {
+async fn a_new_email_writes_the_new_address_name_and_source_of_the_link() {
     let fixture = Fixture::new("labels").await;
     let pool = &fixture.first;
     sign_up(pool, "ana@example.com", Some("Ana"), NOW)
         .await
         .unwrap();
-    let request = Subscription::new(LIST, "ana@example.com", None, "2027-01-v2", "blog").unwrap();
+    let request = Subscription::new(LIST, "ana+blog@example.com", None, "blog").unwrap();
     let decision = subscribe(pool, sql::subscribe(&KEYS, &request, NOW + 600).unwrap()).await;
     assert!(matches!(decision, SubscribeDecision::SendConfirmation(_)));
-    let found: (Option<String>, String, String, i64, i64, Option<i64>, i64) = sqlx::query_as(
-        "SELECT name, consent, source, token_at, sent_at_1, sent_at_2, created_at \
+    type Found = (
+        String,
+        Option<String>,
+        Option<String>,
+        String,
+        i64,
+        i64,
+        Option<i64>,
+        i64,
+    );
+    let found: Found = sqlx::query_as(
+        "SELECT address, name, consent, source, token_at, sent_at_1, sent_at_2, created_at \
          FROM newsletter_subscribers",
     )
     .fetch_one(pool)
@@ -90,8 +100,9 @@ async fn a_new_email_writes_the_new_labels_of_the_link() {
     assert_eq!(
         found,
         (
+            "ana+blog@example.com".into(),
             None,
-            "2027-01-v2".into(),
+            None,
             "blog".into(),
             NOW + 600,
             NOW + 600,

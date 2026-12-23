@@ -3,7 +3,7 @@
 //! and the prune of old pending rows.
 
 use super::{MAX_ID, Statement, Value};
-use crate::subscription::{check_address, check_list};
+use crate::subscription::{check_address, check_list, mailbox};
 use crate::{Error, check_time};
 
 /// The largest page of [`confirmed_page`].
@@ -23,13 +23,16 @@ WHERE list = ?1 AND state = 'confirmed' AND id > ?2 ORDER BY id LIMIT ?3";
 pub const COUNT_BY_STATE: &str = "SELECT state, count(*) AS subscribers \
 FROM newsletter_subscribers WHERE list = ?1 GROUP BY state ORDER BY state";
 
-/// Deletes every row of an address, in every list: a request to be
-/// forgotten. `?1` address in lowercase. The send limits of the address go
-/// too. Its old links then change nothing.
-pub const FORGET: &str = "DELETE FROM newsletter_subscribers WHERE address = ?1";
+/// Deletes every row of an inbox, in every list: a request to be forgotten.
+/// `?1` mailbox ([`crate::Subscription::mailbox`]), so every alias of the
+/// inbox goes. The send limits of the inbox go too. Its old links then
+/// change nothing.
+pub const FORGET: &str = "DELETE FROM newsletter_subscribers WHERE mailbox = ?1";
 
 /// Deletes the pending rows whose newest confirmation email is older than
-/// `?1`. Confirmed and unsubscribed rows stay.
+/// `?1`. Confirmed and unsubscribed rows stay. A row that was ever
+/// unsubscribed is never `pending` again, so the record of an unsubscribe
+/// stays.
 pub const PRUNE_PENDING: &str = "DELETE FROM newsletter_subscribers \
 WHERE state = 'pending' AND token_at < ?1";
 
@@ -71,28 +74,29 @@ pub fn count_by_state(list: &str) -> Result<Statement<'_>, Error> {
     Ok(Statement::new(COUNT_BY_STATE, vec![Value::Text(list)]))
 }
 
-/// The address of a forget, checked and in lowercase as the table stores
-/// it. Deliberately without `Debug`.
+/// The mailbox of a forget, as the table stores it. Deliberately without
+/// `Debug`.
 pub struct Forget {
-    address: String,
+    mailbox: String,
 }
 
 impl Forget {
     /// [`FORGET`] with its parameter. Run it as one statement.
     pub fn statement(&self) -> Statement<'_> {
-        Statement::new(FORGET, vec![Value::Text(&self.address)])
+        Statement::new(FORGET, vec![Value::Text(&self.mailbox)])
     }
 }
 
-/// The forget of `address` in every list.
+/// The forget of the inbox of `address` (any of its aliases) in every list.
 ///
 /// # Errors
 ///
 /// [`Error::InvalidAddress`] when `mail-delivery` does not accept the
-/// address: such an address is never stored.
+/// address, or its local part is empty without the `+tag`: such an address
+/// is never stored.
 pub fn forget(address: &str) -> Result<Forget, Error> {
     Ok(Forget {
-        address: check_address(address)?,
+        mailbox: mailbox(&check_address(address)?)?,
     })
 }
 

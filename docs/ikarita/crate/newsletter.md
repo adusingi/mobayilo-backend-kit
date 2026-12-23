@@ -31,19 +31,22 @@ The doc comment:
 >
 > The steps:
 >
-> 1. [`Subscription::new`] checks the address, the name and the labels;
->    [`sql::subscribe`] makes a new confirmation token and ONE guarded
->    statement; [`sql::Subscribe::decide`] gives the token only when the
->    statement stored it. Show [`SUBSCRIBE_ANSWER`] in every case but a
->    storage failure.
+> 1. [`Subscription::new`] checks the address (its inbox,
+>    [`Subscription::mailbox`], is the key of the row), a name and the
+>    source; [`sql::subscribe`] makes a new confirmation token and ONE
+>    guarded statement; [`sql::Subscribe::decide`] gives the token only
+>    when the statement stored it. Show [`SUBSCRIBE_ANSWER`] in every case
+>    but a storage failure, and send the email after the answer.
 > 2. [`confirmation_email`] writes the email with the link to the confirm
->    page. The page (`GET`) changes nothing; its button (`POST`) runs
->    [`sql::confirm`], a batch of two statements.
+>    page. The page (`GET`) reads [`sql::confirm_page`] and changes
+>    nothing; it shows the name in a field and the consent sentence. Its
+>    button (`POST`) runs [`sql::confirm`], a batch of two statements,
+>    with the name and the consent version of that `POST` ([`Consent`]).
 > 3. [`NewsletterKeys::unsubscribe_url`] and [`unsubscribe_headers`] give
 >    the link of each newsletter email. [`UnsubscribeLink::read`] checks
->    it; only a `POST` gets the statement of [`sql::unsubscribe`].
+>    it; only a `POST` gets the batch of [`sql::unsubscribe`].
 > 4. [`sql`] also reads the confirmed subscribers in pages, counts them by
->    state, forgets one address, and prunes old pending rows.
+>    state, forgets one inbox, and prunes old pending rows.
 >
 > Keys, tokens, requests and statements have no `Debug` that shows them:
 >
@@ -53,7 +56,7 @@ The doc comment:
 > ```
 >
 > ```compile_fail,E0277
-> let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+> let s = newsletter::Subscription::new("news", "ana@example.com", None, "footer").unwrap();
 > println!("{:?}", s);
 > ```
 >
@@ -64,7 +67,7 @@ The doc comment:
 >
 > ```compile_fail,E0277
 > let keys = newsletter::NewsletterKeys::new(&[7; 32]).unwrap();
-> let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+> let s = newsletter::Subscription::new("news", "ana@example.com", None, "footer").unwrap();
 > let decision = newsletter::sql::subscribe(&keys, &s, 1_766_000_000).unwrap().decide(Ok(1));
 > println!("{:?}", decision);
 > ```
@@ -156,4 +159,4 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `newsletter::keys`](newsletter/keys.md) · The keys of the crate, derived from the app's 32-byte master key with HKDF-SHA256 (RustCrypto `hkdf`, `hmac`, `sha2`), the confirmation token, its keyed digest, and the signature of an unsubscribe link. · uses 1, used by 2
 - [module `newsletter::sql`](newsletter/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 2, used by 2
-- [module `newsletter::subscription`](newsletter/subscription.md) · The checked input of one subscribe: the list, the address, the name, the consent version and the source. · uses 1, used by 2
+- [module `newsletter::subscription`](newsletter/subscription.md) · The checked input of one subscribe (the list, the address, a name and the source) and of one confirm (the name and the consent version that the person who has the inbox chose). · uses 1, used by 2
