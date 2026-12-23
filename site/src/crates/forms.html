@@ -13,7 +13,7 @@ description: Public forms with spam protection, for any site: contact, feedback,
 <li><strong>No secret in a log.</strong> Keys, stamps and the values of the SQL cannot be printed for debugging. No error carries a value.</li>
 </ul>
 <h3>How spam is stopped</h3>
-<p>Each layer is simple. Together they stop most bots.</p>
+<p>Each layer is simple. Together they stop simple bots and repeated sends.</p>
 <ul class="d-list">
 <li><strong>Another site cannot post the form.</strong> The browser says where a request comes from. A <code>POST</code> from another site is refused.</li>
 <li><strong>A trap field.</strong> The form has a field that a person cannot see or reach. A simple bot often fills every field. A value in the trap refuses the form.</li>
