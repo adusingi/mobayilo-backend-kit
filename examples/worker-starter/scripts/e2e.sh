@@ -26,6 +26,7 @@ source scripts/e2e-newsletter-lib.sh
 source scripts/e2e-newsletter.sh
 source scripts/e2e-newsletter-links.sh
 source scripts/e2e-newsletter-fail.sh
+source scripts/e2e-newsletter-slow.sh
 
 # --- start Mailpit and the Worker -------------------------------------------
 start_mailpit
@@ -129,6 +130,7 @@ source scripts/e2e-contact.sh
 newsletter_flow
 newsletter_links
 newsletter_limits
+newsletter_daily
 newsletter_mail_fails
 newsletter_storage_fails
 newsletter_prune_rows

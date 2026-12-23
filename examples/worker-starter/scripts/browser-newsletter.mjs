@@ -1,5 +1,5 @@
 // The newsletter in Chromium: subscribe, confirm and unsubscribe, once with
-// JavaScript and the mouse (with the layout of each page at 390 and 1440 pixels),
+// JavaScript and the mouse (with the layout of each page at 320, 390 and 1440 pixels),
 // once with JavaScript off and the keyboard only. browser.mjs imports it and gives
 // its helpers; browser.sh sets MASTER_KEY (for the unsubscribe link that an app puts
 // in each newsletter email), D1_STATE (the local D1 of the Worker) and SCREENS.

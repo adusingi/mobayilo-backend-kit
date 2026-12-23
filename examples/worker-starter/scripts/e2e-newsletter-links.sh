@@ -32,13 +32,14 @@ newsletter_unsubscribe() {
   r=$(request reader GET "${LINK#"$ORIGIN"}")
   check "the old confirm link after an unsubscribe" 410 "$(status "$r")"
   r=$(request reader POST "${LINK#"$ORIGIN"}" -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" \
-    --data-urlencode "form_stamp=$CONFIRM_STAMP" --data-urlencode "name=Ana")
+    --data-urlencode "form_stamp=$CONFIRM_STAMP" --data-urlencode "name=Ana" \
+    --data-urlencode "consent_version=$VERSION")
   check "the old confirm link: its POST" 410 "$(status "$r")"
   check "the old confirm link changes nothing" unsubscribed "$(state_of ana.news@example.com)"
 }
 
 newsletter_one_click() {
-  subscribe "$(next_ip)" nw "$STAMP" "email=cara.news@example.com" > /dev/null
+  subscribe "$(next_ip)" nw "$(stamp)" "email=cara.news@example.com" > /dev/null
   confirm_inbox bea.news@example.com
   confirm_inbox cara.news@example.com
   local url; url=$(unsubscribe_url "$(id_of bea.news@example.com)")
@@ -64,13 +65,13 @@ newsletter_one_click() {
 # An unsubscribed person stays unsubscribed after a new subscribe, until the confirm.
 newsletter_comeback() {
   local before; before=$(news_mail ana.news@example.com count)
-  r=$(subscribe "$(next_ip)" nw "$STAMP")
+  r=$(subscribe "$(next_ip)" nw "$(stamp)")
   check "an unsubscribed address: the same status and body" "$NEW_ANSWER" "$(answer_of "$r")"
   settle
   check "within 10 minutes of the last email: no email" "$before" "$(news_mail ana.news@example.com count)"
   # The last email is older than 10 minutes, and it came before the unsubscribe.
   db "UPDATE newsletter_subscribers SET sent_at_1 = sent_at_1 - 700, token_at = token_at - 700 WHERE mailbox = 'ana.news@example.com'" > /dev/null
-  r=$(subscribe "$(next_ip)" nw "$STAMP" "name=Ana Back")
+  r=$(subscribe "$(next_ip)" nw "$(stamp)" "name=Ana Back")
   check "an unsubscribed address, 10 minutes later: the same status and body" "$NEW_ANSWER" "$(answer_of "$r")"
   local wait_for=$((before + 1)) n
   for _ in $(seq 1 75); do n=$(news_mail ana.news@example.com count); [ "$n" = "$wait_for" ] && break; sleep 0.2; done
@@ -87,7 +88,7 @@ newsletter_comeback() {
 
 # The link of a deleted row (a forget) says what happened and changes nothing.
 newsletter_deleted_row() {
-  subscribe "$(next_ip)" nw "$STAMP" "email=dana.news@example.com" > /dev/null
+  subscribe "$(next_ip)" nw "$(stamp)" "email=dana.news@example.com" > /dev/null
   confirm_inbox dana.news@example.com
   local url; url=$(unsubscribe_url "$(id_of dana.news@example.com)")
   # What sql::forget does: delete every row of the inbox.
