@@ -58,6 +58,6 @@ newsletter_slow_mail() {
   r=$(contact slowcontact "$contact_stamp")
   check "stuck mail provider: the contact form gives 503" 503 "$(status "$r")"
   check "stuck mail provider: the contact page says not confirmed" yes "$(body_has 'We could not confirm that your message was sent.')"
+  stop_slow # first: stop_worker stops the newest process of PIDS
   stop_worker
-  stop_slow
 }
