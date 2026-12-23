@@ -3,15 +3,17 @@
 //!
 //! This is a deliberately concrete reference, not a storage trait or a
 //! production adapter. It runs the statements of `newsletter::sql` on a
-//! real SQLite database the way a Worker runs them on D1: the subscribe is
-//! one statement, the confirm one batch (one transaction, as D1 `batch`
-//! runs it), and other requests run between the units.
+//! real SQLite database the way a Worker runs them on D1: the subscribe and
+//! the read of the confirm page are one statement each, the confirm and
+//! the unsubscribe one batch each (one transaction, as D1 `batch` runs it),
+//! and other requests run between the units.
 
 use newsletter::sql::{
-    self, Confirm, ConfirmDecision, Statement, Subscribe, SubscribeDecision, Value,
+    self, Confirm, ConfirmDecision, ConfirmPage, ConfirmPageDecision, Statement, Subscribe,
+    SubscribeDecision, Unsubscribe, UnsubscribeDecision, Value,
 };
 use sqlx::sqlite::SqliteArguments;
-use sqlx::{Sqlite, SqlitePool};
+use sqlx::{Row, Sqlite, SqlitePool};
 
 /// The storage failed or was unreachable. It carries no address, no digest
 /// and no text of the database engine.
@@ -51,6 +53,28 @@ pub async fn subscribe(pool: &SqlitePool, subscribe: Subscribe<'_>) -> Subscribe
     subscribe.decide(rows)
 }
 
+/// Runs the read of the confirm page (`GET`) and gives its decision. It
+/// writes nothing.
+pub async fn confirm_page(pool: &SqlitePool, page: &ConfirmPage<'_>) -> ConfirmPageDecision {
+    let rows = bound(&page.statement())
+        .fetch_all(pool)
+        .await
+        .and_then(|rows| {
+            rows.iter()
+                .map(|row| Ok((row.try_get(0)?, row.try_get(1)?)))
+                .collect::<Result<Vec<_>, sqlx::Error>>()
+        })
+        .map_err(|_| ());
+    page.decide(rows)
+}
+
+/// Runs the unsubscribe batch as one transaction and gives its decision
+/// from the rows of each statement.
+pub async fn unsubscribe(pool: &SqlitePool, unsubscribe: &Unsubscribe<'_>) -> UnsubscribeDecision {
+    let rows = batch(pool, &unsubscribe.statements()).await;
+    unsubscribe.decide(rows.as_deref().map_err(|_| ()))
+}
+
 /// Runs the confirm batch as one transaction (`BEGIN IMMEDIATE`, as D1
 /// runs a `batch`) and gives its decision from the rows of each statement.
 pub async fn confirm(pool: &SqlitePool, confirm: &Confirm<'_>) -> ConfirmDecision {
@@ -73,8 +97,8 @@ async fn batch(pool: &SqlitePool, statements: &[Statement<'_>]) -> Result<Vec<us
     Ok(rows)
 }
 
-/// Runs a statement that returns no row (unsubscribe, forget, prune) as one
-/// unit; returns the changed rows.
+/// Runs a statement that returns no row (forget, prune) as one unit;
+/// returns the changed rows.
 pub async fn execute(pool: &SqlitePool, statement: &Statement<'_>) -> Result<u64, Unavailable> {
     bound(statement)
         .execute(pool)

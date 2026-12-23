@@ -23,6 +23,11 @@ x-ikarita-format: "1"
 > `<form method="post">` without `action`, and the token never goes into
 > a form field. Other query fields (for example tracking fields that a
 > mail service adds) are ignored; a second `t` makes the link invalid.
+>
+> The reader is tolerant of what a mail service or a copy can do to a
+> link: it percent-decodes the names and the value, removes white space at
+> both ends of the value, and accepts upper-case hexadecimal. The
+> signature itself is compared exactly, in constant time.
 
 ## Entry points and pages
 
@@ -30,9 +35,9 @@ None.
 
 ## Uses
 
-- [module `newsletter::keys`](keys.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:11`](../../../../crates/newsletter/src/link.rs#L11)
-- [module `newsletter::sql`](sql.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:13`](../../../../crates/newsletter/src/link.rs#L13)
-- [module `newsletter::subscription`](subscription.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:12`](../../../../crates/newsletter/src/link.rs#L12)
+- [module `newsletter::keys`](keys.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:16`](../../../../crates/newsletter/src/link.rs#L16)
+- [module `newsletter::sql`](sql.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:18`](../../../../crates/newsletter/src/link.rs#L18)
+- [module `newsletter::subscription`](subscription.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:17`](../../../../crates/newsletter/src/link.rs#L17)
 
 Indirect: 1 more part, through the parts above.
 

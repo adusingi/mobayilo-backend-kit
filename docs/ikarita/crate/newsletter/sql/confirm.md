@@ -26,15 +26,17 @@ None.
 
 ## Used by
 
-None.
+- [module `newsletter::sql::confirm_page`](confirm_page.md) · approximate · `use` line · [`crates/newsletter/src/sql/confirm_page.rs:5`](../../../../../crates/newsletter/src/sql/confirm_page.rs#L5)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
   crate__newsletter__sql__confirm["module confirm"]:::this
+  crate__newsletter__sql__confirm_Upage["module confirm_page"]
   crate__newsletter__subscription["module subscription"]:::outside
   crate__newsletter__sql__confirm -.-> crate__newsletter__subscription
+  crate__newsletter__sql__confirm_Upage -.-> crate__newsletter__sql__confirm
   classDef this stroke-width:3px
   classDef outside stroke-dasharray:4 3
 ```

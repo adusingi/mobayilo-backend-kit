@@ -10,19 +10,22 @@
 //!
 //! The steps:
 //!
-//! 1. [`Subscription::new`] checks the address, the name and the labels;
-//!    [`sql::subscribe`] makes a new confirmation token and ONE guarded
-//!    statement; [`sql::Subscribe::decide`] gives the token only when the
-//!    statement stored it. Show [`SUBSCRIBE_ANSWER`] in every case but a
-//!    storage failure.
+//! 1. [`Subscription::new`] checks the address (its inbox,
+//!    [`Subscription::mailbox`], is the key of the row), a name and the
+//!    source; [`sql::subscribe`] makes a new confirmation token and ONE
+//!    guarded statement; [`sql::Subscribe::decide`] gives the token only
+//!    when the statement stored it. Show [`SUBSCRIBE_ANSWER`] in every case
+//!    but a storage failure, and send the email after the answer.
 //! 2. [`confirmation_email`] writes the email with the link to the confirm
-//!    page. The page (`GET`) changes nothing; its button (`POST`) runs
-//!    [`sql::confirm`], a batch of two statements.
+//!    page. The page (`GET`) reads [`sql::confirm_page`] and changes
+//!    nothing; it shows the name in a field and the consent sentence. Its
+//!    button (`POST`) runs [`sql::confirm`], a batch of two statements,
+//!    with the name and the consent version of that `POST` ([`Consent`]).
 //! 3. [`NewsletterKeys::unsubscribe_url`] and [`unsubscribe_headers`] give
 //!    the link of each newsletter email. [`UnsubscribeLink::read`] checks
-//!    it; only a `POST` gets the statement of [`sql::unsubscribe`].
+//!    it; only a `POST` gets the batch of [`sql::unsubscribe`].
 //! 4. [`sql`] also reads the confirmed subscribers in pages, counts them by
-//!    state, forgets one address, and prunes old pending rows.
+//!    state, forgets one inbox, and prunes old pending rows.
 //!
 //! Keys, tokens, requests and statements have no `Debug` that shows them:
 //!
@@ -32,7 +35,7 @@
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "footer").unwrap();
 //! println!("{:?}", s);
 //! ```
 //!
@@ -43,7 +46,7 @@
 //!
 //! ```compile_fail,E0277
 //! let keys = newsletter::NewsletterKeys::new(&[7; 32]).unwrap();
-//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "v1", "footer").unwrap();
+//! let s = newsletter::Subscription::new("news", "ana@example.com", None, "footer").unwrap();
 //! let decision = newsletter::sql::subscribe(&keys, &s, 1_766_000_000).unwrap().decide(Ok(1));
 //! println!("{:?}", decision);
 //! ```
@@ -79,15 +82,21 @@ mod subscription;
 pub use email::{Branding, Confirmation, ENGLISH, Email, Texts, confirmation_email};
 pub use keys::{ConfirmToken, MASTER_KEY_BYTES, NewsletterKeys};
 pub use link::{
-    ConfirmLink, LIST_UNSUBSCRIBE_POST, MAX_URL_BYTES, TOKEN_FIELD, UnsubscribeHeaders,
-    UnsubscribeLink, unsubscribe_headers,
+    ConfirmLink, LIST_UNSUBSCRIBE_POST, MAX_HEADER_URL_BYTES, MAX_PAGE_URL_BYTES, TOKEN_FIELD,
+    UnsubscribeHeaders, UnsubscribeLink, unsubscribe_headers,
 };
-pub use subscription::{MAX_ADDRESS_BYTES, MAX_LABEL_BYTES, MAX_NAME_CHARS, Subscription};
+pub use subscription::{Consent, MAX_ADDRESS_BYTES, MAX_LABEL_BYTES, MAX_NAME_CHARS, Subscription};
 
 /// The text that the visitor sees after every subscribe whose storage
 /// worked: a new address, a pending one, an unsubscribed one, a confirmed
 /// one, and a refused repeat. A different text would tell a stranger who is
 /// on the list.
+///
+/// The time of the answer must not tell it either: answer first, and send
+/// the confirmation email after the answer (`ctx.wait_until` on a Worker),
+/// so that every subscribe answers after the same work (one statement). A
+/// small difference stays: the statement writes a row in some cases and
+/// not in others, and the storage time of these differs.
 pub const SUBSCRIBE_ANSWER: &str =
     "If this address is not on the list yet, we sent a link to confirm it.";
 
@@ -109,7 +118,8 @@ pub enum Error {
     InvalidPolicy,
     /// The list name is not 1 to [`MAX_LABEL_BYTES`] bytes of `[a-z0-9._-]`.
     InvalidList,
-    /// `mail-delivery` does not accept the address as a recipient.
+    /// `mail-delivery` does not accept the address as a recipient, or its
+    /// local part is empty without the `+tag`.
     InvalidAddress,
     /// The name is longer than [`MAX_NAME_CHARS`] characters or breaks the
     /// rule for display text of `mail-delivery`.

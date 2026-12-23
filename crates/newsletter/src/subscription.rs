@@ -1,5 +1,6 @@
-//! The checked input of one subscribe: the list, the address, the name,
-//! the consent version and the source.
+//! The checked input of one subscribe (the list, the address, a name and
+//! the source) and of one confirm (the name and the consent version that
+//! the person who has the inbox chose).
 
 use crate::Error;
 
@@ -15,8 +16,8 @@ pub const MAX_LABEL_BYTES: usize = 64;
 pub struct Subscription {
     pub(crate) list: String,
     pub(crate) address: String,
+    pub(crate) mailbox: String,
     pub(crate) name: Option<String>,
-    pub(crate) consent: String,
     pub(crate) source: String,
 }
 
@@ -27,37 +28,37 @@ impl Subscription {
     ///   `[a-z0-9._-]`, for example `news`.
     /// - `address`: the address that the visitor typed. It is stored in
     ///   lowercase, and only when `mail-delivery` accepts it as a recipient
-    ///   (a canonical address on a real domain).
+    ///   (a canonical address on a real domain). Its inbox
+    ///   ([`Self::mailbox`]) is the key of the row: every alias of one
+    ///   inbox is one subscriber.
     /// - `name`: optional. White space at both ends is removed; an empty
     ///   name is no name. At most [`MAX_NAME_CHARS`] characters, and the
-    ///   rule for display text of `mail-delivery`.
-    /// - `consent`: the version of the consent text that the visitor saw,
-    ///   for example `2026-12-v1`; `source`: where the form is, for example
-    ///   `footer`. Each 1 to [`MAX_LABEL_BYTES`] bytes of `[A-Za-z0-9._:-]`.
+    ///   rule for display text of `mail-delivery`. It is only a suggestion:
+    ///   the confirm page shows it in a field, and the person who has the
+    ///   inbox decides the name that the row keeps ([`Consent`]).
+    /// - `source`: where the form is, for example `footer`: 1 to
+    ///   [`MAX_LABEL_BYTES`] bytes of `[A-Za-z0-9._:-]`. A **constant of the
+    ///   app** for each form, never a value of the form: a hidden field is
+    ///   visitor input.
     ///
     /// # Errors
     ///
     /// [`Error::InvalidList`], [`Error::InvalidAddress`],
     /// [`Error::InvalidName`] or [`Error::InvalidLabel`]. The error holds no
     /// value.
-    pub fn new(
-        list: &str,
-        address: &str,
-        name: Option<&str>,
-        consent: &str,
-        source: &str,
-    ) -> Result<Self, Error> {
+    pub fn new(list: &str, address: &str, name: Option<&str>, source: &str) -> Result<Self, Error> {
         check_list(list)?;
         let address = check_address(address)?;
+        let mailbox = mailbox(&address)?;
         let name = check_name(name)?;
-        if !label(consent) || !label(source) {
+        if !label(source) {
             return Err(Error::InvalidLabel);
         }
         Ok(Self {
             list: list.to_owned(),
             address,
+            mailbox,
             name,
-            consent: consent.to_owned(),
             source: source.to_owned(),
         })
     }
@@ -68,9 +69,52 @@ impl Subscription {
         &self.address
     }
 
+    /// The inbox of the address, the key of the row in a list: the address
+    /// in lowercase without a `+tag`; for `gmail.com` and `googlemail.com`
+    /// also without dots, and as `gmail.com`. For example
+    /// `A.Na+news@GoogleMail.com` is `ana@gmail.com`.
+    pub fn mailbox(&self) -> &str {
+        &self.mailbox
+    }
+
     /// The list name.
     pub fn list(&self) -> &str {
         &self.list
+    }
+}
+
+/// What the person who has the inbox chose on the confirm page: the name
+/// and the version of the consent text that the page showed. The confirm
+/// writes both ([`crate::sql::confirm`]), so a stranger who typed the
+/// address decides neither. Deliberately without `Debug` and `Clone`: it
+/// holds a name.
+pub struct Consent {
+    pub(crate) name: Option<String>,
+    pub(crate) version: String,
+}
+
+impl Consent {
+    /// Checks the fields of the confirm `POST`.
+    ///
+    /// - `name`: the value of the name field of the confirm page, with the
+    ///   rules of [`Subscription::new`]; empty is no name.
+    /// - `version`: the version of the consent text that the confirm page
+    ///   showed, for example `2026-12-v1`: a constant of the app, never a
+    ///   form value. 1 to [`MAX_LABEL_BYTES`] bytes of `[A-Za-z0-9._:-]`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidName`] or [`Error::InvalidLabel`]. The error holds no
+    /// value.
+    pub fn new(name: Option<&str>, version: &str) -> Result<Self, Error> {
+        let name = check_name(name)?;
+        if !label(version) {
+            return Err(Error::InvalidLabel);
+        }
+        Ok(Self {
+            name,
+            version: version.to_owned(),
+        })
     }
 }
 
@@ -98,6 +142,27 @@ pub(crate) fn check_address(address: &str) -> Result<String, Error> {
         Ok(_) => Ok(lower),
         Err(_) => Err(Error::InvalidAddress),
     }
+}
+
+/// The inbox of a checked lowercase `address` (see
+/// [`Subscription::mailbox`]).
+///
+/// # Errors
+///
+/// [`Error::InvalidAddress`] when the local part is empty after the removal
+/// of the `+tag`, for example `+news@example.com`.
+pub(crate) fn mailbox(address: &str) -> Result<String, Error> {
+    let (local, domain) = address.rsplit_once('@').ok_or(Error::InvalidAddress)?;
+    let local = local.split_once('+').map_or(local, |(base, _)| base);
+    let (local, domain) = if domain == "gmail.com" || domain == "googlemail.com" {
+        (local.replace('.', ""), "gmail.com")
+    } else {
+        (local.to_owned(), domain)
+    };
+    if local.is_empty() {
+        return Err(Error::InvalidAddress);
+    }
+    Ok(format!("{local}@{domain}"))
 }
 
 fn check_name(name: Option<&str>) -> Result<Option<String>, Error> {

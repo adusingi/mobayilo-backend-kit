@@ -106,7 +106,7 @@ async fn an_old_confirmation_link_after_an_unsubscribe_never_subscribes_again() 
     let (id, _, _) = row(pool, "ana@example.com").await.unwrap();
     assert_eq!(
         unsubscribe_post(pool, &unsubscribe_query(id), NOW + 2).await,
-        1
+        UnsubscribeDecision::Unsubscribed
     );
     assert_eq!(
         confirm_post(pool, &token, NOW + 3).await,
@@ -135,7 +135,7 @@ async fn unsubscribe_while_pending_kills_the_confirmation_link() {
     let (id, _, _) = row(pool, "ana@example.com").await.unwrap();
     assert_eq!(
         unsubscribe_post(pool, &unsubscribe_query(id), NOW + 1).await,
-        1
+        UnsubscribeDecision::Unsubscribed
     );
     assert_eq!(
         confirm_post(pool, &token, NOW + 2).await,
@@ -164,12 +164,23 @@ async fn an_unsubscribed_person_is_confirmed_again_only_by_a_new_confirmation() 
     let second = sign_up(pool, "ana@example.com", Some("Ana"), NOW + 600)
         .await
         .unwrap();
-    assert_eq!(row(pool, "ana@example.com").await.unwrap().1, "pending");
+    // The new email changes no state: the row stays unsubscribed.
     assert_eq!(
-        confirm_post(pool, &second, NOW + 601).await,
+        row(pool, "ana@example.com").await.unwrap().1,
+        "unsubscribed"
+    );
+    let consent = Consent::new(Some("Ana"), "2026-12-v1").unwrap();
+    assert_eq!(
+        confirm_as(pool, &second, &consent, NOW + 601).await,
         ConfirmDecision::Confirmed
     );
     let (same_id, state, name) = row(pool, "ana@example.com").await.unwrap();
+    let cleared: Option<i64> =
+        sqlx::query_scalar("SELECT unsubscribed_at FROM newsletter_subscribers")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(cleared, None, "the confirm clears the unsubscribe time");
     assert_eq!(
         (same_id, state.as_str(), name.as_deref()),
         (id, "confirmed", Some("Ana"))
@@ -184,9 +195,15 @@ async fn a_repeated_unsubscribe_is_a_success_and_writes_nothing() {
     confirm_post(pool, &token, NOW + 1).await;
     let (id, _, _) = row(pool, "ana@example.com").await.unwrap();
     let query = unsubscribe_query(id);
-    assert_eq!(unsubscribe_post(pool, &query, NOW + 2).await, 1);
+    assert_eq!(
+        unsubscribe_post(pool, &query, NOW + 2).await,
+        UnsubscribeDecision::Unsubscribed
+    );
     let (before, writes) = (snapshot(pool).await, changes(pool).await);
-    assert_eq!(unsubscribe_post(pool, &query, NOW + 3).await, 0);
+    assert_eq!(
+        unsubscribe_post(pool, &query, NOW + 3).await,
+        UnsubscribeDecision::AlreadyUnsubscribed
+    );
     assert_eq!(
         (snapshot(pool).await, changes(pool).await),
         (before, writes)

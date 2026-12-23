@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module newsletter::sql::unsubscribe"
-description: "The unsubscribe statement."
+description: "The unsubscribe batch, and the reader of its results."
 x-ikarita-format: "1"
 ---
 
@@ -14,7 +14,7 @@ x-ikarita-format: "1"
 
 ## What it does
 
-> The unsubscribe statement.
+> The unsubscribe batch, and the reader of its results.
 
 ## Entry points and pages
 
