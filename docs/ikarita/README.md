@@ -28,7 +28,7 @@ ikarita writes the files in this folder from the code, at each commit. Do not ed
 ## Languages that the map cannot read
 
 - Python: 4 files
-- Shell: 3 files
+- Shell: 6 files
 
 ## Descriptions
 

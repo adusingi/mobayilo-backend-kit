@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end test of the Worker under `wrangler dev` (local mode, no
 # Cloudflare login): code flow, link flow, five wrong codes, sign-out,
-# sign-out everywhere, the contact form and each of its layers, and mail
-# that is not configured.
+# sign-out everywhere, the contact form and each of its layers, the
+# newsletter (scripts/e2e-newsletter.sh), and mail that is not configured.
+# The helpers are in scripts/e2e-lib.sh.
 #
 # Needs: node/npm (`npm install` done), worker-build, curl, python3, openssl
 # and Mailpit (https://mailpit.axllent.org). Every file it writes is under
@@ -19,109 +20,8 @@ source scripts/serve.sh
 mkdir -p "$WORK/jars"
 TIMES="$WORK/times.tsv"
 : > "$TIMES"
-
-PASS=0
-check() { # $1 = name, $2 = expected, $3 = actual
-  if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); echo "ok   $1"; else echo "FAIL $1: expected '$2', got '$3'"; exit 1; fi
-}
-
-# request JAR METHOD PATH [curl args...]: prints "<status> <location>", body in $WORK/body,
-# headers in $WORK/headers
-request() {
-  local jar="$WORK/jars/$1" method="$2" path="$3"; shift 3
-  local out
-  out=$(curl -sk -X "$method" -b "$jar" -c "$jar" -o "$WORK/body" -D "$WORK/headers" \
-    -w '%{http_code} %{redirect_url} %{time_total}' "$@" "$ORIGIN$path")
-  printf '%s\t%s\t%s\n' "$method ${path%%\?*}" "${out##* }" "${out%% *}" >> "$TIMES"
-  echo "${out% *}"
-}
-# post JAR PATH field=value...: a same-origin form POST, fields urlencoded
-post() {
-  local jar="$1" path="$2"; shift 2
-  local args=(-H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin")
-  for field in "$@"; do args+=(--data-urlencode "$field"); done
-  request "$jar" POST "$path" "${args[@]}"
-}
-status() { echo "${1%% *}"; }
-body_has() { grep -qF -- "$1" "$WORK/body" && echo yes || echo no; }
-referrer_policy() { tr -d '\r' < "$WORK/headers" | sed -n 's/^referrer-policy: //Ip'; }
-field() { python3 -I -c 'import re,sys,html; m=re.search(r"name=\"%s\" value=\"([^\"]*)\"" % sys.argv[1], open(sys.argv[2]).read()); print(html.unescape(m.group(1)) if m else "")' "$1" "$WORK/body"; }
-
-# mail TO KIND: the code ("code"), the link ("link"), the sender name ("from-name"), or
-# "link-only" (yes when text and HTML say that the mail has only a link and never name a code)
-# of the newest mail to TO
-mail() {
-  python3 -I - "$MAILPIT" "$1" "$2" <<'PY'
-import json, re, sys, time, urllib.request
-base, to, kind = sys.argv[1:4]
-for _ in range(50):
-    found = json.load(urllib.request.urlopen(f"{base}/api/v1/search?query=to:{to}"))
-    if found.get("messages"):
-        break
-    time.sleep(0.2)
-else:
-    sys.exit("no mail to " + to)
-message = json.load(urllib.request.urlopen(f"{base}/api/v1/message/{found['messages'][0]['ID']}"))
-text = message["Text"]
-if kind == "from-name":
-    sys.exit(print(message["From"]["Name"]))
-if kind == "link-only":
-    only = "This email has only a sign-in link."
-    bodies = [text, message["HTML"]]
-    sys.exit(print("yes" if all(only in b and "code" not in b.lower() for b in bodies) else "no"))
-pattern = r"^(\d{6})$" if kind == "code" else r"(https://\S+/sign-in/link\?id=\S+&token=[0-9a-f]{64})"
-match = re.search(pattern, text, re.M)
-print(match.group(1) if match else "")
-PY
-}
-
-# inbox KIND: about the mails to the contact inbox: "count", or of the newest one
-# "subject", "reply-to" or "text"
-inbox() {
-  python3 -I - "$MAILPIT" "$1" <<'PY'
-import json, sys, time, urllib.request
-base, kind = sys.argv[1:3]
-time.sleep(0.3)
-found = json.load(urllib.request.urlopen(f"{base}/api/v1/search?query=to:inbox@example.com"))
-messages = found.get("messages") or []
-if kind == "count":
-    sys.exit(print(len(messages)))
-message = json.load(urllib.request.urlopen(f"{base}/api/v1/message/{messages[0]['ID']}"))
-if kind == "subject":
-    print(message["Subject"])
-elif kind == "reply-to":
-    print(" ".join(a["Address"] for a in message["ReplyTo"]))
-else:
-    print(message["Text"])
-PY
-}
-# next_ip: a new client address for each call (a counter file, so it works in the
-# subshells of $(...)); the minute limit of the contact form counts per client.
-next_ip() {
-  local n=$(( $(cat "$WORK/ipn" 2>/dev/null || echo 0) + 1 ))
-  echo "$n" > "$WORK/ipn"
-  echo "198.18.$n.7"
-}
-# contact_from IP JAR STAMP [field=value...]: a same-origin POST of the contact form
-# from client IP; the default fields are valid, and a later field=value of the same
-# name replaces one.
-contact_from() {
-  local ip="$1" jar="$2" stamp="$3"; shift 3
-  local -a fields=("name=Ana Example" "email=Visitor@Example.com" \
-    "message=Hello from the end-to-end test of the contact form.")
-  for extra in "$@"; do
-    local key="${extra%%=*}" kept=()
-    for f in "${fields[@]}"; do [ "${f%%=*}" = "$key" ] || kept+=("$f"); done
-    fields=("${kept[@]}" "$extra")
-  done
-  local args=(-H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" -H "CF-Connecting-IP: $ip" \
-    --data-urlencode "form_stamp=$stamp")
-  for field in "${fields[@]}"; do args+=(--data-urlencode "$field"); done
-  request "$jar" POST /contact "${args[@]}"
-}
-# contact JAR STAMP [field=value...]: contact_from a new client address.
-contact() { contact_from "$(next_ip)" "$@"; }
-retry_after() { tr -d '\r' < "$WORK/headers" | sed -n 's/^retry-after: //Ip'; }
+source scripts/e2e-lib.sh
+source scripts/e2e-newsletter.sh
 
 # --- start Mailpit and the Worker -------------------------------------------
 start_mailpit
@@ -219,94 +119,18 @@ check "fourth email has no code" "" "$(mail reader.all@example.com code)"
 check "fourth email carries the link" yes "$([ -n "$(mail reader.all@example.com link)" ] && echo yes || echo no)"
 check "fourth email is the link-only email" yes "$(mail reader.all@example.com link-only)"
 
-# --- 5c. the contact form and its layers -----------------------------------------------
-r=$(request c GET /contact)
-check "contact page opens" 200 "$(status "$r")"
-check "contact page has a label for the message" yes "$(body_has '<label class="contact-label" for="contact-message">')"
-check "contact page hides the trap" yes "$(body_has '<div class="contact-trap" hidden>')"
-check "contact page has no script" no "$(body_has '<script')"
-stamps=()
-for _ in $(seq 1 18); do request c GET /contact > /dev/null; stamps+=("$(field form_stamp)"); done
-r=$(contact c "${stamps[0]}")
-check "a send faster than 3 s is not sent yet" 422 "$(status "$r")"
-check "too fast: the page says so" yes "$(body_has 'Your message is not sent yet')"
-check "too fast: the values stay" yes "$(body_has 'value="Ana Example"')"
-check "too fast: nothing in the inbox" 0 "$(inbox count)"
-sleep 3
-r=$(contact c "${stamps[0]}")
-check "contact form is sent" 200 "$(status "$r")"
-check "the page says sent" yes "$(body_has 'Your message was sent')"
-check "one mail in the inbox" 1 "$(inbox count)"
-check "subject names the visitor" "Contact form: Ana Example" "$(inbox subject)"
-check "reply-to is the visitor in lowercase" visitor@example.com "$(inbox reply-to)"
-r=$(contact c "${stamps[0]}")
-check "a second send of one stamp is refused" 409 "$(status "$r")"
-check "the page says already sent" yes "$(body_has 'already sent once, so it was not sent again')"
-check "still one mail" 1 "$(inbox count)"
-r=$(request c POST /contact -H "Origin: https://attacker.example.com" -H "Sec-Fetch-Site: cross-site" \
-  --data-urlencode "form_stamp=${stamps[1]}" --data-urlencode "name=Ana Example" \
-  --data-urlencode "email=visitor@example.com" --data-urlencode "message=Hello from another site.")
-check "cross-site contact POST is refused" 403 "$(status "$r")"
-check "cross-site: the page says not sent" yes "$(body_has 'Your message was not sent')"
-r=$(contact c "${stamps[2]}" "extra_details=https://spam.example")
-check "a filled trap is refused" 400 "$(status "$r")"
-check "trap: the page says not sent" yes "$(body_has 'Your message was not sent. Check it, then send it again.')"
-check "trap: the values stay" yes "$(body_has 'value="Ana Example"')"
-check "trap: the trap comes back empty" no "$(body_has 'spam.example')"
-check "trap: the page has a new stamp" no "$([ "$(field form_stamp)" = "${stamps[2]}" ] && echo yes || echo no)"
-check "trap: nothing in the inbox" 1 "$(inbox count)"
-again=$(field form_stamp)
-sleep 3
-r=$(contact c "$again")
-check "trap: the send from the shown page is sent" 200 "$(status "$r")"
-check "trap: one more mail" 2 "$(inbox count)"
-r=$(contact c "${stamps[3]}0" "message=A message after a change of the key.")
-check "a changed stamp is refused" 400 "$(status "$r")"
-check "changed stamp: the values stay" yes "$(body_has 'A message after a change of the key.')"
-check "changed stamp: the page says not sent" yes "$(body_has 'Your message was not sent. Check it')"
-r=$(contact c "${stamps[4]}" "email=not an address")
-check "a wrong address shows the form again" 422 "$(status "$r")"
-check "the wrong field has the focus" yes "$(body_has 'aria-describedby="contact-email-hint contact-email-error" aria-invalid="true" autofocus')"
-check "the typed address stays" yes "$(body_has 'value="not an address"')"
-r=$(contact c "${stamps[5]}" "message=Buy at https://a.example, www.b.example and http://c.example")
-check "three links are refused" 422 "$(status "$r")"
-check "the error says how many links" yes "$(body_has 'Use at most 2 links')"
-r=$(request c POST /contact -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" -H "CF-Connecting-IP: $(next_ip)" \
-  --data-urlencode "form_stamp=${stamps[6]}" --data-urlencode "name=Ana Example" --data-urlencode "name=Bob" \
-  --data-urlencode "email=visitor@example.com" --data-urlencode "message=Hello from the end-to-end test of the contact form.")
-check "a field that comes twice is refused" 400 "$(status "$r")"
-check "nothing sent for the refusals" 2 "$(inbox count)"
-# One client, 198.51.100.23: 5 posts a minute (the binding), 10 sends a day (D1).
-limited() { # $1 = stamp index, $2 = number of the send
-  contact_from 198.51.100.23 c "${stamps[$1]}" "name=Limit $2" "email=limit@example.com" \
-    "message=Message number $2 of one client."
-}
-for n in $(seq 7 11); do
-  check "send $((n - 6)) of one client" 200 "$(status "$(limited "$n" $((n - 6)))")"
-done
-r=$(limited 12 6)
-check "the 6th post of one client in a minute is refused" 429 "$(status "$r")"
-check "minute limit: the page says not sent and why" yes "$(body_has 'Your message was not sent: too many messages came from your connection in the last minute.')"
-check "minute limit: Retry-After" 60 "$(retry_after)"
-check "minute limit: nothing sent" 7 "$(inbox count)"
-sleep 61
-for n in $(seq 12 16); do
-  check "send $((n - 6)) of one client" 200 "$(status "$(limited "$n" $((n - 6)))")"
-done
-sleep 61
-r=$(limited 17 11)
-check "the 11th send of one client in a day is refused" 429 "$(status "$r")"
-check "daily limit: the page says not sent and why" yes "$(body_has 'Your message was not sent: this form has received too many messages in the last 24 hours.')"
-check "daily limit: the values stay" yes "$(body_has 'Message number 11 of one client.')"
-check "twelve mails in the inbox" 12 "$(inbox count)"
-text=$(inbox text)
-check "the message comes last, after the separator" yes "$(python3 -I -c 'import sys; t=sys.argv[1]; s="----- The message (the visitor'"'"'s own text) -----\n"; print("yes" if s in t and t.rstrip().endswith("Message number 10 of one client.") and t.index("Name: Limit 10") < t.index(s) else "no")' "$text")"
+source scripts/e2e-contact.sh
+
+# --- 5d. the newsletter: subscribe, confirm, unsubscribe, one-click, the limits ----
+newsletter_flow
+newsletter_prune_rows
 
 # --- 6. housekeeping (the cron handler) ----------------------------------------------
 check "housekeeping runs" 200 "$(status "$(request cron GET '/__scheduled?cron=17+3+*+*+*')")"
 check "housekeeping ran the handler" yes "$(body_has 'Ran scheduled event')"
 sleep 1
 check "housekeeping batch succeeds" 0 "$(grep -c 'prune:' "$WORK/wrangler-vars.log" || true)"
+newsletter_prune
 
 # --- 7. no mail provider: fail closed -------------------------------------------------
 stop_worker
@@ -318,6 +142,7 @@ check "error page Referrer-Policy" strict-origin "$(referrer_policy)"
 r=$(request n GET /missing)
 check "not-found page Referrer-Policy" strict-origin "$(referrer_policy)"
 check "no mail provider: no pending cookie" no "$(grep -q '__Host-sign-in-pending' "$WORK/jars/n" 2>/dev/null && echo yes || echo no)"
+newsletter_no_mail
 
 # --- 7b. no rate-limit binding: the contact form is closed, and says so -------------
 # The counter failure choice of the minute limit is Refuse. A copy of the config without
@@ -346,6 +171,7 @@ check "no rate-limit binding: the page says try again later" yes "$(body_has 'Yo
 check "no rate-limit binding: nothing sent" "$before" "$(inbox count)"
 sleep 1
 check "no rate-limit binding: one log line" 1 "$(grep -c 'rate limit: no binding RATE_LIMIT_CONTACT' "$WORK/wrangler-vars-nolimit.log" || true)"
+newsletter_no_limit
 
 # --- 8. a database without migration 0002: the send limit fails, loudly -------------
 # Review 20, M1: a Worker of 0.3.0 on the schema of 0.2.0 (migration forgotten, or the
@@ -370,5 +196,6 @@ check "no contact table: the form is not sent" 503 "$(status "$r")"
 check "no contact table: the page says not sent" yes "$(body_has 'Your message was not sent. Try again')"
 sleep 1
 check "no contact table: one log line" 1 "$(grep -c 'contact limit: storage failed' "$WORK/wrangler-vars-0001.log" || true)"
+newsletter_no_table
 
 echo "All $PASS checks passed. Request times: $TIMES"

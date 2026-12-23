@@ -1,8 +1,8 @@
 ---
 type: Guide
 title: "worker-starter"
-description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, a contact form with spam protection, and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
-tags: [rust, cloudflare-workers, d1, auth, mail, example]
+description: A copy-ready Cloudflare Worker in Rust with sign-in by email (6-digit code and link) on D1, a session, one protected page, sign-out, a contact form with spam protection, a newsletter list (subscribe with a confirmation email, unsubscribe with one click), and mail through ZeptoMail or a local Mailpit; with the commands to run it, its end-to-end test and its measurements.
+tags: [rust, cloudflare-workers, d1, auth, mail, newsletter, example]
 ---
 
 # worker-starter
@@ -42,10 +42,34 @@ integration test of the crates and the start for a new product: copy this folder
   `forms::sql::SCHEMA`; the build fails when they differ. The form works without
   JavaScript. Read the risks in the `forms` README: about 20 IPv4 addresses close the
   form for everyone for 24 hours.
+- A newsletter list (`newsletter`, one list `news`). The page `/newsletter` is a form of
+  `forms`: an optional name, the email address and a consent box that is never checked
+  on a new page. Before the body is read, two minute limits of `rate-limit`: 5
+  subscribes per client and 20 per network (the IPv6 /48, or the IPv4 address) in 60
+  seconds, bindings `RATE_LIMIT_NEWSLETTER` and `RATE_LIMIT_NEWSLETTER_NETWORK`; a counter
+  failure closes the form with 503. Then the stamp and the trap of `forms`, the
+  subscribe (one guarded D1 statement: at most one confirmation email for one address in
+  10 minutes and 3 in 24 hours), and the confirmation email through `mail-delivery`. The
+  visitor sees the same text in every case but a storage failure ("If this address is
+  not on the list yet, we sent a link to confirm it."), so the page never tells who is on
+  the list. A failed email gives the same text and one log line without the address.
+  The link of the email opens `/newsletter/confirm`; the link of each newsletter email
+  opens `/newsletter/unsubscribe`. Each `GET` shows a page with one button and changes
+  nothing (mail scanners open links); only the `POST` of the button acts. The unsubscribe
+  `POST` also takes the one-click `POST` of a mail app (RFC 8058) with `200` and no
+  redirect. Migration 0004 is `newsletter::sql::SCHEMA`; the build fails when they
+  differ. The cron trigger deletes pending rows after 30 days. The starter does not send
+  the newsletter: see "Send the newsletter" below.
 - Server-rendered HTML, no JavaScript framework. The only script is the one that enables
   the button of the link confirm page. Every answer has `Referrer-Policy: strict-origin`
   (header and `<meta>`): with `no-referrer` a browser sends `Origin: null` on a form
-  `POST`, and the same-origin check refuses every form.
+  `POST`, and the same-origin check refuses every form. The pages of the two newsletter
+  links are the exception: their URL holds a token, so they have
+  `Referrer-Policy: no-referrer` (header and `<meta>`) and `X-Robots-Tag: noindex`. Their
+  buttons have their own rules: the confirm `POST` accepts `Origin: null` only with
+  `Sec-Fetch-Site: same-origin` (a header that no page can set), and the unsubscribe
+  `POST` has no same-origin check at all, because the one-click `POST` of a mail app
+  comes from another origin; the signed link alone says who unsubscribes.
 
 ## Files
 
@@ -56,17 +80,21 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/routes/` | One file per step: `issue.rs` (send the email), `code.rs`, `link.rs` (confirm page and its `POST`), `session.rs` (redeem, protected page, sign-out). |
 | `src/routes/contact.rs` | The contact form: its definition, the order of the layers, the pages. |
 | `src/routes/contact_mail.rs` | The email of a contact send, and the build-time check of its size. |
+| `src/routes/newsletter.rs` | The newsletter form: its definition, the limits, the subscribe, the confirmation email. |
+| `src/routes/newsletter_links.rs` | The confirm page and the unsubscribe page, and their `POST`. |
 | `src/limits.rs` | The counter of `rate-limit` over the rate-limit bindings, and the minute limit of the contact form. |
 | `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
 | `src/contact_store.rs` | The D1 adapter for the statements of `forms::sql`. |
+| `src/newsletter_store.rs` | The D1 adapter for the statements of `newsletter::sql`. |
 | `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
-| `src/http.rs`, `src/pages.rs` | Request helpers, security headers, HTML. |
+| `src/http.rs`, `src/pages.rs`, `src/newsletter_pages.rs` | Request helpers, security headers, HTML. |
 | `migrations/0001_passwordless_auth.sql` | `sql::SCHEMA` of 0.2.0 as a D1 migration. |
 | `migrations/0002_passwordless_auth_0_3.sql` | `sql::MIGRATION_0_3`: the network column of the send log. |
 | `migrations/0003_form_sends.sql` | `forms::sql::SCHEMA`: the sends of the contact form. |
+| `migrations/0004_newsletter.sql` | `newsletter::sql::SCHEMA`: the subscribers of the newsletter. |
 | `scripts/serve.sh` | Starts Mailpit and `wrangler dev` for the two tests below. |
-| `scripts/e2e.sh` | The end-to-end test (curl). |
-| `scripts/browser.sh`, `scripts/browser.mjs` | The browser test (Chromium, Playwright). |
+| `scripts/e2e.sh` | The end-to-end test (curl), with `e2e-lib.sh` (helpers), `e2e-contact.sh` and `e2e-newsletter.sh`. |
+| `scripts/browser.sh`, `scripts/browser.mjs`, `scripts/browser-newsletter.mjs` | The browser test (Chromium, Playwright). |
 
 ## Run it locally
 
@@ -152,29 +180,62 @@ error tied to it; the corrected message is sent). It uses the same start-up and 
 **44 of 44 checks passed** in Chromium 161 (Playwright 1.66.1). With `no-referrer` the email
 form `POST` gets 403, because Chromium sends `Origin: null`.
 
+## Send the newsletter
+
+The starter keeps the list; it does not send the newsletter. **Do not send the newsletter
+with ZeptoMail**: its terms forbid newsletters and marketing email (newsletter README).
+Use a service that permits newsletters. For each confirmed person, your app gives that
+service the address, the unsubscribe link and the two headers of one-click unsubscribe:
+
+```rust
+use newsletter::{sql, unsubscribe_headers};
+
+// The confirmed people of the list, in pages by id (at most 1 000 rows a page);
+// for the next page, give the last id of this page instead of 0.
+let page = sql::confirmed_page("news", 0, 500)?; // columns: id, address, name
+// For each row:
+let page_url = format!("{}/newsletter/unsubscribe", config.origin);
+let url = config.newsletter.unsubscribe_url("news", id, &page_url)?;
+let headers = unsubscribe_headers(&url)?;
+// List-Unsubscribe: headers.list_unsubscribe (`<https://…/newsletter/unsubscribe?t=…>`)
+// List-Unsubscribe-Post: headers.list_unsubscribe_post (`List-Unsubscribe=One-Click`)
+// Put `url` in the text of the email too, where people can see it.
+```
+
+The service must sign both headers with DKIM (RFC 8058, section 4). The link works for as
+long as `AUTH_MASTER_KEY` stays the same; the page `/newsletter/unsubscribe` of this
+Worker answers the button of a person and the one-click `POST` of a mail app.
+
 ## Deploy
 
 1. `npx wrangler d1 create worker-starter`; put the id into `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply DB --remote`. A Worker of an earlier version
    that is already deployed: apply the migrations **before** you deploy the new code
-   (0002 is new in 0.3.0, 0003 in 0.4.0); the old Worker keeps working on the migrated
-   database.
+   (0002 is new in 0.3.0, 0003 in 0.4.0, 0004 after 0.4.0); the old Worker keeps
+   working on the migrated database.
 3. Set `APP_ID`, `APP_NAME`, `APP_ORIGIN`, `EMAIL_FROM` (a sender verified in
    ZeptoMail) and `CONTACT_INBOX` (where the contact form sends; without it the form
    sends nothing and says so) in `wrangler.jsonc`. `EMAIL_FROM_NAME` (optional) is the sender name that
    mail clients show.
 4. `npx wrangler secret put AUTH_MASTER_KEY` and
-   `npx wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`.
-5. `npx wrangler deploy`. Do not set `APP_DEPLOYMENT` or `MAILPIT_*` in production: the
+   `npx wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`. Keep `AUTH_MASTER_KEY` the same:
+   a new key breaks the unsubscribe links in the newsletter emails that people already
+   have (newsletter README, "Risks you accept", 1).
+5. The confirmation email of the newsletter goes through ZeptoMail. Its terms do not
+   name this kind of email: ask Zoho before you turn the newsletter page on in
+   production (newsletter README, "The crate does not send the newsletter").
+6. `npx wrangler deploy`. Do not set `APP_DEPLOYMENT` or `MAILPIT_*` in production: the
    Worker is then production, and Mailpit is refused.
-6. The minute limit of the contact form is the `ratelimits` binding in `wrangler.jsonc`
-   (Wrangler 4.36.0 or later); keep it, the form needs it. Put a rate limiting rule per
-   IP (and per IPv6 /48) in front of `POST /sign-in` and `POST /contact` too
+7. The minute limits of the contact form and of the newsletter form are the
+   `ratelimits` bindings in `wrangler.jsonc` (Wrangler 4.36.0 or later); keep them, the
+   forms need them. Put a rate limiting rule per
+   IP (and per IPv6 /48) in front of `POST /sign-in`, `POST /contact` and
+   `POST /newsletter` too
    (passwordless-auth README, risk 4): the binding is approximate and counts per
    Cloudflare location. Workers Logs stay off (`observability`), because a
    log of the full URL holds a working link.
 
-In a copy outside this repository, replace the five `path` dependencies in `Cargo.toml`
+In a copy outside this repository, replace the six `path` dependencies in `Cargo.toml`
 with `{ git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }`.
 
 ## Measurements

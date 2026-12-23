@@ -1,8 +1,11 @@
-// The code flow, the link flow and the contact form of the Worker in Chromium
-// (Playwright); the contact form also with JavaScript off and the keyboard only.
+// The code flow, the link flow, the contact form and the newsletter of the Worker
+// in Chromium (Playwright); the contact form and the newsletter also with
+// JavaScript off and the keyboard only (scripts/browser-newsletter.mjs).
 // Run by scripts/browser.sh, which starts the Worker and Mailpit and sets
-// ORIGIN and MAILPIT. Each check prints one line; the first failure stops.
+// ORIGIN, MAILPIT, MASTER_KEY and D1_STATE. Each check prints one line; the first
+// failure stops.
 import { chromium } from "playwright";
+import { newsletter } from "./browser-newsletter.mjs";
 
 const origin = process.env.ORIGIN;
 const mailpit = process.env.MAILPIT;
@@ -243,6 +246,7 @@ try {
   await contactWithScript(browser);
   await contactTrapFilledByScript(browser);
   await contactKeyboardOnly(browser);
+  await newsletter(browser, { check, mailText, profile, submit, tabOrder, pressEnter }, origin);
   console.log(`All ${passed} browser checks passed (Chromium ${browser.version()}).`);
 } finally {
   await browser.close();
