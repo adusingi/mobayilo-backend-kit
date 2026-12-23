@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- Ticket 25 opened from issue #2: A2A messages at `/a2a` in `agent-surface`. A2A 1.0 has no agreed form to name a skill in a message, and the extension that the project points to is a draft, so the crate declares its own versioned extension.
 - Released: tag `v0.5.0` on `46f4d76` with green CI, and the site for it deployed to `kit.mobayilo.com` from `b8c96d7` (39 views checked live, every external link answers). A new project that takes `newsletter`, `forms` and `rate-limit` by the tag builds and runs. For some minutes after the deploy, a few views still got the old version.
 - Version 0.5.0 prepared, with the yes of the owner: the new crate `newsletter`, a checkbox in `forms`, `check_network` in `rate-limit`, and a time limit in the Worker adapter of the `mail-delivery` README. The other crates have no code change since 0.4.0.
 - Tickets 23 and 24 resolved. Review 24 of `newsletter` by a fresh agent (4 Medium, 5 Low) and its recheck by a second fresh agent (all nine closed; 1 Medium, 6 Low new): corrected with a test for each guard, one Low accepted with its reason. The corrections of the recheck had a check by the CTO session, not by a third agent.
