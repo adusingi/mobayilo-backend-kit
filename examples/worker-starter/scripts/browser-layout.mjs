@@ -1,10 +1,13 @@
-// Checks the layout of the page that is open, at 390 and 1440 pixels wide:
-// nothing is wider than the window, each visible field has a label, and each
-// element that Tab reaches shows a focus ring. It saves one screenshot per width
-// in SCREENS (set by browser.sh), so a person can look at the pages.
+// Checks the layout of the page that is open, at 320, 390 and 1440 pixels wide,
+// each at 100 % and at 200 % text size (the root font size, as a person sets it
+// for large text): nothing is wider than the window, each visible field has a
+// label, and each element that Tab reaches shows a focus ring. It saves one
+// screenshot per width and size in SCREENS (set by browser.sh), so a person can
+// look at the pages. It needs JavaScript on the page (for the text size).
 import { mkdirSync } from "node:fs";
 
-const WIDTHS = [390, 1440];
+const WIDTHS = [320, 390, 1440];
+const TEXT_SIZES = [100, 200];
 
 // The visible elements whose right edge is outside the window, and the page width.
 function overflow() {
@@ -48,16 +51,22 @@ async function withoutRing(page) {
   return missing;
 }
 
-// Checks the open page at each width and saves its screenshots as `<name>-<width>.png`.
+// Checks the open page at each width and text size and saves its screenshots as
+// `<name>-<width>-<size>.png`.
 export async function layout(page, h, name) {
   mkdirSync(process.env.SCREENS, { recursive: true });
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
-    const { scroll, wide } = await page.evaluate(overflow);
-    h.check(`${name} at ${width} px: nothing overflows`, "none", scroll ? `scroll ${wide.join(" ")}` : wide.join(" ") || "none");
-    h.check(`${name} at ${width} px: each field has a label`, "", (await page.evaluate(unlabelled)).join(" "));
-    h.check(`${name} at ${width} px: focus is visible`, "", (await withoutRing(page)).join(" "));
-    await page.screenshot({ path: `${process.env.SCREENS}/${name}-${width}.png`, fullPage: true });
+  for (const size of TEXT_SIZES) {
+    await page.evaluate((percent) => { document.documentElement.style.fontSize = `${percent}%`; }, size);
+    for (const width of WIDTHS) {
+      const at = `${name} at ${width} px, ${size} %`;
+      await page.setViewportSize({ width, height: 900 });
+      const { scroll, wide } = await page.evaluate(overflow);
+      h.check(`${at}: nothing overflows`, "none", scroll ? `scroll ${wide.join(" ")}` : wide.join(" ") || "none");
+      h.check(`${at}: each field has a label`, "", (await page.evaluate(unlabelled)).join(" "));
+      h.check(`${at}: focus is visible`, "", (await withoutRing(page)).join(" "));
+      await page.screenshot({ path: `${process.env.SCREENS}/${name}-${width}-${size}.png`, fullPage: true });
+    }
   }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
   await page.setViewportSize({ width: 1280, height: 720 });
 }

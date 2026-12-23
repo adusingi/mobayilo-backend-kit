@@ -3,7 +3,7 @@ type: Changelog
 title: newsletter changelog
 description: Changes of the newsletter crate, newest first.
 tags: [rust, newsletter, changelog]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T12:21:46+09:00" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-12-23T14:14:31+09:00" }
 ---
 
 # Changelog
@@ -54,6 +54,12 @@ The crate was not released, so these changes have no upgrade note.
   each path on local D1, the complete quotes of ZeptoMail and Gmail, risks 2, 6, 7 and 8,
   and `Referrer-Policy: strict-origin` for the pages of the links (with `no-referrer`, the
   confirm button does not pass a same-origin check in Chromium).
+- README after the recheck of review 24: step 4 and "What the host must do itself" ask
+  for a minute limit and a daily limit (`forms::sql::record`); step 7 tells how to
+  check the version of the consent sentence with a hidden field; risk 6 says at most 5
+  confirmation emails in 30 days and 53 in a year; risks 9 and 10 are new (a few IP
+  addresses can close the form for the day; what the limits do not stop); the rows of
+  the record batch on local D1.
 
 ### Added
 

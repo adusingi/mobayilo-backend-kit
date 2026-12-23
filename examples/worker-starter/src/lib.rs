@@ -6,14 +6,14 @@
 //!
 //! Modules: `config` reads and checks the settings, `routes` holds the
 //! handlers, `store` is the D1 adapter for the statements of
-//! `passwordless_auth::sql`, `contact_store` the one for `forms::sql`,
+//! `passwordless_auth::sql`, `form_store` the one for `forms::sql`,
 //! `newsletter_store` the one for `newsletter::sql`, `limits` the counter of
 //! `rate-limit` over the rate-limit bindings, `mail` renders the email and sends it with
 //! `fetch`, `http` reads requests and builds responses, `pages` and
 //! `newsletter_pages` are the HTML.
 
 mod config;
-mod contact_store;
+mod form_store;
 mod http;
 mod limits;
 mod mail;
@@ -62,10 +62,11 @@ async fn fetch(req: Request, env: Env, worker_ctx: Context) -> worker::Result<Re
 }
 
 /// Housekeeping from the cron trigger: one D1 batch deletes challenges,
-/// sends and sessions that ended more than a day ago, the contact sends
-/// older than 7 days (the longest stamp policy, so no replay comes back),
-/// and the pending newsletter rows older than 30 days (the longest
-/// validity of a confirmation link). Confirmed and unsubscribed rows stay.
+/// sends and sessions that ended more than a day ago, the sends of the
+/// contact and the newsletter forms older than 7 days (the longest stamp
+/// policy, so no replay comes back), and the pending newsletter rows older
+/// than 30 days (the longest validity of a confirmation link). Confirmed
+/// and unsubscribed rows stay.
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let Ok(db) = env.d1("DB") else {
@@ -80,13 +81,13 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     }
     let contact = forms::sql::prune(now())
         .map_err(|e| worker::Error::from(e.to_string()))
-        .and_then(|statement| contact_store::prune(&db, &statement));
+        .and_then(|statement| form_store::prune(&db, &statement));
     let pruned = match contact {
         Ok(prepared) => prepared.run().await.map(|_| ()),
         Err(error) => Err(error),
     };
     if pruned.is_err() {
-        worker::console_error!("prune: contact sends failed");
+        worker::console_error!("prune: form sends failed");
     }
     if newsletter_store::prune(&db, now()).await.is_err() {
         worker::console_error!("prune: newsletter failed");

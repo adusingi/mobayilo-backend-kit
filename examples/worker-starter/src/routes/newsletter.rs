@@ -1,7 +1,8 @@
 //! `GET /newsletter` and `POST /newsletter`: the subscribe form of
 //! `forms` (name, email, the consent box), the minute limits of
-//! `rate-limit` per client and per network, and the subscribe of
-//! `newsletter` (one guarded D1 statement) (newsletter README, "Use it in
+//! `rate-limit` per client and per network, the daily limits of
+//! `forms::sql::record` (one D1 batch), and the subscribe of `newsletter`
+//! (one guarded D1 statement) (newsletter README, "Use it in
 //! a Worker with D1", step 4). The visitor sees
 //! `newsletter::SUBSCRIBE_ANSWER` in every case but a storage failure, and
 //! the confirmation email is built and sent after the answer
@@ -13,7 +14,8 @@ use super::newsletter_mail::send_confirmation;
 use super::{Ctx, now};
 use crate::http::{header, page};
 use crate::limits::{Bindings, NEWSLETTER_MINUTE, NEWSLETTER_NETWORK_MINUTE};
-use crate::{newsletter_pages, newsletter_store};
+use crate::{form_store, newsletter_pages, newsletter_store};
+use forms::sql::{DailyLimits, SendDecision};
 use forms::{Accepted, Entry, Field, Form, Page, Refusal, RequestHeaders, StampPolicy};
 use newsletter::Subscription;
 use newsletter::sql::{self, ConfirmPolicy, SubscribeDecision};
@@ -27,6 +29,17 @@ pub const POLICY: ConfirmPolicy = ConfirmPolicy::DEFAULT;
 /// Where the form is, in the `source` column: a constant, never a form
 /// value.
 const SOURCE: &str = "newsletter-page";
+
+/// The daily limits of the subscribe, in the last 24 hours: 20 for one
+/// client, because a classroom or an office shares one IPv4 address; 40
+/// for one network (the IPv6 /48, or the IPv4 address); 200 in all, which
+/// bounds the confirmation emails and the D1 rows of one day. An app that
+/// expects more subscribes sets higher numbers. Each stamp of the form
+/// counts once: a second `POST` of one page is "already sent".
+const DAILY: DailyLimits = match DailyLimits::new(20, 40, 200) {
+    Ok(limits) => limits,
+    Err(_) => panic!("the daily limits of the newsletter form are not valid"),
+};
 
 /// The newsletter form: one definition for the checks and the HTML. The
 /// box has the sentence of the confirm page; it is required and never
@@ -54,6 +67,10 @@ const REFUSED: &str = "Your request was not saved. Fill in this form, then send 
 const NOT_SAVED: &str = "Your request was not saved. Check it, then send it again.";
 const MINUTE: &str = "Your request was not saved: too many requests came from your connection \
 in the last minute. Wait one minute, then send it again.";
+const ALREADY: &str = "This form was already sent once, so it was not saved again. If you did \
+not see the answer \"Check your email\", send it again with the form below.";
+const LIMIT: &str = "Your request was not saved: this form has received too many requests in \
+the last 24 hours. Try again tomorrow.";
 /// The text of a storage failure (newsletter README, step 4).
 const UNAVAILABLE: &str = "We could not save your request. Try again later.";
 
@@ -142,6 +159,27 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         }
         _ => return render(ctx, 422, Some(INVALID), &entry),
     };
+    // The daily limits, after every check of the input and directly before
+    // the subscribe. The record never sees the state of the address, so its
+    // answer cannot tell who is on the list.
+    let record = forms::sql::record(
+        &config.forms,
+        &accepted,
+        client.as_str(),
+        network.as_str(),
+        DAILY,
+        now(),
+    )
+    .map_err(|e| e.to_string())?;
+    match form_store::record(&ctx.db, &record).await {
+        SendDecision::Send => {}
+        SendDecision::AlreadySent => return render(ctx, 409, Some(ALREADY), &entry),
+        SendDecision::LimitReached => return render(ctx, 429, Some(LIMIT), &entry),
+        SendDecision::Unavailable => {
+            worker::console_error!("newsletter limit: storage failed");
+            return render(ctx, 503, Some(UNAVAILABLE), &entry);
+        }
+    }
     let subscribe = sql::subscribe(&config.newsletter, &subscription, now())
         .map_err(|e| worker::Error::from(e.to_string()))?;
     // The one D1 statement. Everything that depends on its result for this

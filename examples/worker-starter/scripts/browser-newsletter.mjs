@@ -1,5 +1,5 @@
 // The newsletter in Chromium: subscribe, confirm and unsubscribe, once with
-// JavaScript and the mouse (with the layout of each page at 390 and 1440 pixels),
+// JavaScript and the mouse (with the layout of each page at 320, 390 and 1440 pixels),
 // once with JavaScript off and the keyboard only. browser.mjs imports it and gives
 // its helpers; browser.sh sets MASTER_KEY (for the unsubscribe link that an app puts
 // in each newsletter email), D1_STATE (the local D1 of the Worker) and SCREENS.
@@ -41,7 +41,9 @@ async function confirmLink(h, to) {
 async function withScript(browser, h, origin) {
   const address = "browser.news@example.com";
   const { context, page, origins } = await h.profile(browser, "198.18.201.1");
-  await page.goto(`${origin}/contact`); // the page that the newsletter pages must match
+  await page.goto(`${origin}/`); // the start page and the contact page: the same layout rules
+  await layout(page, h, "sign-in");
+  await page.goto(`${origin}/contact`);
   await layout(page, h, "contact-form");
   await page.goto(`${origin}/newsletter`);
   await layout(page, h, "newsletter-form");

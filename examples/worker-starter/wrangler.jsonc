@@ -40,8 +40,8 @@
     { "name": "RATE_LIMIT_NEWSLETTER_NETWORK", "namespace_id": "2103", "simple": { "limit": 20, "period": 60 } }
   ],
 
-  // Housekeeping: delete challenges, sends, sessions and contact sends that
-  // ended, and pending newsletter rows older than 30 days.
+  // Housekeeping: delete challenges, sends, sessions and form sends (contact
+  // and newsletter) that ended, and pending newsletter rows older than 30 days.
   "triggers": { "crons": ["17 3 * * *"] },
 
   // The sign-in link carries its token in the query string. Workers Logs

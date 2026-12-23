@@ -48,20 +48,31 @@ integration test of the crates and the start for a new product: copy this folder
   subscribes per client (`check_client`) and 20 per network (`check_network`: the IPv6
   /48, or the IPv4 address) in 60 seconds, bindings `RATE_LIMIT_NEWSLETTER` and
   `RATE_LIMIT_NEWSLETTER_NETWORK`; a counter failure closes the form with 503. Then the
-  stamp and the trap of `forms`, and the subscribe: one guarded D1 statement, keyed by the
+  stamp and the trap of `forms`; after every check of the input, the daily limits of
+  `forms::sql::record` in one D1 batch (one send per stamp; 20 for one client, because a
+  classroom or an office shares one IPv4 address; 40 for one network; 200 in all, which
+  bounds the emails of one day; an app that expects more sets higher numbers): a stamp
+  sent twice gets 409, a limit 429, a storage failure 503, each with the form again.
+  The record never sees the address, so its answer is the same for every address. Then
+  the subscribe: one guarded D1 statement, keyed by the
   inbox (`ana+news@example.com` and `ana@example.com` are one row), with at most one
   confirmation email for one inbox in 10 minutes and 3 in 24 hours. The page then shows
   the same text in every case but a storage failure ("If this address is not on the
   list yet, we sent a link to confirm it."), and the email is built and sent **after**
   the answer (`ctx.wait_until`), so neither the text nor the time of the answer tells
   who is on the list. A failed email is one log line without the address and the token.
+  Every send of the starter (sign-in, contact, newsletter) stops after 10 seconds for the
+  request and the answer body together (`AbortSignal`), with a log line; the sign-in and
+  the contact page then say that the send is not confirmed.
 - The link of the email opens `/newsletter/confirm`. Its `GET` reads the row once and
   changes nothing (mail scanners open links). It shows the consent sentence (the same
   sentence as the box), a name field filled with the name of the subscribe, and a
   button; only the `POST` of the button writes the name and the consent version, so a
   stranger who typed the address decides neither. The name field is a second small form
-  of `forms` (same origin, trap, a stamp with a minimum age of 0 seconds); its action
-  holds the token that was read and nothing else of the URL. The link of each newsletter
+  of `forms` (same origin, trap, a stamp with a minimum age of 0 seconds, and a hidden
+  field with the version of the consent sentence); its action holds the token that was
+  read and nothing else of the URL. When the hidden version is missing or not the
+  current one, nothing is written, and the page comes again with the current sentence. The link of each newsletter
   email opens `/newsletter/unsubscribe`: a page with one button; its `POST` (one D1
   batch) also takes the one-click `POST` of a mail app (RFC 8058) with `200` and no
   redirect, and it has no same-origin check and no request limit (the signed link alone
@@ -91,7 +102,7 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/routes/newsletter_unsubscribe.rs` | The unsubscribe page and its `POST` (also the one-click `POST`). |
 | `src/limits.rs` | The counter of `rate-limit` over the rate-limit bindings, and the minute limits of the two forms. |
 | `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
-| `src/contact_store.rs` | The D1 adapter for the statements of `forms::sql`. |
+| `src/form_store.rs` | The D1 adapter for the statements of `forms::sql` (the contact form and the daily limits of the newsletter form). |
 | `src/newsletter_store.rs` | The D1 adapter for the statements of `newsletter::sql`. |
 | `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
 | `src/http.rs`, `src/pages.rs`, `src/newsletter_pages.rs` | Request helpers, security headers, HTML. |
@@ -100,8 +111,8 @@ integration test of the crates and the start for a new product: copy this folder
 | `migrations/0003_form_sends.sql` | `forms::sql::SCHEMA`: the sends of the contact form. |
 | `migrations/0004_newsletter.sql` | `newsletter::sql::SCHEMA`: the subscribers of the newsletter. |
 | `scripts/serve.sh` | Starts Mailpit and `wrangler dev` for the two tests below. |
-| `scripts/e2e.sh` | The end-to-end test (curl), with `e2e-lib.sh` (helpers), `e2e-contact.sh`, and for the newsletter `e2e-newsletter-lib.sh`, `e2e-newsletter.sh`, `e2e-newsletter-links.sh`, `e2e-newsletter-fail.sh` and `slow-mail.py` (a slow mail provider). |
-| `scripts/browser.sh`, `scripts/browser.mjs`, `scripts/browser-newsletter.mjs`, `scripts/browser-layout.mjs` | The browser test (Chromium, Playwright), with the layout checks and screenshots at 390 and 1440 pixels. |
+| `scripts/e2e.sh` | The end-to-end test (curl), with `e2e-lib.sh` (helpers), `e2e-contact.sh`, and for the newsletter `e2e-newsletter-lib.sh`, `e2e-newsletter.sh`, `e2e-newsletter-links.sh`, `e2e-newsletter-fail.sh`, `e2e-newsletter-slow.sh` and `slow-mail.py` (a slow mail provider). |
+| `scripts/browser.sh`, `scripts/browser.mjs`, `scripts/browser-newsletter.mjs`, `scripts/browser-layout.mjs` | The browser test (Chromium, Playwright), with the layout checks and screenshots at 320, 390 and 1440 pixels, at 100 % and 200 % text size. |
 
 ## Run it locally
 
@@ -162,31 +173,39 @@ so the test takes about two minutes longer.
 
 The newsletter, on local D1 and Mailpit: the form (the box first and never checked, a
 missing box, a name that an email cannot show, a cross-site `POST`); a subscribe; the
-same subscribe again and by an alias (`+tag`), one email only; the same status and the
+same subscribe again and by an alias (`+tag`), one email only; a new `+tag` address
+gets its email at exactly that address, and the row keeps it; each subscribe has its own
+stamp, and the same stamp twice gets 409 (one row, one email); the same status and the
 same body for a new, a pending, a confirmed and an unsubscribed address; the email has
 only the confirm link. The confirm page: its `GET` asks, shows the typed name and
 changes no row; a link with tracking fields gives a form action with the token only; a
 cross-site `POST` and `Origin: null` are refused; a bad name shows the page again with
-the value and a new stamp; the `POST` at once with a changed name writes the name and the
-consent version; the second `POST` and the `GET` after the confirm say "already on the
+the value and a new stamp; a `POST` with an old or a missing version of the consent
+sentence gets 409, the current sentence, the typed name and a new stamp, and changes no
+row; the `POST` at once with a changed name writes the name and the consent version; the second `POST` and the `GET` after the confirm say "already on the
 list"; a changed and a cut token. The unsubscribe: the `GET` changes nothing, a changed
 signature, the button, and the one-click `POST` from another origin without cookies as
 `multipart/form-data` and as urlencoded, 8 times in a row from one address (no request
 limit). An old confirmation link after an unsubscribe; an unsubscribed person stays
 `unsubscribed` after a new subscribe (no email within 10 minutes of the last one; then
 one email) until the confirm; the link of a deleted row. The minute limits per client
-and per network (`Retry-After: 60`, nothing stored); a failed email (the same answer, a
+and per network (`Retry-After: 60`, nothing stored); the daily limits (the 21st
+subscribe of one client and the 201st of the form get 429 and store nothing: the test
+writes the earlier sends into D1 and does not wait; a failed record batch gets 503,
+stores nothing and sends no email); a failed email (the same answer, a
 log line without the address and the token); a storage failure on each route (the table
 is renamed under the running Worker: 503, never "sent"); the prune of the cron (an old
 pending row goes, confirmed and unsubscribed rows stay); a mail provider that answers
 after 3 seconds (`scripts/slow-mail.py` in front of Mailpit: the answer comes in less
-than 1.5 s, and the email still arrives); no mail provider, no rate-limit binding (a
+than 1.5 s, and the email still arrives) and after 12 seconds (the answer still comes at
+once; the send is stopped after 10 s with its log line; the sign-in and the contact page
+say that the send is not confirmed); no mail provider, no rate-limit binding (a
 valid unsubscribe still works), no table. The email goes out after the answer, so the
 test polls Mailpit (at most 15 s) and never sleeps a fixed time for it. A check that no
 email came first subscribes a new address and waits until its email has arrived, then
 1 s more: the email of each earlier request was sent before it.
 
-Result on 2026-12-23: **255 of 255 checks passed**, with Mailpit v1.31.4
+Result on 2026-12-23: **293 of 293 checks passed**, with Mailpit v1.31.4
 over its HTTP API (not a stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`,
 `E2E_MAILPIT_PORT`, `E2E_SMTP_PORT`, `E2E_SLOW_MAIL_PORT` (see `scripts/serve.sh`). The script stops with a clear message when a
 port is already in use or when Mailpit or the Worker ends before it answers. At the end
@@ -214,11 +233,12 @@ and the mouse (the browser asks for the box itself, a bad name comes back with t
 values, the confirm page in a second profile with the typed name, a changed name, the
 `POST` at once with the real `Origin`, the unsubscribe), and with JavaScript off and the
 keyboard only (Tab order, Space on the box, the confirm page: the name field, then the
-button). Each newsletter page and the contact page are checked at 390 and 1440 pixels:
+button). Each newsletter page, the contact page and the sign-in page are checked at 320,
+390 and 1440 pixels, at 100 % and 200 % text size:
 nothing is wider than the window, each field has a label, each element that Tab reaches
 shows a focus ring; the screenshots are under `.wrangler/browser/screens`. It uses the
 same start-up and ports as `e2e.sh`, under `.wrangler/browser`. CI runs it. Result on
-2026-12-23: **127 of 127 checks passed** in Chromium 161
+2026-12-23: **241 of 241 checks passed** in Chromium 161
 (Playwright 1.66.1). With `no-referrer` the email
 form `POST` gets 403, because Chromium sends `Origin: null`.
 
@@ -309,7 +329,10 @@ limit, the D1 batch and the email module) `build/index_bg.wasm` is 753 210 B raw
 With the newsletter pages (`newsletter`, ticket 24, after the fixes of review 24)
 `build/index_bg.wasm` is 833 889 B raw and 295 793 B gzip -9; the same toolchain builds
 the starter before the newsletter (commit `92d8ff7`) to 755 079 B and 270 256 B
-(+78.8 KB and +25.5 KB; measured locally on 2026-12-23).
+(+78.8 KB and +25.5 KB; measured locally on 2026-12-23). After the corrections of the
+recheck of review 24 (the daily limits of the newsletter form, the time limit of each
+send, the version field of the confirm page) it is 838 461 B raw and 297 738 B gzip -9
+(+4.6 KB and +1.9 KB; measured locally on 2026-12-23).
 
 The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
 comes from its `url` dependency (IDNA and Unicode tables).

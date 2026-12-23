@@ -6,8 +6,9 @@
 # test can (for example `Referrer-Policy: no-referrer`, which makes Chromium
 # send `Origin: null` on a form `POST`).
 #
-# The newsletter pages are also checked at 390 and 1440 pixels (nothing
-# overflows, each field has a label, focus is visible) and saved as screenshots.
+# The sign-in, contact and newsletter pages are also checked at 320, 390 and
+# 1440 pixels, at 100 % and 200 % text size (nothing overflows, each field
+# has a label, focus is visible) and saved as screenshots.
 #
 # Needs: what e2e.sh needs, `npm ci` done, and Chromium for Playwright
 # (`npx playwright install chromium`). Files go under .wrangler/browser.
@@ -27,4 +28,4 @@ echo "Worker on $ORIGIN, Mailpit on $MAILPIT"
 MASTER_KEY=$(sed -n 's/^AUTH_MASTER_KEY=//p' "$WORK/vars")
 ORIGIN="$ORIGIN" MAILPIT="$MAILPIT" MASTER_KEY="$MASTER_KEY" D1_STATE="$WORK/state" \
   SCREENS="$WORK/screens" node scripts/browser.mjs
-echo "Screenshots at 390 and 1440 pixels: $WORK/screens"
+echo "Screenshots at 320, 390 and 1440 pixels, 100 % and 200 % text: $WORK/screens"

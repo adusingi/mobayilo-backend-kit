@@ -131,8 +131,13 @@ its aliases (`sql::forget`).
 3. **Time.** Every `now` is Unix **seconds**: on a Worker
    `let now = (js_sys::Date::now() / 1000.0).floor() as i64;`. Milliseconds are refused.
 4. **Subscribe** (`POST` of your form). Check the origin and read the form with
-   `forms`, and limit requests per client with `rate-limit`. The source is a constant of
-   your app for this form, never a form value. Then:
+   `forms`, and limit requests per client and per network with `rate-limit` (a minute
+   limit). After every check of the input, run `forms::sql::record` for this form as one
+   D1 batch (a daily limit: one send per stamp, and a number per client, per network and
+   for the form in 24 hours). Answer `AlreadySent` and `LimitReached` with the form again,
+   and never run the subscribe after them. The record never sees the address, so its
+   answer is the same for every address. The source is a constant of your app for this
+   form, never a form value. Then:
 
    ```rust
    use newsletter::{SUBSCRIBE_ANSWER, Subscription, sql::{self, SubscribeDecision}};
@@ -191,6 +196,10 @@ its aliases (`sql::forget`).
    already on the list" (`AlreadyConfirmed`), or "This link does not work any more.
    Subscribe again to get a new one." (`LinkDoesNotWork`). `Error::InvalidName` of
    `Consent::new` is a mistake in the field: show the page again with a text that says so.
+   To know that the person read the current sentence, the page can also carry its version
+   in a hidden field: when the field is not the constant, write nothing and show the page
+   again with the current sentence. Compare the field only; give the constant to
+   `Consent::new`.
 8. **Each newsletter email.** `keys.unsubscribe_url("news", id, page_url)?` for each
    person (the `id` column), and `newsletter::unsubscribe_headers(&url)?` for the two
    headers `List-Unsubscribe` and `List-Unsubscribe-Post`. Also put the link in the text
@@ -240,8 +249,9 @@ newsletter service signs the email; check that it signs these two headers.
 ## What the host must do itself
 
 - Read the form with `forms` (the same origin, the trap field, the stamp) and limit
-  subscribes per client and per network with `rate-limit`. The crate limits emails per
-  inbox, not requests per visitor.
+  subscribes per client and per network with `rate-limit` (a minute limit) AND with
+  `forms::sql::record` (a daily limit, step 4). The crate limits emails per inbox, not
+  requests per visitor.
 - Answer the subscribe first and send the confirmation email after the answer.
 - Keep the master key secret and the same. Send the newsletter with a service that
   permits it, only to `sql::confirmed_page` rows, with the link and headers of step 8.
@@ -272,8 +282,9 @@ newsletter service signs the email; check that it signs these two headers.
 5. **A forwarded email can unsubscribe.** The unsubscribe link is in every newsletter
    email; a person who gets a forwarded copy can use it.
 6. **A stranger can send an unsubscribed person a confirmation email.** At most one in
-   7 days, counted from the emails after the unsubscribe: about 4 in 30 days, 52 in a
-   year. The row stays `unsubscribed` and gets nothing else unless the person confirms.
+   7 days, counted from the emails after the unsubscribe: at most 5 in 30 days (days
+   0, 7, 14, 21 and 28), 53 in a year. The row stays `unsubscribed` and gets nothing
+   else unless the person confirms.
 7. **A stranger chooses the suggested name and the `+tag`.** The confirm page shows the
    name that the newest subscribe typed; a person who confirms without reading keeps it.
    The address of the row is the one of the newest email, also its `+tag`.
@@ -282,6 +293,15 @@ newsletter service signs the email; check that it signs these two headers.
 8. **The ids show how busy the form is.** Every subscribe takes an id, also a refused
    one (measured on SQLite and on local D1). A subscriber sees the id in the unsubscribe
    link, so two links show roughly how many subscribes the form got between them.
+9. **A few IP addresses can close the form for the day.** The daily limit of the form
+   counts every send. A person with a few networks can reach it (with the numbers of the
+   starter, 5 networks at 40 sends each), and then nobody can subscribe until the oldest
+   sends are 24 hours old (the same risk as in `forms`).
+   Choose the numbers for your traffic, and watch the log for `LimitReached`.
+10. **The limits do not stop all abuse.** They bound the emails of one day; they do not
+    stop a stranger who sends a subscribe for a new address of a victim now and then,
+    from many networks, below each limit. The limits per inbox (risk 2) bound what one
+    inbox gets.
 
 ## Sizes and rows read
 
@@ -303,6 +323,11 @@ statements and values of the crate, one list with two rows). Remote D1 can diffe
 | unsubscribe of a deleted row, batch | `[0, 0]` | 3 | 0 |
 | forget of one row | 0 | 1 | 1 |
 | count of a list of 2 rows | 2 | 2 | 0 |
+
+The host also runs the daily limits of `forms::sql::record` before the subscribe
+(step 4). On local D1 that batch reads 6 rows and writes 6 for a new stamp on an empty
+table, so one subscribe of a new inbox reads 9 rows and writes 13. Its count of the
+form reads one index entry for each send of the last 24 hours (204 rows at 200 sends).
 
 A refused subscribe writes one row on D1: the table does not change, but the next
 `AUTOINCREMENT` value does, and D1 counts that write (100 000 rows written a day on the

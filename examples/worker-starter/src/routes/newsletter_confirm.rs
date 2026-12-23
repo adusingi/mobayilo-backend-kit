@@ -22,15 +22,22 @@ pub const CONSENT_TEXT: &str = "I want to get the newsletter by email. \
 I can unsubscribe at any time with the link in each newsletter.";
 /// The version of [`CONSENT_TEXT`], written by the confirm.
 const CONSENT_VERSION: &str = "2026-12-v1";
+/// The hidden field with the version of the sentence that the page showed.
+/// Its value is only compared with [`CONSENT_VERSION`]: the version that
+/// the confirm writes is always the constant, never a form value.
+const VERSION_FIELD: &str = "consent_version";
 
 /// The form of the confirm page: one optional name, filled with the name
-/// of the newest subscribe.
+/// of the newest subscribe, and the version of the sentence of the page.
 const CONFIRM: Form = Form::new(
     "newsletter_confirm",
-    &[Field::line("name", "Your name")
-        .chars(1, newsletter::MAX_NAME_CHARS as u32)
-        .autocomplete("name")
-        .hint("We use it in each newsletter. You can change it or leave it empty.")],
+    &[
+        Field::line("name", "Your name")
+            .chars(1, newsletter::MAX_NAME_CHARS as u32)
+            .autocomplete("name")
+            .hint("We use it in each newsletter. You can change it or leave it empty."),
+        Field::hidden(VERSION_FIELD),
+    ],
 );
 
 /// A minimum age of 0 seconds: a person who presses the button at once
@@ -46,6 +53,8 @@ const GONE: &str = "This link does not work any more. Subscribe again to get a n
 const UNAVAILABLE: &str = "We could not confirm your subscription. Try again in a few minutes.";
 const AGAIN: &str = "Your subscription is not confirmed yet. Check the name, then press the \
 button again.";
+const CHANGED: &str = "The text of this page changed after you opened it, so your subscription \
+is not confirmed yet. Read the sentence again, then press the button.";
 const CROSS_SITE: &str = "Your subscription is not confirmed. Open the confirm page, then press \
 the button on that page.";
 
@@ -64,8 +73,29 @@ fn path(link: &ConfirmLink) -> String {
     format!("/newsletter/confirm?t={}", link.as_hex())
 }
 
-/// The confirm page: the consent sentence, the name field with `entry`, a
-/// new stamp, and an optional status text.
+/// A new entry with the name `name` and the current version.
+fn entry_with(name: &str) -> Entry {
+    let mut entry = Entry::new(&CONFIRM);
+    entry.set("name", name);
+    entry.set(VERSION_FIELD, CONSENT_VERSION);
+    entry
+}
+
+/// Whether `version` is the version of the sentence of this Worker.
+fn current(version: Option<&str>) -> bool {
+    version == Some(CONSENT_VERSION)
+}
+
+/// The page again after a `POST` from a page with another sentence (or
+/// without the version): the current sentence, the typed name, a new
+/// stamp. Nothing was written.
+fn changed(ctx: &Ctx, link: &ConfirmLink, name: &str) -> Result<Response> {
+    ask(ctx, link, 409, Some(CHANGED), &entry_with(name))
+}
+
+/// The confirm page: the consent sentence, the name field with `entry`
+/// (its version is the current one), a new stamp, and an optional status
+/// text.
 fn ask(
     ctx: &Ctx,
     link: &ConfirmLink,
@@ -101,11 +131,13 @@ pub async fn get(ctx: &Ctx, req: &Request) -> Result<Response> {
     let read = sql::confirm_page(&ctx.config.newsletter, LIST, &link, POLICY, now())
         .map_err(|e| worker::Error::from(e.to_string()))?;
     match newsletter_store::confirm_page(&ctx.db, &read).await {
-        ConfirmPageDecision::Ask { name } => {
-            let mut entry = Entry::new(&CONFIRM);
-            entry.set("name", name.unwrap_or_default());
-            ask(ctx, &link, 200, None, &entry)
-        }
+        ConfirmPageDecision::Ask { name } => ask(
+            ctx,
+            &link,
+            200,
+            None,
+            &entry_with(&name.unwrap_or_default()),
+        ),
         ConfirmPageDecision::AlreadyConfirmed => {
             notice(ctx, 200, "Subscribed", "You are already on the list.")
         }
@@ -144,8 +176,10 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         Err(_) => return Err("clock is not unix seconds".into()),
     };
     let typed = accepted.values().get("name").unwrap_or("");
-    let mut entry = Entry::new(&CONFIRM);
-    entry.set("name", typed);
+    if !current(accepted.values().get(VERSION_FIELD)) {
+        return changed(ctx, &link, typed);
+    }
+    let entry = entry_with(typed);
     let consent = match Consent::new(Some(typed).filter(|name| !name.is_empty()), CONSENT_VERSION) {
         Ok(consent) => consent,
         Err(newsletter::Error::InvalidName) => {
@@ -187,7 +221,13 @@ fn refused(ctx: &Ctx, link: &ConfirmLink, refusal: Refusal) -> Result<Response> 
         | Refusal::TooOld(entry)
         | Refusal::Invalid(entry)
         | Refusal::Trap(entry)
-        | Refusal::BadStamp(entry) => ask(ctx, link, code, Some(AGAIN), &entry),
+        | Refusal::BadStamp(entry) => {
+            if current(entry.value(VERSION_FIELD)) {
+                ask(ctx, link, code, Some(AGAIN), &entry)
+            } else {
+                changed(ctx, link, entry.value("name").unwrap_or(""))
+            }
+        }
         Refusal::CrossSite | Refusal::TooLarge | Refusal::Malformed => {
             let again = path(link);
             let html = link_notice(

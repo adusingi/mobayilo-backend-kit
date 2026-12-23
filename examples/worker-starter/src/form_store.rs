@@ -1,5 +1,6 @@
 //! The D1 adapter for the statements of `forms::sql`: the record of one
-//! contact send (one D1 batch of two statements) and the prune.
+//! send of the contact form or of the newsletter form (one D1 batch of two
+//! statements, with the daily limits) and the prune.
 
 use forms::sql::{self, Record, SendDecision, Statement, Value};
 use serde::de::IgnoredAny;

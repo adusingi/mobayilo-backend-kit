@@ -4,7 +4,12 @@
 use mail_delivery::{DeliveryOutcome, MAX_RESPONSE_BYTES, MailTransport, Message, UnknownReason};
 use passwordless_email::{Branding, LinkOnly, SignIn};
 use worker::js_sys::Uint8Array;
-use worker::{Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
+use worker::{AbortSignal, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
+
+/// The time limit of one send, for the request and the answer body
+/// together. A send in `wait_until` must end before the 30 seconds that a
+/// Worker has after its answer, so that its log line is written.
+pub const SEND_LIMIT_MS: u32 = 10_000;
 
 /// The accent colour of the email buttons (six hex digits).
 pub const ACCENT: &str = "1f5fbf";
@@ -92,7 +97,10 @@ pub async fn send_message(transport: &MailTransport, message: &Message) -> Deliv
 
 /// The adapter of the mail-delivery README ("Cloudflare Worker"): one
 /// `POST`, no redirect (a redirect must never carry the token elsewhere),
-/// and a bounded answer.
+/// a bounded answer, and a time limit of [`SEND_LIMIT_MS`] for the request
+/// and the body together. A send that the limit stops is
+/// `Unknown(Timeout)`, with one log line: the provider may still have
+/// accepted it.
 async fn send(transport: &MailTransport, message: &Message) -> worker::Result<DeliveryOutcome> {
     let request = transport.prepare(message).map_err(|e| e.to_string())?;
     let headers = Headers::new();
@@ -105,10 +113,20 @@ async fn send(transport: &MailTransport, message: &Message) -> worker::Result<De
         .with_redirect(RequestRedirect::Manual)
         .with_body(Some(Uint8Array::from(request.body()).into()));
     let outgoing = Request::new_with_init(request.endpoint(), &init)?;
-    let Ok(mut response) = Fetch::Request(outgoing).send().await else {
-        return Ok(DeliveryOutcome::Unknown {
-            reason: UnknownReason::Network,
-        });
+    let signal = AbortSignal::from(worker::web_sys::AbortSignal::timeout_with_u32(
+        SEND_LIMIT_MS,
+    ));
+    let stopped = |signal: &AbortSignal| {
+        let reason = if signal.aborted() {
+            worker::console_error!("mail: the send was stopped after {} ms", SEND_LIMIT_MS);
+            UnknownReason::Timeout
+        } else {
+            UnknownReason::Network
+        };
+        Ok(DeliveryOutcome::Unknown { reason })
+    };
+    let Ok(mut response) = Fetch::Request(outgoing).send_with_signal(&signal).await else {
+        return stopped(&signal);
     };
     let length = response
         .headers()
@@ -117,6 +135,8 @@ async fn send(transport: &MailTransport, message: &Message) -> worker::Result<De
     if length.is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
         return Ok(request.classify(response.status_code(), length, &[]));
     }
-    let body = response.bytes().await.unwrap_or_default();
+    let Ok(body) = response.bytes().await else {
+        return stopped(&signal);
+    };
     Ok(request.classify(response.status_code(), length, &body))
 }

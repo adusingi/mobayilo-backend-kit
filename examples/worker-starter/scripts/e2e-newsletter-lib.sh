@@ -11,6 +11,29 @@
 ANSWER="If this address is not on the list yet, we sent a link to confirm it."
 CONSENT="I want to get the newsletter by email. I can unsubscribe at any time with the link in each newsletter."
 LINK_HEADERS="strict-origin noindex no-store strict-origin"
+VERSION="2026-12-v1" # the consent version of the confirm page (CONSENT_VERSION)
+
+# stamps_for N: makes sure that the pool holds at least N stamps of the newsletter form
+# of the running Worker, each at least 3 s old (it makes the missing ones and N + 25
+# more, then waits 3 s once).
+stamps_for() {
+  local pool="$WORK/stamps" have
+  have=0; [ -f "$pool" ] && have=$(wc -l < "$pool")
+  [ "$have" -ge "$1" ] && return
+  for _ in $(seq 1 $(($1 - have + 25))); do
+    curl -sk "$ORIGIN/newsletter" | sed -n 's/.*name="form_stamp" value="\([^"]*\)".*/\1/p'
+  done >> "$pool"
+  sleep 3
+}
+# stamp: one stamp from the pool. Each stamp sends once (the daily limits of
+# forms::sql::record), so every subscribe takes its own.
+stamp() {
+  stamps_for 1
+  head -n 1 "$WORK/stamps"
+  tail -n +2 "$WORK/stamps" > "$WORK/stamps.rest" && mv "$WORK/stamps.rest" "$WORK/stamps"
+}
+# new_stamps: forgets the stamps of the pool (after a start with another key)
+new_stamps() { rm -f "$WORK/stamps"; }
 
 # news_mail TO KIND: "count" of the mails to TO (no wait), or of the newest one (wait
 # at most 15 s) the confirm "link", the "subject", or "links" (each https link of the
@@ -49,7 +72,7 @@ PY
 settle() {
   local n; n=$(( $(cat "$WORK/settle" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$WORK/settle"
   local to="settle$n@example.com"
-  subscribe "$(next_ip)" settle "$STAMP" "email=$to" "name=" > /dev/null
+  subscribe "$(next_ip)" settle "$(stamp)" "email=$to" "name=" > /dev/null
   [ -n "$(news_mail "$to" link)" ] || { echo "FAIL settle: no email to $to in 15 s"; exit 1; }
   sleep 1
 }
@@ -112,15 +135,19 @@ m = re.search(r"<input[^>]*\bname=\"%s\"[^>]*\bvalue=\"([^\"]*)\"" % sys.argv[1]
 print(html.unescape(m.group(1)) if m else "")' "$1" "$WORK/body"
 }
 
-# confirm_post JAR [NAME]: the button of the confirm page in the last body, as a
-# browser sends it on a strict-origin page: the form action, its stamp, and the name
-# field (NAME, or the value that the page filled in).
+# confirm_post JAR [NAME [VERSION]]: the button of the confirm page in the last body,
+# as a browser sends it on a strict-origin page: the form action, its stamp, the name
+# field (NAME, or the value that the page filled in) and the hidden consent version
+# (VERSION, or the value of the page; "-" leaves the field out).
 confirm_post() {
-  local jar="$1" action stamp name
+  local jar="$1" action stamp name version
   action=$(form_action); stamp=$(field form_stamp)
   if [ $# -gt 1 ]; then name="$2"; else name=$(input_value name); fi
-  request "$jar" POST "$action" -H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" \
-    --data-urlencode "form_stamp=$stamp" --data-urlencode "name=$name"
+  if [ $# -gt 2 ]; then version="$3"; else version=$(field consent_version); fi
+  local args=(-H "Origin: $ORIGIN" -H "Sec-Fetch-Site: same-origin" \
+    --data-urlencode "form_stamp=$stamp" --data-urlencode "name=$name")
+  [ "$version" = "-" ] || args+=(--data-urlencode "consent_version=$version")
+  request "$jar" POST "$action" "${args[@]}"
 }
 
 # one_click URL [curl args...]: a POST from a mail client: no cookie, no jar
@@ -139,8 +166,9 @@ link_headers() {
 # answer_of R: the status and a digest of the body of the last answer
 answer_of() { echo "$(status "$1") $(shasum -a 256 < "$WORK/body" | cut -c1-16)"; }
 says_sent() { grep -qiwE 'sent|on its way' "$WORK/body" && echo yes || echo no; }
-# log_has FILE TEXT: polls FILE for at most 10 s; "yes" when TEXT appears
+# log_has FILE TEXT [SECONDS]: polls FILE for at most SECONDS (default 10); "yes" when
+# TEXT appears
 log_has() {
-  for _ in $(seq 1 50); do grep -qF -- "$2" "$1" && { echo yes; return; }; sleep 0.2; done
+  for _ in $(seq 1 $((${3:-10} * 5))); do grep -qF -- "$2" "$1" && { echo yes; return; }; sleep 0.2; done
   echo no
 }
