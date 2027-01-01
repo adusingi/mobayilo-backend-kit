@@ -82,9 +82,9 @@ pub enum CreateMode {
 /// The create of `token` for `principal`, with its `name`, its
 /// `permissions` and `now` as the creation time: a [`Create`] with its
 /// statements, for ONE D1 `batch` (or one SQLite transaction), and the
-/// reader of their results. Read them with [`Create::stored_id`] (it reads result 0 for both modes); show the
-/// token ([`NewToken::reveal`]) only when it gives `Some`. After an unknown
-/// outcome use [`Create::find_new`].
+/// reader of their results. Read them with [`Create::stored_id`] (it reads
+/// result 0 for both modes); show the token ([`NewToken::reveal`]) only when
+/// it gives `Some`. After an unknown outcome use [`Create::find_new`].
 ///
 /// [`CreateMode::AtMost`] gives one statement ([`CREATE_TOKEN`]) and
 /// [`CreateMode::Replace`] two ([`INSERT_REPLACING_TOKEN`],
