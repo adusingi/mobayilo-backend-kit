@@ -9,7 +9,7 @@
 
 use std::fmt::Write;
 
-use crate::binding::{Access, Method, RestInput};
+use crate::binding::{Access, Method};
 use crate::http::MAX_BODY_BYTES;
 use crate::mcp::PROTOCOL_VERSIONS;
 use crate::registry::Registry;
@@ -150,32 +150,23 @@ fn write_tool<B: ?Sized>(
     writeln!(out, "{}\n", tool.description)?;
     let example = tool.example_input();
     let request = example_request(tool, &example);
-    let url = format!("{origin}{}", request.path);
+    let url = format!("{origin}{}", request.target());
     let token = tool.access == Access::Token;
     let auth = token_header(registry, tool);
     let method = match tool.rest.method {
         Method::Get => String::new(),
         m => format!(" -X {}", m.as_str()),
     };
-    let curl = match tool.rest.input {
-        RestInput::JsonBody => {
+    let curl = match &request.body {
+        Some(body) => {
             format!(
                 "curl -s{method} {}{auth} -H {} -d {}",
                 shell_word(&url),
                 shell_word("content-type: application/json"),
-                shell_word(&request.body.to_string())
+                shell_word(&body.to_string())
             )
         }
-        RestInput::Query(_) => {
-            let query: String = form_urlencoded::Serializer::new(String::new())
-                .extend_pairs(request.query)
-                .finish();
-            let sep = if query.is_empty() { "" } else { "?" };
-            format!(
-                "curl -s{method} {}{auth}",
-                shell_word(&format!("{url}{sep}{query}"))
-            )
-        }
+        None => format!("curl -s{method} {}{auth}", shell_word(&url)),
     };
     let access = if token { "needs a token" } else { "public" };
     writeln!(

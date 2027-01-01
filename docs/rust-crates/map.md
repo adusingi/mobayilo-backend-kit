@@ -3,7 +3,7 @@ type: Map
 title: "Map: shared Rust crates"
 description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:20:00+09:00" }
 ---
 
 # Map: shared Rust crates
@@ -57,13 +57,24 @@ Release 0.5.0: tickets 22 to 24, a checkbox in `forms` and the crate `newsletter
 
 Release 0.6.0: ticket 25, A2A messages in `agent-surface`.
 
+Release 0.7.0: one tool registry also gives the command line, and the connections of a Worker exist once.
+
+```
+26 cli-base ── 27 agent-cli ───────────┐
+28 worker-host ────────────────────────┼── 31 review and release
+29 token permissions ── 30 agent-activity ┘
+```
+
+Decision of the owner, 2027-01-01: the kit can have **connection crates** (`worker-host`, `cli-base`,
+`agent-cli`). They do I/O, they are separate, and a logic crate never depends on one.
+
 Later maps or tickets (not opened yet): Worker ports; the optional Google crate; the
 move of the existing projects to `agent-surface`. The first consumer is Inkoranyamuga
 (adusingi/inkoranyamuga#1).
 
 ## Ways of working
 
-- The CTO session plans, writes tickets, reviews every diff, runs the gates and merges. Workers (Opus 5.5, medium effort) do one ticket each.
+- The CTO session plans, writes tickets, reviews every diff, runs the gates and merges. Workers (Opus 5.6, medium effort) do one ticket each.
 - One feature branch per ticket, local commits, no push. Nothing is pushed and no product repository changes without the owner's approval.
 - Sources in software-factory are read-only. Record the source commit and file hashes of everything imported.
 

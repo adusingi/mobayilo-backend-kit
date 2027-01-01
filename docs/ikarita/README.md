@@ -3,7 +3,7 @@ type: Map
 title: "Map of this repository"
 description: "The map of the architecture of this repository, made from its code by ikarita."
 x-ikarita-format: "1"
-x-ikarita-version: "0.1.0-alpha.17"
+x-ikarita-version: "0.1.0-alpha.67"
 ---
 
 # Map of this repository
@@ -12,29 +12,35 @@ ikarita writes the files in this folder from the code, at each commit. Do not ed
 
 ## What the map did not look for
 
+- Python files outside a Python project
+  - [`crates/agent-surface/conformance/check.py`](../../crates/agent-surface/conformance/check.py)
+  - [`site/build.py`](../../site/build.py)
 - Rust code inside macro calls
 - Rust relations through a re-export, a glob import or a method call
-- SQL tables
 - UTCP entry points
+- a static folder that a configuration of the framework moves
 - calls over the network with no fixed address or path in the code
 - calls through a trait
 - entry points of frameworks with no pattern
 - outside services and databases that no package of the catalog names
+- pages that show a content folder through more than 6 steps, or with no line of the map
+- services at an address that the code gives to a function of its own, which sends the request
 - services that the code reaches by an address from configuration or a variable
+- static folders of Rust code in a library other than tower-http, Actix, Rocket, Warp, rust-embed and include_dir
 - tests, examples, benchmarks and build scripts
-- the difference between a read and a write
+- the path of a request through the code
+- the tables of a database, and the code that reads or writes them
 - which Rust code a cfg condition or a feature turns off
 
 ## Languages that the map cannot read
 
-- Python: 5 files
 - Shell: 10 files
 
 ## Descriptions
 
-2 of 153 parts have no description in the code.
+2 of 153 parts have no description.
 
-The description of a part is its doc comment in the code.
+The description of a part is its entry in `docs/ikarita/descriptions/`, else its doc comment in the code.
 
 - [JavaScript file `site/static/site.js`](js-app/site/static/site~2ejs.md) · [`site/static/site.js`](../../site/static/site.js)
 - [folder `site/static`](js-app/site/static.md) · [`site/static/site.js`](../../site/static/site.js)

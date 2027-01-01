@@ -27,7 +27,7 @@ None.
 ## Used by
 
 - [module `agent-surface::a2a`](a2a.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/a2a/answer.rs:13`](../../../../crates/agent-surface/src/a2a/answer.rs#L13)
-- [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-surface/src/rest/mod.rs:20`](../../../../crates/agent-surface/src/rest/mod.rs#L20)
+- [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/rest/mod.rs:21`](../../../../crates/agent-surface/src/rest/mod.rs#L21)
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/tool.rs:14`](../../../../crates/agent-surface/src/tool.rs#L14)
 - [module `agent-surface::views`](views.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/views/openapi.rs:9`](../../../../crates/agent-surface/src/views/openapi.rs#L9)
 

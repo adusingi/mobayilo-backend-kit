@@ -8,6 +8,7 @@ description: Map, tickets, reviews, decisions and log for the shared backend cra
 
 * [Map: shared Rust crates](map.md) - Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 * [Decisions taken for the owner on 2026-12-22](decisions.md) - The design decisions that the CTO session took while the owner was away, with the reason and the effect of each one, confirmed by the owner.
+* [Command line guide](cli-guide.md) - The rules that cli-base and agent-cli follow.
 
 ## Tickets
 
@@ -36,6 +37,12 @@ description: Map, tickets, reviews, decisions and log for the shared backend cra
 * [23 — newsletter: a list with confirmation and unsubscribe](tickets/23-newsletter.md) - A crate for the subscribers of a newsletter — a list in D1 or SQLite, a confirmation by email (double opt-in), and unsubscribe links that work for a mail client and for a person.
 * [24 — newsletter in the starter, and review of tickets 22 and 23](tickets/24-newsletter-starter-review.md) - A newsletter page in the example Worker with every step on D1, an end-to-end test, and an independent review of the checkbox and the newsletter crate.
 * [25 — agent-surface: tools callable by A2A messages](tickets/25-agent-surface-a2a.md) - One more view of the registry, at /a2a — an A2A 1.0 message names a tool and its input, and the answer is a finished task with the result; nothing is stored.
+* [26 — cli-base: what every command line needs](tickets/26-cli-base.md) - A connection crate for command lines - output for people and JSON, errors with a hint, one list of exit codes, the token in the keychain, login, status, doctor, questions, and a description of the program for agents.
+* [27 — agent-cli: the command line of a tool registry](tickets/27-agent-cli.md) - A connection crate that makes one command for each tool of an agent-surface registry, on top of cli-base.
+* [28 — worker-host: the connections of a Worker](tickets/28-worker-host.md) - A connection crate for Cloudflare Workers - D1, the rate-limit binding, requests, responses and mail, once for all logic crates.
+* [29 — api-tokens: permissions on a token](tickets/29-token-permissions.md) - A token can hold a list of permission names of the product, checked before a tool runs, with a migration that gives old tokens no permission.
+* [30 — agent-activity: who did what, and when](tickets/30-agent-activity.md) - A logic crate that keeps a record of the actions of agents in D1 or SQLite, for a page that the owner can read.
+* [31 — Independent review and release 0.7.0](tickets/31-review-v0-7-0.md) - A fresh agent attacks the new crates and the changes, the findings are fixed, and the owner approves the tag.
 
 ## Reviews
 

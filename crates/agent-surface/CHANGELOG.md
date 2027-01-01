@@ -3,10 +3,24 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:10:00+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+Breaking:
+
+- `Interface` has a new variant, `Cli` (`"cli"`): a REST call with the header
+  `X-Agent-Surface: cli`. A `match` without a wildcard arm does not compile until it
+  adds it.
+
+Added (ticket 27):
+
+- `rest::client_request` and `rest::ClientRequest`: the REST request that calls a tool
+  with an input, for a client that has the registry, such as a command line. A path value
+  that is empty, `.` or `..` is refused, because an HTTP client would change the route.
 
 ## 0.6.0 — 2026-12-23
 

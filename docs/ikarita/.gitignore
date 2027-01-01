@@ -1,0 +1,15 @@
+# x-ikarita-format: "1"
+# ikarita writes each file of this folder. Do not edit them by hand.
+# git keeps each page, also when another rule ignores a folder of the same name.
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/crate/
+!/crate/**/
+!/crate/**/*.md
+!/js-app/
+!/js-app/**/
+!/js-app/**/*.md
+!/outside-service/
+!/outside-service/**/
+!/outside-service/**/*.md

@@ -1,5 +1,9 @@
 # Log
 
+## 2027-01-01
+
+- Tickets 26 to 31 opened for 0.7.0, with the yes of the owner to the new kind of crate: connection crates, separate from the logic crates. First change: `rest::client_request` in `agent-surface`, so that a command line uses the request code of the registry and not a copy.
+
 ## 2026-12-23
 
 - Ticket 04 closed (owner): the reviews of sign-in, mail and payments and their corrections were done before `v0.1.0`. No separate acceptance report was written. Every ticket of the map is now resolved.
