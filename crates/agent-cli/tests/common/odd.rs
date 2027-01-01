@@ -74,12 +74,15 @@ const REPLACE: Effects = Effects {
 
 macro_rules! tool {
     ($ty:ident, $name:literal, $effects:expr, $rest:expr, $example:literal, $input:ty) => {
+        tool!($ty, $name, $effects, $rest, $example, $input, Access::Token);
+    };
+    ($ty:ident, $name:literal, $effects:expr, $rest:expr, $example:literal, $input:ty, $access:expr) => {
         pub struct $ty;
         impl Tool<()> for $ty {
             const NAME: &'static str = $name;
             const TITLE: &'static str = $name;
             const DESCRIPTION: &'static str = "A tool for a test.";
-            const ACCESS: Access = Access::Token;
+            const ACCESS: Access = $access;
             const REST: Rest = $rest;
             const EFFECTS: Effects = $effects;
             const TAGS: &'static [&'static str] = &["odd"];
@@ -145,14 +148,24 @@ tool!(
     r#"{"name":"x","owner":"Ana"}"#,
     OwnerInput
 );
+tool!(
+    Wipe,
+    "wipe_note",
+    REPLACE,
+    post("/api/v1/wipe"),
+    r#"{"name":"x"}"#,
+    NameInput,
+    Access::Public
+);
 
-static TOOLS: [ToolDef<()>; 6] = [
+static TOOLS: [ToolDef<()>; 7] = [
     ToolDef::of::<Export>(),
     ToolDef::of::<Label>(),
     ToolDef::of::<Seek>(),
     ToolDef::of::<Set>(),
     ToolDef::of::<Replace>(),
     ToolDef::of::<Give>(),
+    ToolDef::of::<Wipe>(),
 ];
 
 pub static REGISTRY: Registry<()> = Registry::new(super::notes::REGISTRY.service, &TOOLS);

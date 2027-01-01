@@ -252,7 +252,7 @@ fn commands_describes_the_whole_program() {
         ("list", false, false, false),
         ("rename", true, false, true),
         ("sites delete", true, true, true),
-        ("login", true, false, false),
+        ("login", true, true, false),
         ("logout", true, true, false),
         ("doctor", false, false, false),
     ] {

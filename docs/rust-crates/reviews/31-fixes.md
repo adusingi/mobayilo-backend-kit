@@ -1,8 +1,8 @@
 ---
 type: Review
 title: "Fixes of review 31 (0.7.0)"
-description: What was corrected for each finding of review 31 before 0.7.0 — the server side and the command line side — with the commit, the test that fails without the correction, and what stays open.
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:03:37+09:00" }
+description: What was corrected for each finding of review 31 and of its recheck before 0.7.0 — the server side and the command line side — with the commit, the test that fails without the correction, and what stays open.
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:09+09:00" }
 ---
 
 # Fixes of review 31
@@ -100,3 +100,23 @@ The documents (guide, READMEs, changelogs) are in `ee55a46`.
 - The real keychain, fish, PowerShell, Windows, Linux and a real HTTPS server were not run.
 - After a lost answer the hint names the list of all commands, not the one command that shows the record.
 - No other agent has reviewed these corrections.
+
+## After the recheck
+
+The findings are in [recheck 31](31-recheck.md). The CTO session corrected them. Each test was written
+first and failed, except the two of R9: those guards were correct, and each of the two tests failed when
+its guard was undone.
+
+| Finding | Correction | Test that fails without it |
+| --- | --- | --- |
+| R1 — `doctor` can show the whole token | `CliError::safe` masks the name of the permission too | `the_name_of_a_permission_is_text_of_a_server` |
+| R2 — a password in an address without `https://` | The value of `--server` is not repeated when it has an `@` | `a_secret_in_the_command_is_not_repeated` |
+| R3 — a number field can change | A number that would be sent as another number is an error | `a_wrong_value_sends_nothing` |
+| R4 — a hint that does not run after `--` | `--` alone is no flag | `a_value_that_needs_an_equals_sign_gets_it` |
+| R5 — `Allowed` with no token | `Caller::answer` refuses every tool that is not public | `without_its_token_an_allowed_caller_runs_no_tool` |
+| R6 — a 303 after a change | It counts as an answer that can mean "done" | `a_server_that_fails_can_have_made_the_change` |
+| R7 — a token in pieces | "Risks you accept" of `cli-base`, point 9 | — (text) |
+| R8 — `login` overwrites | `login` says `removes` | `commands_describes_the_whole_program` |
+| R9 — two guards with no test | Two tests: a 401 is never "no permission", and a public tool that removes data needs no token | `a_missing_permission_has_its_name`, `a_question_comes_after_the_check_of_the_token` |
+
+No other agent has read these last corrections.

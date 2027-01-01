@@ -217,6 +217,8 @@ the header `X-Agent-Surface: cli`.
    letters are removed too. `--json` has them all.
 8. **The data of a command can hold a token.** When a route of your product gives a new
    token, `Output::print` shows it, because that is the answer.
+9. **A token in pieces is not hidden.** When a server sends a token back with spaces or line
+   breaks in it, the pieces stay in the text of the error. That server already had the token.
 
 ## Build and test
 

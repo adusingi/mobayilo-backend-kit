@@ -37,9 +37,9 @@ pub(crate) struct Answer {
 
 impl Answer {
     /// The server can have made the change, also when the answer is no good:
-    /// it said yes, or it failed on the way.
+    /// it said yes (a 303 too: "see the result there"), or it failed on the way.
     pub(crate) const fn can_be_done(&self) -> bool {
-        matches!(self.status, 200..=299 | 408 | 500..)
+        matches!(self.status, 200..=299 | 303 | 408 | 500..)
     }
 
     /// The data of the envelope, or the error of `server`.

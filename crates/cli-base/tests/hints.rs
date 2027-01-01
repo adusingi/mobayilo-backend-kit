@@ -89,6 +89,8 @@ fn a_value_that_needs_an_equals_sign_gets_it() {
         assert_eq!(hint(args), want, "{args:?}");
     }
     assert_eq!(hint(&["pack", "--on", "maybe"]), "See: files pack --help");
+    // `--` is no flag.
+    assert_eq!(hint(&["pack", "--", "--cod"]), "See: files pack --help");
 }
 
 #[test]
@@ -96,13 +98,22 @@ fn a_secret_in_the_command_is_not_repeated() {
     let command = hint(&["rename", TOKEN, "--titel", "x"]);
     assert!(command.starts_with("Did you mean: files rename"));
     assert!(!command.contains("SECRET"), "{command}");
-    let server = "https://me:PASSWORD@files.example";
-    for args in [
-        &["--server", server, "lst"][..],
-        &["lst", &format!("--server={server}")],
+    for server in [
+        "https://me:PASSWORD@files.example",
+        "me:PASSWORD@files.example",
     ] {
-        assert_eq!(hint(args), "Did you mean: files list");
+        for args in [
+            &["--server", server, "lst"][..],
+            &["lst", &format!("--server={server}")],
+        ] {
+            assert_eq!(hint(args), "Did you mean: files list");
+        }
     }
+    // An `@` in another value is no password.
+    assert_eq!(
+        hint(&["rename", "1", "--titel", "me@files.example"]),
+        "Did you mean: files rename 1 --title me@files.example"
+    );
 }
 
 #[test]

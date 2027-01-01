@@ -34,8 +34,8 @@ of this repository depends on it.
 - **A tool with `destructive` asks first.** `--yes` answers. Without a terminal and without
   `--yes`, nothing is sent. The program checks that there is a token before it asks.
 - **After a lost answer, only a tool with `read_only` or `idempotent` gets the hint "try again".**
-- **A value never changes on the way.** JSON text with a number that is too long, or with the same
-  name two times in one object, is an error. A cursor that was changed when it was read, or that is
+- **A value never changes on the way.** A number with more digits than can be kept, also inside JSON
+  text, and JSON text with the same name two times in one object, are errors. A cursor that was changed when it was read, or that is
   longer than 4,096 bytes, gives no command.
 - **Nothing that the server sends becomes a flag or a second command.** In the command for the
   next page, each value is one shell word. A value with a control character gives no command.

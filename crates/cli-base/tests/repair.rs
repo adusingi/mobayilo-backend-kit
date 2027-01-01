@@ -65,6 +65,12 @@ fn a_missing_permission_has_its_name() {
         assert!(status.stdout.contains("no permission"), "{status:?}");
         assert!(!status.stdout.contains("refused"), "{status:?}");
     }
+    // With a 401 the token itself is bad, whatever the header says.
+    let body = r#"{"success":false,"error":{"code":"unauthorized","message":"Unknown"}}"#;
+    let header = "WWW-Authenticate: Bearer error=\"insufficient_scope\", scope=\"write\"\r\n";
+    let server = Server::new(vec![answer_with(401, header, body)]);
+    let status = run(&fake, &server.address, "files status");
+    assert!(status.stdout.contains("refused"), "{status:?}");
     // Another 403 says nothing about a permission.
     let server = forbidden(r#"Bearer error="invalid_token", scope="write""#);
     let result = run(&fake, &server.address, CHANGE);
@@ -78,9 +84,12 @@ fn the_name_of_a_permission_is_text_of_a_server() {
         let server = forbidden(&format!(
             r#"Bearer error="insufficient_scope", scope="{scope}""#
         ));
-        let result = run(&fake, &server.address, CHANGE);
-        assert!(result.stderr.contains("needs the permission"));
-        assert!(!result.stderr.contains("SECRET"), "{result:?}");
-        assert!(result.stderr.len() < 1000, "{result:?}");
+        for line in [CHANGE, "files doctor", "files doctor --json"] {
+            let result = run(&fake, &server.address, line);
+            let text = format!("{}{}", result.stdout, result.stderr);
+            assert!(text.contains("needs the permission"), "{line}: {text}");
+            assert!(!text.contains("SECRET"), "{line}: {text}");
+            assert!(text.len() < 3000, "{line}: {text}");
+        }
     }
 }

@@ -3,7 +3,7 @@ type: Changelog
 title: cli-base changelog
 description: Changes of the cli-base crate, newest first.
 tags: [rust, cli, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:50:05+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:09+09:00" }
 ---
 
 # Changelog
@@ -35,4 +35,7 @@ Changed before the first release (review 31):
 - An answer that only `--json` can print is `unreadable_answer` (exit 1) and not `network_error`.
 - `login --with-token` asks in a terminal. `doctor` says "unknown" for a token that nobody checked.
 - `Session::require_token`, for the check before a question. `Fake` sets each terminal alone.
+- The name of a missing permission is masked as every other text of a server, also in `doctor`.
+- After a change, a 303 is an answer that can mean "done", so the hint says to look first.
+- `login` says that it can overwrite something: the token that was saved before.
 - Private now: `TokenStore`, `CliError::from_status`, `plain::lines`.

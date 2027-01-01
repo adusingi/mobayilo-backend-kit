@@ -94,8 +94,12 @@ fn count(value: &Value) -> usize {
 }
 
 fn is_kept(number: &str) -> bool {
-    serde_json::from_str::<Number>(number)
-        .is_ok_and(|read| decimal(&read.to_string()) == decimal(number))
+    serde_json::from_str::<Number>(number).is_ok_and(|read| is_same(&read.to_string(), number))
+}
+
+/// Two texts of the same number.
+pub(crate) fn is_same(one: &str, other: &str) -> bool {
+    decimal(one) == decimal(other)
 }
 
 /// The digits without zeros at the ends, and the power of ten: `1.50` and
