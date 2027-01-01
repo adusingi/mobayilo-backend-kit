@@ -132,9 +132,10 @@ impl Output {
     }
 
     /// Prints an error on standard error: two lines, the hint last, or one
-    /// line of JSON with `--json`. A token in it is masked.
+    /// line of JSON with `--json`. Its texts are plain in both forms, a long
+    /// one is cut, and a token in them is masked.
     pub fn error(&self, error: &CliError) {
-        let error = error.clone().masked(self.prefix);
+        let error = error.clone().safe(self.prefix);
         if self.style.json {
             self.message(&plain::json(&json!({ "error": error }).to_string()));
             return;
@@ -144,9 +145,9 @@ impl Output {
         } else {
             "error:"
         };
-        self.message(&format!("{word} {}", plain::line(&error.to_string())));
+        self.message(&format!("{word} {}", error));
         if let Some(hint) = &error.hint {
-            self.message(&plain::line(hint));
+            self.message(hint);
         }
     }
 
@@ -155,7 +156,7 @@ impl Output {
         if !self.style.debug {
             return;
         }
-        let text = token::mask(&plain::line(text), self.prefix);
+        let text = token::safe(text, self.prefix);
         if self.style.json {
             self.message(&plain::json(&json!({ "debug": text }).to_string()));
         } else {

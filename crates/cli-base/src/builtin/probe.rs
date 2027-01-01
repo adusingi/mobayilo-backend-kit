@@ -7,7 +7,7 @@ use crate::client::ApiCall;
 use crate::error::{CliError, Exit};
 use crate::plain;
 use crate::session::Session;
-use crate::token::{Token, mask};
+use crate::token::{Token, safe};
 
 /// The facts of one look at the server.
 pub(super) struct Probe {
@@ -61,7 +61,7 @@ fn reachable(error: Option<&CliError>) -> Result<(), CliError> {
     }
 }
 
-/// What the server says about `token`, with every token in it masked.
+/// What the server says about `token`, as plain text with no token in it.
 pub(super) fn describe_token(
     session: &Session,
     route: &str,
@@ -70,16 +70,16 @@ pub(super) fn describe_token(
     let raw = session.send(&ApiCall::get(route), Some(token))?;
     let value = serde_json::from_str(raw.get())
         .map_err(|e| CliError::network(format!("The answer about the token: {e}")))?;
-    Ok(masked(&value, session.app().token_prefix))
+    Ok(clean(&value, session.app().token_prefix))
 }
 
-fn masked(value: &Value, prefix: &str) -> Value {
+fn clean(value: &Value, prefix: &str) -> Value {
     match value {
-        Value::String(text) => mask(text, prefix).into(),
-        Value::Array(items) => items.iter().map(|v| masked(v, prefix)).collect(),
+        Value::String(text) => safe(text, prefix).into(),
+        Value::Array(items) => items.iter().map(|v| clean(v, prefix)).collect(),
         Value::Object(map) => Value::Object(
             map.iter()
-                .map(|(key, v)| (mask(key, prefix), masked(v, prefix)))
+                .map(|(key, v)| (safe(key, prefix), clean(v, prefix)))
                 .collect::<Map<_, _>>(),
         ),
         other => other.clone(),

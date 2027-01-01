@@ -22,7 +22,8 @@ None.
 
 ## Uses
 
-- [module `cli-base::token`](token.md) · approximate · `use` line · [`crates/cli-base/src/error.rs:5`](../../../../crates/cli-base/src/error.rs#L5)
+- [module `cli-base::plain`](plain.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/error.rs:5`](../../../../crates/cli-base/src/error.rs#L5)
+- [module `cli-base::token`](token.md) · approximate · `use` line · [`crates/cli-base/src/error.rs:6`](../../../../crates/cli-base/src/error.rs#L6)
 
 ## Used by
 

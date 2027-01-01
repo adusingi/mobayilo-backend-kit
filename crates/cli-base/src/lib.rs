@@ -49,7 +49,7 @@ pub use clap;
 pub use client::ApiCall;
 pub use entry::Entry;
 pub use error::{CliError, Exit};
-pub use machine::{Machine, TokenStore};
+pub use machine::Machine;
 pub use output::{Layout, Output, View};
 pub use program::{GLOBAL_FLAGS, Program};
 pub use session::Session;

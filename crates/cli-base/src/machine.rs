@@ -13,7 +13,7 @@ use crate::keychain::Keychain;
 ///
 /// The error of each function says why in its message, and never holds a
 /// token.
-pub trait TokenStore {
+pub(crate) trait TokenStore {
     /// The token for `server`, if there is one.
     ///
     /// # Errors

@@ -130,6 +130,54 @@ fn no_output_shows_the_token() {
     );
 }
 
+/// Without the characters that nobody sees, the token is there in one piece.
+#[test]
+fn a_token_with_invisible_characters_in_it_is_hidden() {
+    for between in [
+        "\u{7}",
+        "\u{1b}",
+        "\u{200b}",
+        "\u{200d}",
+        "\u{fe0f}",
+        "\u{e0041}",
+    ] {
+        let parts: Vec<String> = TOKEN.chars().map(String::from).collect();
+        let hidden = parts.join(between);
+        let info = serde_json::json!({ "name": hidden, hidden.as_str(): [hidden] });
+        let refuses = Server::new(vec![refusal(401, &hidden, &format!("bad {hidden}"))]);
+        let knows = Server::new(vec![good(&info.to_string())]);
+        let fake = Fake::new().variable("FILES_TOKEN", TOKEN);
+        for (line, server) in [
+            ("status", &refuses),
+            ("status", &knows),
+            ("doctor", &refuses),
+            ("rename 1 --title x", &refuses),
+        ] {
+            for more in ["", " --json", " --debug"] {
+                let result = run(&fake, &server.address, &format!("files {line}{more}"));
+                for text in [&result.stdout, &result.stderr] {
+                    let seen = text.replace(between, "");
+                    assert!(!seen.contains("SECRET"), "{between:?} {line}{more}: {text}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_password_in_the_address_of_the_server_is_not_repeated() {
+    for address in [
+        "https://me:PASSWORD@files.example",
+        "https://me:PASSWORD@bad host",
+    ] {
+        let fake = Fake::new().variable("FILES_SERVER", address);
+        let result = run(&fake, "https://files.example.com", "files status");
+        assert_eq!(result.exit, 2, "{result:?}");
+        assert!(result.stderr.contains("FILES_SERVER"), "{result:?}");
+        assert!(!result.stderr.contains("PASSWORD"), "{result:?}");
+    }
+}
+
 #[test]
 fn a_token_in_the_wrong_place_is_not_repeated() {
     let fake = Fake::new();

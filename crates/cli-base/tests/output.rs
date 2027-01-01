@@ -71,7 +71,7 @@ fn errors_of_the_server_are_plain_text_too() {
         assert!(!result.stderr.contains(is_dangerous), "{:?}", result.stderr);
     }
     let result = run(&Fake::new(), &server.address, "files list --json");
-    assert_eq!(json(&result.stderr)["error"]["message"], BAD);
+    assert_eq!(json(&result.stderr)["error"]["message"], "a[31m2Jb c");
 }
 
 #[test]
@@ -167,4 +167,29 @@ fn a_lost_message_is_exit_1() {
     assert_eq!(result.exit, 1);
     assert!(!result.stdout.is_empty(), "the data is there");
     assert_eq!(run(&fake, &server.address, "files list --quiet").exit, 0);
+}
+
+#[test]
+fn a_title_with_emoji_does_not_stop_a_list() {
+    let title = "\u{2764}\u{fe0f}".repeat(20);
+    let server = Server::new(vec![good(&format!(
+        r#"{{"files":[{{"id":"1","title":"{title}","link":"https://f.example/1"}}],"total":1}}"#
+    ))]);
+    let result = run(&Fake::new().terminal(40), &server.address, "files list");
+    assert_eq!(result.exit, 0, "{result:?}");
+    assert!(
+        result.stdout.contains("…  https://f.example/1"),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn a_long_message_of_the_server_is_cut() {
+    let server = Server::new(vec![refusal(400, &"c".repeat(9000), &"m".repeat(9000))]);
+    for line in ["files list", "files list --json"] {
+        let result = run(&Fake::new(), &server.address, line);
+        assert_eq!(result.exit, 5);
+        assert!(result.stderr.len() < 1300, "{}", result.stderr.len());
+        assert!(result.stderr.contains("mmm…"), "{}", result.stderr);
+    }
 }

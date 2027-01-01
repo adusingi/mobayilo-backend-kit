@@ -68,7 +68,7 @@ flowchart TB
 
 ## Inside
 
-This part has 17 parts inside, 1 related part outside and 57 relations.
+This part has 17 parts inside, 1 related part outside and 59 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -82,29 +82,29 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 2
 
+- [module `cli-base::entry`](cli-base/entry.md) · One command: its words, its help, its arguments and its function. · uses 2, used by 2
 - [module `cli-base::program`](cli-base/program.md) · A program: its commands, and one run of it. · uses 9, used by 4
 
 ### Row 3
 
-- [module `cli-base::entry`](cli-base/entry.md) · One command: its words, its help, its arguments and its function. · uses 2, used by 2
+- [module `cli-base::client`](cli-base/client.md) · One HTTP call: a time limit, a size limit, no redirect, and the `success` envelope of the server read. · uses 5, used by 2
 - [module `cli-base::session`](cli-base/session.md) · One run of a program: what the function of a command works with. · uses 8, used by 3
 
 ### Row 4
 
-- [module `cli-base::client`](cli-base/client.md) · One HTTP call: a time limit, a size limit, no redirect, and the `success` envelope of the server read. · uses 5, used by 2
+- [module `cli-base::machine`](cli-base/machine.md) · Everything that a program gets from the computer, in one place, so that a test can give it a computer of its own. · uses 2, used by 6
 - [module `cli-base::output`](cli-base/output.md) · Where data and messages go, and in which form. · uses 5, used by 5
 
 ### Row 5
 
+- [module `cli-base::error`](cli-base/error.md) · The errors of a program and the one list of exit codes. · uses 2, used by 12
 - [module `cli-base::help`](cli-base/help.md) · The text after the list of commands in the help of the program. · uses 2, used by 1
 - [module `cli-base::keychain`](cli-base/keychain.md) · The keychain of the operating system: macOS Keychain, Windows Credential Manager, and the Secret Service on Linux. · uses 2, used by 1
-- [module `cli-base::machine`](cli-base/machine.md) · Everything that a program gets from the computer, in one place, so that a test can give it a computer of its own. · uses 2, used by 6
 - [module `cli-base::server`](cli-base/server.md) · Which server the program calls: the flag, the variable or the default. · uses 2, used by 2
 - [module `cli-base::usage`](cli-base/usage.md) · Errors of the command line: the message of `clap` in our form, with a hint that the person or the agent can use at once. · uses 2, used by 1
 
 ### Row 6
 
 - [module `cli-base::app`](cli-base/app.md) · The plain data of a program. · uses 0, used by 6
-- [module `cli-base::error`](cli-base/error.md) · The errors of a program and the one list of exit codes. · uses 1, used by 12
-- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character and no direction mark, and one line stays one line. · uses 0, used by 5
-- [module `cli-base::token`](cli-base/token.md) · A token: its shape, and the one way to show it. · uses 0, used by 5
+- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character, no direction mark and no invisible character, and one line stays one line. · uses 0, used by 7
+- [module `cli-base::token`](cli-base/token.md) · A token: its shape, and the one way to show it. · uses 1, used by 5

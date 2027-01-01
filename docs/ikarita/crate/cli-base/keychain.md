@@ -26,7 +26,7 @@ None.
 - [module `cli-base::error`](error.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/keychain.rs:6`](../../../../crates/cli-base/src/keychain.rs#L6)
 - [module `cli-base::machine`](machine.md) · approximate · `use` line · [`crates/cli-base/src/keychain.rs:7`](../../../../crates/cli-base/src/keychain.rs#L7)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Used by
 

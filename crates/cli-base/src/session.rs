@@ -135,7 +135,7 @@ impl Session {
     ) -> Result<Box<RawValue>, CliError> {
         Client::new(&self.app, self.server(), &self.machine)?
             .call(call, token, &self.output)
-            .map_err(|e| e.masked(self.app.token_prefix))
+            .map_err(|e| e.safe(self.app.token_prefix))
             .map_err(|e| match e.exit {
                 Exit::Token => e.or_hint(|| self.new_token_hint()),
                 _ => e,
