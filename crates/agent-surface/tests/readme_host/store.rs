@@ -43,8 +43,8 @@ pub struct Store {
 
 impl Store {
     /// Stores `token` for `principal` in `app`, which may do `may`, with the
-    /// statement of
-    /// `sql::create`; `revoked` marks it revoked at once. Returns its id.
+    /// statement of `sql::create`; `revoked` marks it revoked at once.
+    /// Returns its id.
     pub fn insert(
         &self,
         app: &str,
