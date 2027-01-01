@@ -158,3 +158,13 @@ fn a_full_disk_is_an_error_and_a_closed_pipe_is_not() {
         }
     }
 }
+
+#[test]
+fn a_lost_message_is_exit_1() {
+    let server = Server::new(vec![bad_list()]);
+    let fake = Fake::new().message_error(ErrorKind::StorageFull);
+    let result = run(&fake, &server.address, "files list");
+    assert_eq!(result.exit, 1);
+    assert!(!result.stdout.is_empty(), "the data is there");
+    assert_eq!(run(&fake, &server.address, "files list --quiet").exit, 0);
+}

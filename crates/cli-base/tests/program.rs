@@ -37,6 +37,11 @@ fn the_long_help_has_all_that_a_person_needs() {
     }
     let text = run(&Fake::new(), SERVER, "files rename --help").stdout;
     assert!(text.contains("Examples:\n  files rename 1"), "{text}");
+    // The name is the one of the program, also when the file has another one.
+    let other = Fake::new()
+        .run(&program(SERVER), ["/tmp/other", "-h"])
+        .stdout;
+    assert!(other.contains("Usage: files "), "{other}");
     let version = run(&Fake::new(), SERVER, "files -V");
     assert_eq!(version.stdout, "files 1.2.3\n");
 }

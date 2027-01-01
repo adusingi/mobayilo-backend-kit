@@ -153,6 +153,7 @@ impl Program {
     pub(crate) fn clap(&self) -> Command {
         let entries: Vec<&Entry> = self.entries().collect();
         let root = Command::new(self.app.name)
+            .bin_name(self.app.name)
             .version(self.app.version)
             .about(self.app.about)
             .args(global_args(&self.app))

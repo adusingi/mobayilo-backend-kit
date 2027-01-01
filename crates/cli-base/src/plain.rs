@@ -6,7 +6,7 @@
 
 use serde_json::{Map, Value};
 
-/// `v` with [`line`] on every string and every key, so a field that a view
+/// `v` with [`line()`] on every string and every key, so a field that a view
 /// prints tomorrow is covered too. Two keys that become the same keep the
 /// value of the key that needed no change.
 #[must_use]
@@ -57,7 +57,7 @@ pub fn line(text: &str) -> String {
 }
 
 /// `text` for several lines that the program laid out itself (a table, a
-/// summary): as [`line`], but the line feeds and the spacing stay.
+/// summary): as [`line()`], but the line feeds and the spacing stay.
 #[must_use]
 pub fn lines(text: &str) -> String {
     text.chars()

@@ -3,7 +3,7 @@ type: Changelog
 title: cli-base changelog
 description: Changes of the cli-base crate, newest first.
 tags: [rust, cli, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:49:29+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:54:14+09:00" }
 ---
 
 # Changelog

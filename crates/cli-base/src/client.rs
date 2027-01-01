@@ -76,7 +76,7 @@ impl Client {
             .connect_timeout(limits.connect)
             .timeout(limits.total)
             .no_proxy();
-        let http = proxy(builder, server, machine)?
+        let http = proxy(builder, machine)?
             .build()
             .map_err(|e| CliError::local("client_error", reason(&e)))?;
         Ok(Self {
@@ -241,20 +241,16 @@ impl Answer {
     }
 }
 
-/// The proxy of the variables `HTTPS_PROXY` and `NO_PROXY`. Only for https,
-/// where the proxy sees no content: a call to the own computer has none.
-fn proxy(
-    builder: ClientBuilder,
-    server: &str,
-    machine: &Machine,
-) -> Result<ClientBuilder, CliError> {
+/// The proxy of the variables `HTTPS_PROXY` and `NO_PROXY`. It is only for
+/// `https`, where the proxy sees no content; `HTTP_PROXY` is never read.
+fn proxy(builder: ClientBuilder, machine: &Machine) -> Result<ClientBuilder, CliError> {
     let variable = |upper: &str| {
         machine
             .variable(&upper.to_lowercase())
             .or_else(|| machine.variable(upper))
     };
     let address = variable("HTTPS_PROXY").or_else(|| variable("ALL_PROXY"));
-    let (true, Some(address)) = (server.starts_with("https://"), address) else {
+    let Some(address) = address else {
         return Ok(builder);
     };
     let proxy = Proxy::https(address)

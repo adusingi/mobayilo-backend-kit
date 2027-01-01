@@ -33,6 +33,7 @@ pub struct Fake {
     width: Option<usize>,
     hidden: Option<String>,
     write_error: Option<io::ErrorKind>,
+    message_error: Option<io::ErrorKind>,
     limits: Limits,
     tokens: Tokens,
 }
@@ -53,6 +54,7 @@ impl Fake {
             width: None,
             hidden: None,
             write_error: None,
+            message_error: None,
             limits: Limits::DEFAULT,
             tokens: Tokens::default(),
         }
@@ -90,6 +92,13 @@ impl Fake {
     #[must_use]
     pub const fn write_error(mut self, kind: io::ErrorKind) -> Self {
         self.write_error = Some(kind);
+        self
+    }
+
+    /// Every write to standard error fails with this error.
+    #[must_use]
+    pub const fn message_error(mut self, kind: io::ErrorKind) -> Self {
+        self.message_error = Some(kind);
         self
     }
 
@@ -132,7 +141,7 @@ impl Fake {
         program: &Program,
         args: impl IntoIterator<Item = T>,
     ) -> Run {
-        let (stdout, stderr) = (Page::new(self.write_error), Page::new(None));
+        let (stdout, stderr) = (Page::new(self.write_error), Page::new(self.message_error));
         let stream =
             |page: &Page| Stream::new(Box::new(page.clone()), self.width, self.width.is_some());
         let variables = self.variables.clone();

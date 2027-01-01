@@ -151,3 +151,17 @@ fn a_proxy_gets_no_token_and_no_local_call() {
     assert!(proxy.requests()[0].starts_with("CONNECT files.invalid:443"));
     assert!(!proxy.requests()[0].contains(TOKEN));
 }
+
+/// The HTTP client can read the proxy of the process by itself. This test runs
+/// a call again in a process with such a proxy, which does not exist.
+#[test]
+fn the_proxy_of_the_process_is_not_read() {
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "a_call_says_who_calls"])
+        .env("HTTP_PROXY", "http://127.0.0.1:9")
+        .env("http_proxy", "http://127.0.0.1:9")
+        .env("ALL_PROXY", "http://127.0.0.1:9")
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
