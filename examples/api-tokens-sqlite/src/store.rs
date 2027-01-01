@@ -29,6 +29,16 @@ pub async fn initialize(pool: &SqlitePool) -> Result<(), HostError> {
         .map_err(|_| HostError::Unavailable)
 }
 
+/// Gives a database of 0.6.0 the schema of 0.7.0 ([`sql::MIGRATION_0_7`]).
+/// A second run is an error and changes nothing.
+pub async fn migrate_0_7(pool: &SqlitePool) -> Result<(), HostError> {
+    sqlx::raw_sql(sql::MIGRATION_0_7)
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|_| HostError::Unavailable)
+}
+
 /// Runs one statement as one unit and returns its rows.
 pub(crate) async fn rows(
     pool: &SqlitePool,

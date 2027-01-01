@@ -5,7 +5,7 @@ use super::created::Create;
 use super::{Statement, Value};
 use crate::digest::TokenDigest;
 use crate::format::{Hint, NewToken};
-use crate::{Error, check};
+use crate::{Error, Permissions, check};
 
 /// The highest limit of active tokens for one principal.
 pub const MAX_ACTIVE_LIMIT: u32 = 1_000;
@@ -13,29 +13,30 @@ pub const MAX_ACTIVE_LIMIT: u32 = 1_000;
 /// Inserts a new token while the principal has fewer active tokens than the
 /// limit, in one statement: the count is in the `WHERE` of the insert, so
 /// it cannot change between the count and the insert. `?1` app, `?2`
-/// principal, `?3` digest, `?4` hint, `?5` name, `?6` now, `?7` limit.
+/// principal, `?3` digest, `?4` hint, `?5` name, `?6` now, `?7`
+/// permissions, `?8` limit.
 /// Returns `id`; no row: the limit is reached. A second run of the same
 /// batch after an unknown outcome can also give no row (the first run took
 /// the last slot): use [`Create::find_new`].
 pub const CREATE_TOKEN: &str = "INSERT INTO api_tokens \
-(app, principal, digest, hint, name, created_at) \
-SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT count(*) FROM api_tokens \
-WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) < ?7 RETURNING id";
+(app, principal, digest, hint, name, created_at, permissions) \
+SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT count(*) FROM api_tokens \
+WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) < ?8 RETURNING id";
 
 /// Step 1 of [`CreateMode::Replace`]: inserts the new token only while the
 /// newest active token of the principal (the highest id) is the one that
-/// the owner saw, `?7` (0: the owner saw no active token). The check is in
-/// the `WHERE` of the insert. `?1` to `?6` as in [`CREATE_TOKEN`].
+/// the owner saw, `?8` (0: the owner saw no active token). The check is in
+/// the `WHERE` of the insert. `?1` to `?7` as in [`CREATE_TOKEN`].
 /// Returns `id`. No row, for a batch whose outcome is known: the active
 /// tokens changed, nothing was stored and nothing was revoked. No row from a
 /// second run of the same batch (after an error, a timeout or a lost reply)
 /// means "maybe stored, and the older tokens maybe revoked": the first run
-/// may have stored, and then the newest token is no longer `?7`. Use
+/// may have stored, and then the newest token is no longer `?8`. Use
 /// [`Create::find_new`] to know.
 pub const INSERT_REPLACING_TOKEN: &str = "INSERT INTO api_tokens \
-(app, principal, digest, hint, name, created_at) \
-SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT coalesce(max(id), 0) FROM api_tokens \
-WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) = ?7 RETURNING id";
+(app, principal, digest, hint, name, created_at, permissions) \
+SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT coalesce(max(id), 0) FROM api_tokens \
+WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) = ?8 RETURNING id";
 
 /// Step 2 of [`CreateMode::Replace`]: revokes the active tokens of the
 /// principal that are older than the token of step 1 (a lower id), only
@@ -52,7 +53,8 @@ AND app = ?1 AND principal = ?2 AND revoked_at IS NULL)";
 /// stored (in any app, for any principal): then it changes nothing, so a
 /// second run of an import changes nothing. `?1` app, `?2` principal, `?3`
 /// digest, `?4` hint, `?5` name, `?6` the creation time of the other system.
-/// No limit applies. Returns `id` when it inserted.
+/// No limit applies, and the token has no permission. Returns `id` when it
+/// inserted.
 pub const IMPORT_TOKEN: &str = "INSERT INTO api_tokens \
 (app, principal, digest, hint, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
 ON CONFLICT(digest) DO NOTHING RETURNING id";
@@ -77,10 +79,10 @@ pub enum CreateMode {
     },
 }
 
-/// The create of `token` for `principal`, with its `name` and `now` as the
-/// creation time: a [`Create`] with its statements, for ONE D1 `batch` (or
-/// one SQLite transaction), and the reader of their results. Read them
-/// with [`Create::stored_id`] (it reads result 0 for both modes); show the
+/// The create of `token` for `principal`, with its `name`, its
+/// `permissions` and `now` as the creation time: a [`Create`] with its
+/// statements, for ONE D1 `batch` (or one SQLite transaction), and the
+/// reader of their results. Read them with [`Create::stored_id`] (it reads result 0 for both modes); show the
 /// token ([`NewToken::reveal`]) only when it gives `Some`. After an unknown
 /// outcome use [`Create::find_new`].
 ///
@@ -88,17 +90,22 @@ pub enum CreateMode {
 /// [`CreateMode::Replace`] two ([`INSERT_REPLACING_TOKEN`],
 /// [`REVOKE_REPLACED_TOKENS`]).
 ///
-/// Take `principal` from the signed-in session, never from a form field.
+/// Take `principal` from the signed-in session, never from a form field. A
+/// replace copies no permission of the older tokens.
 pub fn create<'a>(
     app: &'a str,
     principal: &'a str,
     token: &'a NewToken,
     name: &'a str,
+    permissions: &'a Permissions,
     mode: CreateMode,
     now: i64,
 ) -> Result<Create<'a>, Error> {
     let row = row(app, principal, &token.digest, &token.hint, name, now)?;
-    let insert = |sql, last: i64| Statement::new(sql, [&row[..], &[Value::Integer(last)]].concat());
+    let insert = |sql, last: i64| {
+        let more = [Value::Text(permissions.as_str()), Value::Integer(last)];
+        Statement::new(sql, [&row[..], &more].concat())
+    };
     let statements = match mode {
         CreateMode::AtMost(limit) if (1..=MAX_ACTIVE_LIMIT).contains(&limit) => {
             vec![insert(CREATE_TOKEN, i64::from(limit))]
@@ -129,6 +136,9 @@ pub fn create<'a>(
 /// An import can leave a principal with more active tokens than the limit
 /// of [`CreateMode::AtMost`]; that limit then refuses new tokens until
 /// some are revoked.
+///
+/// An imported token has no permission. Give it one with
+/// [`super::set_permissions`] and the returned `id`.
 pub fn import<'a>(
     app: &'a str,
     principal: &'a str,

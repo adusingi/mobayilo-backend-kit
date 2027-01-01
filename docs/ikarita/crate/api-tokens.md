@@ -38,6 +38,10 @@ The doc comment:
 > contract for Cloudflare D1 and SQLite is in [`sql`]: the schema, and
 > each statement with its parameters.
 >
+> A token can hold [`Permissions`]: names that the product chooses. The
+> crate stores them and answers [`sql::ActiveToken::allows`]; the host asks
+> before it acts.
+>
 > Secrets and values have no `Debug` and no `Display`, so they cannot
 > reach a log by a format string:
 >
@@ -73,7 +77,8 @@ The doc comment:
 >
 > Modules: `base64url` encodes the random bytes, `format` makes and parses
 > tokens, `digest` holds the stored digest and its constant-time compare,
-> `header` reads the request headers, `check` validates the host's text
+> `header` reads the request headers, `permissions` is the set of names that
+> a token holds, `check` validates the host's text
 > and numbers, [`sql`] is the storage contract.
 
 ## Entry points and pages
@@ -94,7 +99,7 @@ None.
 
 ## Inside
 
-This part has 6 parts inside, 0 related parts outside and 6 relations.
+This part has 7 parts inside, 0 related parts outside and 7 relations.
 
 ```mermaid
 flowchart TB
@@ -104,11 +109,13 @@ flowchart TB
     crate__api_tokens__digest["module digest"]
     crate__api_tokens__format["module format"]
     crate__api_tokens__header["module header"]
+    crate__api_tokens__permissions["module permissions"]
     crate__api_tokens__sql["module sql"]
   end
   crate__api_tokens__format -.-> crate__api_tokens__base64url
   crate__api_tokens__format -.-> crate__api_tokens__digest
   crate__api_tokens__header -.-> crate__api_tokens__digest
+  crate__api_tokens__permissions -.-> crate__api_tokens__check
   crate__api_tokens__sql -.-> crate__api_tokens__check
   crate__api_tokens__sql -.-> crate__api_tokens__digest
   crate__api_tokens__sql -.-> crate__api_tokens__format
@@ -119,11 +126,12 @@ The rows are the rows of the interactive page. A part is above the parts that it
 ### Row 1
 
 - [module `api-tokens::header`](api-tokens/header.md) · Reads the token of a request from `Authorization: Bearer` (RFC 6750, section 2.1) or `X-API-Key`. · uses 1, used by 0
+- [module `api-tokens::permissions`](api-tokens/permissions.md) · The permissions of a token: a checked set of names that the product chooses. · uses 1, used by 0
 - [module `api-tokens::sql`](api-tokens/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 3, used by 0
 
 ### Row 2
 
 - [module `api-tokens::base64url`](api-tokens/base64url.md) · The base64url alphabet of RFC 4648, section 5, without padding. · uses 0, used by 1
-- [module `api-tokens::check`](api-tokens/check.md) · Checks of the text and numbers that the host binds. · uses 0, used by 1
+- [module `api-tokens::check`](api-tokens/check.md) · Checks of the text and numbers that the host binds. · uses 0, used by 2
 - [module `api-tokens::digest`](api-tokens/digest.md) · The stored form of a token: the SHA-256 digest of its full text. · uses 0, used by 3
 - [module `api-tokens::format`](api-tokens/format.md) · The token format: a host prefix and 32 base64url characters. · uses 2, used by 1

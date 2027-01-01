@@ -8,6 +8,7 @@
 mod created;
 mod format;
 mod headers;
+mod permissions;
 mod secrecy;
 mod sql;
 

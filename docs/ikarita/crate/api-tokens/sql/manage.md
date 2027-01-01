@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module api-tokens::sql::manage"
-description: "Statements for the owner of tokens: list and revoke."
+description: "Statements for the owner of tokens: list, change permissions and revoke."
 x-ikarita-format: "1"
 ---
 
@@ -14,7 +14,7 @@ x-ikarita-format: "1"
 
 ## What it does
 
-> Statements for the owner of tokens: list and revoke.
+> Statements for the owner of tokens: list, change permissions and revoke.
 
 ## Entry points and pages
 

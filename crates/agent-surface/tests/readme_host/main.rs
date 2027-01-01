@@ -7,10 +7,11 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod counter;
+mod permissions;
 mod store;
 
 use agent_surface::{Answer, Context, Request};
-use api_tokens::NewToken;
+use api_tokens::{NewToken, Permissions};
 use common::registry::{Catalog, Memory};
 use common::{REGISTRY, block_on, call, json_request};
 use counter::Fake;
@@ -96,8 +97,8 @@ fn tokens() -> Tokens {
     let store = Store::default();
     let active = format.generate().unwrap();
     let revoked = format.generate().unwrap();
-    store.insert(APP, "user-1", &active, false);
-    store.insert(APP, "user-1", &revoked, true);
+    store.insert(APP, "user-1", &active, &Permissions::default(), false);
+    store.insert(APP, "user-1", &revoked, &Permissions::default(), true);
     Tokens {
         format,
         store,

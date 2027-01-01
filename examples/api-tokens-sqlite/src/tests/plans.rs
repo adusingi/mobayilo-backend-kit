@@ -42,7 +42,7 @@ async fn the_replace_uses_the_index_with_a_million_other_rows() {
     let mode = CreateMode::Replace {
         newest_seen: Some(1_000_001),
     };
-    let batch = sql::create(APP, "user-1", &token, "CI", mode, NOW).unwrap();
+    let batch = sql::create(APP, "user-1", &token, "CI", &NONE, mode, NOW).unwrap();
     for statement in batch.statements() {
         let lines = plan(pool, statement).await;
         assert!(lines.iter().any(|line| line.contains("USING")), "{lines:?}");
