@@ -7,6 +7,7 @@ resolver = "3"
 # so a product can copy the folder as it is.
 exclude = ["examples/worker-starter"]
 members = [
+    "crates/agent-activity",
     "crates/agent-cli",
     "crates/agent-surface",
     "crates/api-tokens",
@@ -70,6 +71,7 @@ url = "2.5.9"
 # The same version in examples/worker-starter, which is its own workspace.
 worker = "0.9.0"
 
+agent-activity = { path = "crates/agent-activity" }
 api-tokens = { path = "crates/api-tokens" }
 forms = { path = "crates/forms" }
 mail-delivery = { path = "crates/mail-delivery" }

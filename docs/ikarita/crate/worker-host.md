@@ -43,14 +43,15 @@ None.
 
 ## Uses
 
-- [crate `agent-surface`](agent-surface.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:17`](../../../crates/worker-host/Cargo.toml#L17)
-- [crate `api-tokens`](api-tokens.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:18`](../../../crates/worker-host/Cargo.toml#L18)
-- [crate `forms`](forms.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:19`](../../../crates/worker-host/Cargo.toml#L19)
-- [crate `mail-delivery`](mail-delivery.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:22`](../../../crates/worker-host/Cargo.toml#L22)
-- [crate `newsletter`](newsletter.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:23`](../../../crates/worker-host/Cargo.toml#L23)
-- [crate `passwordless-auth`](passwordless-auth.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:24`](../../../crates/worker-host/Cargo.toml#L24)
-- [crate `rate-limit`](rate-limit.md) · exact · Cargo dependency, and 3 relations of parts inside · [`crates/worker-host/Cargo.toml:25`](../../../crates/worker-host/Cargo.toml#L25)
-- [crate `stripe-protocol`](stripe-protocol.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:27`](../../../crates/worker-host/Cargo.toml#L27)
+- [crate `agent-activity`](agent-activity.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:17`](../../../crates/worker-host/Cargo.toml#L17)
+- [crate `agent-surface`](agent-surface.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:18`](../../../crates/worker-host/Cargo.toml#L18)
+- [crate `api-tokens`](api-tokens.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:19`](../../../crates/worker-host/Cargo.toml#L19)
+- [crate `forms`](forms.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:20`](../../../crates/worker-host/Cargo.toml#L20)
+- [crate `mail-delivery`](mail-delivery.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:23`](../../../crates/worker-host/Cargo.toml#L23)
+- [crate `newsletter`](newsletter.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:24`](../../../crates/worker-host/Cargo.toml#L24)
+- [crate `passwordless-auth`](passwordless-auth.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:25`](../../../crates/worker-host/Cargo.toml#L25)
+- [crate `rate-limit`](rate-limit.md) · exact · Cargo dependency, and 3 relations of parts inside · [`crates/worker-host/Cargo.toml:26`](../../../crates/worker-host/Cargo.toml#L26)
+- [crate `stripe-protocol`](stripe-protocol.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:28`](../../../crates/worker-host/Cargo.toml#L28)
 
 Indirect: 2 more parts, through the parts above.
 

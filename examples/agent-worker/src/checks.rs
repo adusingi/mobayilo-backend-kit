@@ -1,7 +1,9 @@
 //! Routes that only `scripts/e2e.py` uses: each one runs a part of
 //! `worker-host` on the real runtime and gives what came back as JSON.
 
+use crate::activity::{Row, save_with_record};
 use crate::tools::Own;
+use agent_activity::sql;
 use agent_surface::Response as Answer;
 use mail_delivery::{MailTransport, MailpitConfig, Message};
 use serde::{Deserialize, Serialize};
@@ -18,6 +20,8 @@ pub async fn answer(req: &mut Request, env: &Env) -> Result<Response> {
         "values" => values(&env.d1("DB")?).await,
         "guards" => guards(&env.d1("DB")?).await,
         "batch" => batch(&env.d1("DB")?).await,
+        "activity" => page(req, &env.d1("DB")?).await,
+        "activity-batch" => together(&env.d1("DB")?).await,
         "headers" => {
             let answer = Answer::empty(200)
                 .header("set-cookie", "a=1")
@@ -158,6 +162,38 @@ async fn batch(db: &D1Database) -> Result<Response> {
         "bad": shown(bad.map(|_| "stored")),
         "stored": d1::rows::<serde::de::IgnoredAny>(db, &count(21)).await?.len(),
     }))
+}
+
+/// One page of the records of `ana`, as the page of the owner reads it:
+/// `?token=`, `?before=` and `?limit=`. `rows_read` is the count of D1.
+async fn page(req: &Request, db: &D1Database) -> Result<Response> {
+    #[derive(Deserialize)]
+    struct Query {
+        token: Option<i64>,
+        before: Option<i64>,
+        limit: u32,
+    }
+    let Query {
+        token,
+        before,
+        limit,
+    } = req.query()?;
+    let page = match token {
+        Some(token) => sql::list_for_token("notes", "ana", token, before, limit),
+        None => sql::list("notes", "ana", before, limit),
+    };
+    let page = page.map_err(|error| error.to_string())?;
+    let result = d1::prepare(db, &page)?.all().await?;
+    let read = result.meta()?.and_then(|meta| meta.rows_read);
+    Response::from_json(&json!({ "rows": result.results::<Row>()?, "rows_read": read }))
+}
+
+/// A change and its record in one batch, two times with the same note: the
+/// second change fails, so its record is not stored either.
+async fn together(db: &D1Database) -> Result<Response> {
+    let first = save_with_record(db, 900).await;
+    let second = save_with_record(db, 900).await;
+    Response::from_json(&json!([shown(first), shown(second)]))
 }
 
 /// One email to `<to>@example.com` through the provider of the test.

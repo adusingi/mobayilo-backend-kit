@@ -13,6 +13,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+agent-activity.workspace = true
 agent-surface = { path = "../../crates/agent-surface" }
 api-tokens.workspace = true
 mail-delivery.workspace = true
@@ -21,7 +22,7 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 worker.workspace = true
-worker-host = { path = "../../crates/worker-host", features = ["agent-surface", "api-tokens", "mail-delivery", "rate-limit"] }
+worker-host = { path = "../../crates/worker-host", features = ["agent-activity", "agent-surface", "api-tokens", "mail-delivery", "rate-limit"] }
 
 [dev-dependencies]
 agent-surface = { path = "../../crates/agent-surface", features = ["testkit"] }

@@ -52,6 +52,7 @@ pub async fn find(
         Ok(FoundRow {
             id: row.try_get("id")?,
             principal: row.try_get("principal")?,
+            name: row.try_get("name")?,
             digest: row.try_get("digest")?,
             last_used_at: row.try_get("last_used_at")?,
             permissions: row.try_get("permissions")?,

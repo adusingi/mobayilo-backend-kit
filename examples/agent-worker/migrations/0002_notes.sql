@@ -2,7 +2,8 @@
 CREATE TABLE notes (
     id INTEGER PRIMARY KEY,
     principal TEXT NOT NULL,
-    text TEXT NOT NULL
+    text TEXT NOT NULL,
+    public INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE samples (
     id INTEGER PRIMARY KEY,

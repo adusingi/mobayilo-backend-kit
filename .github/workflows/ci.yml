@@ -40,13 +40,13 @@ jobs:
         run: >-
           cargo clippy --locked --lib --target wasm32-unknown-unknown
           -p passwordless-auth -p mail-delivery -p passwordless-email -p stripe-protocol
-          -p api-tokens -p rate-limit -p agent-surface -p forms -p newsletter
+          -p api-tokens -p agent-activity -p rate-limit -p agent-surface -p forms -p newsletter
           -p topup-payments -p subscription-payments
           -- -D warnings
       - name: Clippy, wasm32, worker-host with all features and with each one alone
         run: |
           cargo clippy --locked --lib --target wasm32-unknown-unknown -p worker-host --all-features -- -D warnings
-          for feature in agent-surface api-tokens d1 forms mail-delivery newsletter passwordless-auth rate-limit stripe-protocol; do
+          for feature in agent-activity agent-surface api-tokens d1 forms mail-delivery newsletter passwordless-auth rate-limit stripe-protocol; do
             cargo clippy --locked --lib --target wasm32-unknown-unknown -p worker-host --features "$feature" -- -D warnings
           done
       - run: cargo test --workspace --all-features --locked

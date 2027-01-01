@@ -114,6 +114,7 @@ async fn decide(
 struct Row {
     id: i64,
     principal: String,
+    name: String,
     digest: Vec<u8>,
     last_used_at: Option<i64>,
     permissions: String,
@@ -132,6 +133,7 @@ async fn find(
     let row = FoundRow {
         id: row.id,
         principal: row.principal,
+        name: row.name,
         digest: row.digest,
         last_used_at: row.last_used_at,
         permissions: row.permissions,

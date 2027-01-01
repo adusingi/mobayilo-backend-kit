@@ -31,6 +31,18 @@ pub trait Statement {
     fn params(&self) -> Vec<Param<'_>>;
 }
 
+/// So that one batch can hold statements of more than one type:
+/// `&[&change as &dyn Statement, &record]`.
+impl<S: Statement + ?Sized> Statement for &S {
+    fn sql(&self) -> &'static str {
+        (**self).sql()
+    }
+
+    fn params(&self) -> Vec<Param<'_>> {
+        (**self).params()
+    }
+}
+
 /// `n` as a JavaScript number, or [`Error::Integer`] when it would be rounded.
 pub(super) fn number(n: i64) -> Result<f64, Error> {
     if n.unsigned_abs() > MAX_INTEGER.unsigned_abs() {
@@ -42,6 +54,7 @@ pub(super) fn number(n: i64) -> Result<f64, Error> {
 /// [`Statement`] for the `sql::Statement` of a logic crate, with a [`Param`]
 /// for each variant of its `sql::Value`.
 #[cfg(any(
+    feature = "agent-activity",
     feature = "api-tokens",
     feature = "forms",
     feature = "newsletter",
@@ -66,6 +79,13 @@ macro_rules! statement {
         }
     };
 }
+
+#[cfg(feature = "agent-activity")]
+statement!(agent_activity<'_> {
+    Null => Param::Null,
+    Integer(n) => Param::Integer(*n),
+    Text(text) => Param::Text(text)
+});
 
 #[cfg(feature = "api-tokens")]
 statement!(api_tokens<'_> {
@@ -107,6 +127,7 @@ statement!(stripe_protocol {
 
 #[cfg(all(
     test,
+    feature = "agent-activity",
     feature = "api-tokens",
     feature = "forms",
     feature = "newsletter",

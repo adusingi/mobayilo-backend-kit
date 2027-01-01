@@ -115,7 +115,7 @@ string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of number
    with the raw header values. `Err`: 401. `Ok(None)`: no token (use the session, or
    401). `Ok(Some(p))`: `let find = sql::find_active(app, &p)?;` run `find.statement()`
    as one statement. No row: 401. One row: `find.accepted(FoundRow { id, principal,
-   digest, last_used_at, permissions })?` gives the `ActiveToken`; act for
+   name, digest, last_used_at, permissions })?` gives the `ActiveToken`; act for
    `active.principal()`, and only after `active.allows("…")` for what the request does
    (see "Permissions").
 6. **Touch.** `if let Some(s) = sql::touch(app, &active, TouchInterval::default(), now)?`

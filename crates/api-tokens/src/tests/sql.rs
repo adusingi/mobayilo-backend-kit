@@ -42,6 +42,7 @@ fn found(id: i64, digest: Vec<u8>, last_used_at: Option<i64>) -> FoundRow {
     FoundRow {
         id,
         principal: "user-1".to_owned(),
+        name: "CI".to_owned(),
         digest,
         last_used_at,
         permissions: String::new(),

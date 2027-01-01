@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:55:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:18:00+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -196,6 +196,13 @@ this repository, which is not public. It was read at commit `09b0a2d` and not ch
 - New here: the refusal of an integer that would be rounded, the limit of a body while it is
   read, the checked origin, an error with no text of the database, and the tests on the local
   Workers runtime.
+
+## agent-activity (ticket 30)
+
+Ticket: [30 — agent-activity](../docs/rust-crates/tickets/30-agent-activity.md). The crate is
+written new, and no file was copied. No product of the owner keeps such a record today. The
+form of the SQL contract (constants, builders, no `Debug` on values) is the one of `api-tokens`
+and `newsletter` in this repository.
 
 ## Not imported
 
