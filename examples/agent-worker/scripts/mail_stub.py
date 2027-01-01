@@ -39,6 +39,13 @@ class Stub(http.server.BaseHTTPRequestHandler):
             self.answer(503)
         elif name == "redirect":
             self.answer(307, headers=[("Location", "/followed")])
+        elif name == "cut":
+            # A refusal whose body ends too early: it is not a sure "not sent".
+            self.close_connection = True
+            self.send_response(400)
+            self.send_header("Content-Length", "100")
+            self.end_headers()
+            self.wfile.write(b"{}")
         elif name == "slow":
             time.sleep(12)
             self.answer(200, accepted)

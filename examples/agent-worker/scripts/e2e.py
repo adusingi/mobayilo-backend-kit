@@ -93,6 +93,8 @@ def callers():
         answer = save(way("no"), token("read"))
         missing = 'Bearer error="insufficient_scope", scope="write"'
         check(f"{name}: a token without the permission", (403, missing), (answer.status, answer.header("www-authenticate")))
+    answer = send("GET", "/api/v1/notes", headers={"X-API-Key": "short", "CF-Connecting-IP": "203.0.113.3"})
+    check("a malformed X-API-Key is refused too", 401, answer.status)
     check("no refused call saved a note", 0, notes())
     check("a refused token is not marked as used", None, sql("SELECT last_used_at FROM api_tokens WHERE name = 'revoked'")[0]["last_used_at"])
     for way in WAYS:
@@ -166,6 +168,7 @@ def mail(worker):
         "down": unknown("ProviderUnavailable"),
         "redirect": unknown("UnexpectedStatus"),
         "endless": unknown("ResponseTooLarge"),
+        "cut": unknown("Network"),
         "slow": unknown("Timeout"),
         "stuck": unknown("Timeout"),
     }
@@ -187,8 +190,11 @@ def limits():
                 return answer.header("retry-after")
         return "never"
 
-    read = lambda: send("GET", "/api/v1/notes", headers={"CF-Connecting-IP": "203.0.113.50"})
+    # A client can write X-Forwarded-For, so it must not change the key.
+    other = lambda: {"X-Forwarded-For": f"198.51.100.{next(clients)}"}
+    read = lambda client="203.0.113.50": send("GET", "/api/v1/notes", headers={"CF-Connecting-IP": client, **other()})
     check("the limit without a token", "10", until_limited(read, 11))
+    check("another client has its own limit", 200, read("203.0.113.51").status)
     for way in WAYS:
         # Each call has a new client address, so only the level of the token counts.
         check(f"{way('')[0]}: the limit of a token", "60", until_limited(lambda: save(way("no"), token("busy")), 41))
