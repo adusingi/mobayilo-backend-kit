@@ -5,8 +5,10 @@
 //! The checks run in the order of `/mcp`, with the same code
 //! ([`crate::rpc`]): the browser origin, the body size (64 KiB), the rate
 //! limit of the host, the JSON-RPC parse (one request; no batches), the
-//! `A2A-Version`, the host's refusal of the caller, then the method. A token
-//! tool runs only with [`Admission::Allowed`]. A notification (no `id`)
+//! `A2A-Version`, the host's refusal of the caller, then the method. A body
+//! that is not valid gets the refusal too, because a host may leave out the
+//! body of a caller that it refused. A token tool runs only with
+//! [`Admission::Allowed`]. A notification (no `id`)
 //! runs nothing and gets 202 with no body, as JSON-RPC 2.0 says.
 //!
 //! A JSON-RPC result or error is HTTP 200, as the binding wants; a refusal
@@ -106,7 +108,11 @@ async fn post<B: ?Sized>(
     };
     let (res, outcome) = match (refusal::limit(cx.admission), parsed) {
         (Some(secs), _) => (refusal::rate_limited(secs, Some(&unknown)), "rate_limited"),
-        (None, Err((id, err))) => error(err, id.as_ref()),
+        // A host reads no body of a caller that it refused: say why, not "parse error".
+        (None, Err((id, err))) => match refusal::denied(cx.admission) {
+            Some(denied) => refused(denied, id.as_ref().unwrap_or(&unknown)),
+            None => error(err, id.as_ref()),
+        },
         (None, Ok(Message::Notification)) => (Response::empty(202), "ok"),
         (None, Ok(Message::Request(c))) => request(registry, req, cx, c, fill).await,
     };
@@ -153,6 +159,12 @@ fn error(err: RpcError, id: Option<&Value>) -> (Response, &'static str) {
     (err.response(Some(id.unwrap_or(&Value::Null)), 200), outcome)
 }
 
+/// A 401 or 403 of the host for request `id`.
+fn refused(denied: refusal::Denied, id: &Value) -> (Response, &'static str) {
+    let outcome = error::outcome(&denied.error);
+    (denied.response(Some(id)), outcome)
+}
+
 async fn request<B: ?Sized>(
     registry: &Registry<B>,
     req: &Request,
@@ -165,8 +177,7 @@ async fn request<B: ?Sized>(
         return error(err, Some(&id));
     }
     if let Some(denied) = refusal::denied(cx.admission) {
-        let outcome = error::outcome(&denied.error);
-        return (denied.response(Some(&id)), outcome);
+        return refused(denied, &id);
     }
     let call = Call {
         registry,
@@ -180,9 +191,7 @@ async fn request<B: ?Sized>(
         Err(Fail::Input(err)) => (error(err, Some(&id)).0, "invalid_request"),
         Err(Fail::NeedsToken(message)) => {
             let challenge = registry.service.token.challenge.to_owned();
-            let denied = refusal::needs_credential(&message, challenge);
-            let outcome = error::outcome(&denied.error);
-            (denied.response(Some(&id)), outcome)
+            refused(refusal::needs_credential(&message, challenge), &id)
         }
     }
 }

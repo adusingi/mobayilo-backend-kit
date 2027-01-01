@@ -7,7 +7,7 @@
 mod common;
 
 use agent_surface::{Admission, Request};
-use common::a2a::{call, code, rpc, save_input, text};
+use common::a2a::{call, code, raw, rpc, save_input, text};
 use common::{Host, ORIGIN};
 use serde_json::{Value, json};
 
@@ -205,4 +205,31 @@ fn cors_preflight_and_methods() {
         assert_eq!(res.status, 405, "{method}");
         assert_eq!(res.header_value("allow"), Some("POST, OPTIONS"));
     }
+}
+
+/// A host reads no body of a caller that it refused (review 31, S3).
+#[test]
+fn a_refused_caller_hears_why_also_without_a_body() {
+    let challenge = "Bearer error=\"invalid_token\"".to_owned();
+    for (admission, expected) in [
+        (Admission::Unauthorized { challenge }, (401, -31401)),
+        (Admission::Forbidden, (403, -31403)),
+        (
+            Admission::RateLimited {
+                retry_after_secs: 9,
+            },
+            (429, -31429),
+        ),
+    ] {
+        let (status, v, answer) = Host::refused(admission).mcp(&raw(""));
+        assert_eq!(
+            (status, v["error"]["code"].as_i64()),
+            (expected.0, Some(expected.1))
+        );
+        assert_eq!(v.get("id"), Some(&Value::Null), "an id that is not known");
+        let challenge = answer.response.header_value("www-authenticate");
+        assert_eq!(challenge.is_some(), status == 401);
+    }
+    let (status, v, _) = Host::allowed().mcp(&raw(""));
+    assert_eq!((status, code(&v)), (200, json!(-32700)));
 }

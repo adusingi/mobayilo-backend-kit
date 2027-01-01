@@ -180,6 +180,33 @@ fn refusals_of_the_host_are_http_errors() {
     assert_eq!(host.call("OPTIONS", "/mcp").response.status, 204);
 }
 
+/// A host reads no body of a caller that it refused (review 31, S3).
+#[test]
+fn a_refused_caller_hears_why_also_without_a_body() {
+    let challenge = "Bearer error=\"invalid_token\"".to_owned();
+    for (admission, expected) in [
+        (Admission::Unauthorized { challenge }, (401, -31401)),
+        (Admission::Forbidden, (403, -31403)),
+        (
+            Admission::RateLimited {
+                retry_after_secs: 9,
+            },
+            (429, -31429),
+        ),
+    ] {
+        let (status, v, answer) = Host::refused(admission).mcp(&post(""));
+        assert_eq!(
+            (status, v["error"]["code"].as_i64()),
+            (expected.0, Some(expected.1))
+        );
+        // MCP leaves out an id that is not known.
+        assert!(v.get("id").is_none(), "{v}");
+        let challenge = answer.response.header_value("www-authenticate");
+        assert_eq!(challenge.is_some(), status == 401);
+    }
+    assert_eq!(Host::allowed().mcp(&post("")).0, 400);
+}
+
 /// Review 19b G27: the CORS answer depends on `Origin`, so a shared cache
 /// must key on it.
 #[test]

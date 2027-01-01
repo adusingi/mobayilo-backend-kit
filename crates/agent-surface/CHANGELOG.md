@@ -16,6 +16,13 @@ Breaking:
   `X-Agent-Surface: cli`. A `match` without a wildcard arm does not compile until it
   adds it.
 
+Changed (review 31):
+
+- `/mcp` and `/a2a` answer 401 or 403 to a caller that the host refused, also when the body is
+  empty or not valid. Before, an empty body gave a parse error. So a host can leave out the body
+  of a refused caller, as it already could for a 429. A valid message gets the same answer as
+  before, with its id.
+
 Added (ticket 27):
 
 - `rest::client_request` and `rest::ClientRequest`: the REST request that calls a tool

@@ -186,6 +186,9 @@ impl fmt::Debug for Response {
 
 /// What the host decided about the caller, before dispatch. The crate does
 /// no token lookup and counts nothing; it writes the answer of the decision.
+///
+/// A caller that is refused needs no body: leave [`Request::body`] empty. Each
+/// interface then answers in its own form, without the id of the message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Admission {
     /// No credential was sent. Public tools run; a token tool is a 401 with

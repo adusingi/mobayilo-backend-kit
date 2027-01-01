@@ -49,7 +49,7 @@ None.
 - [module `agent-surface::binding`](binding.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:11`](../../../../crates/agent-surface/src/mcp/methods.rs#L11)
 - [module `agent-surface::http`](http.md) · approximate · `use` line, path in the code, and 3 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:39`](../../../../crates/agent-surface/src/mcp/mod.rs#L39)
 - [module `agent-surface::registry`](registry.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:40`](../../../../crates/agent-surface/src/mcp/mod.rs#L40)
-- [module `agent-surface::rpc`](rpc.md) · approximate · path in the code, and 4 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:199`](../../../../crates/agent-surface/src/mcp/mod.rs#L199)
+- [module `agent-surface::rpc`](rpc.md) · approximate · path in the code, and 4 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:203`](../../../../crates/agent-surface/src/mcp/mod.rs#L203)
 - [module `agent-surface::text`](text.md) · approximate · 3 relations of parts inside · [`crates/agent-surface/src/mcp/era.rs:11`](../../../../crates/agent-surface/src/mcp/era.rs#L11)
 - [module `agent-surface::tool`](tool.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:15`](../../../../crates/agent-surface/src/mcp/methods.rs#L15)
 - [module `agent-surface::views`](views.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:130`](../../../../crates/agent-surface/src/mcp/methods.rs#L130)

@@ -30,8 +30,8 @@ None.
 
 ## Used by
 
-- [module `agent-surface::a2a`](a2a.md) · approximate · `use` line, path in the code, and 8 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:43`](../../../../crates/agent-surface/src/a2a/mod.rs#L43)
-- [module `agent-surface::mcp`](mcp.md) · approximate · path in the code, and 4 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:199`](../../../../crates/agent-surface/src/mcp/mod.rs#L199)
+- [module `agent-surface::a2a`](a2a.md) · approximate · `use` line, path in the code, and 8 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:45`](../../../../crates/agent-surface/src/a2a/mod.rs#L45)
+- [module `agent-surface::mcp`](mcp.md) · approximate · path in the code, and 4 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:203`](../../../../crates/agent-surface/src/mcp/mod.rs#L203)
 - [module `agent-surface::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/testkit/a2a.rs:14`](../../../../crates/agent-surface/src/testkit/a2a.rs#L14)
 
 Indirect: 2 more parts, through the parts above.
