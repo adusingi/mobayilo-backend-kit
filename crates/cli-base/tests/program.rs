@@ -246,6 +246,22 @@ fn commands_describes_the_whole_program() {
         (&"--title".into(), &true.into())
     );
     assert_eq!(args[2]["type"], "switch");
+    let form = "files rename <id:string> --title <string> [--dry-run]";
+    assert_eq!(commands[1]["form"], form);
+    for (name, changes, removes, token) in [
+        ("list", false, false, false),
+        ("rename", true, false, true),
+        ("sites delete", true, true, true),
+        ("login", true, false, false),
+        ("logout", true, true, false),
+        ("doctor", false, false, false),
+    ] {
+        let one = commands.iter().find(|c| c["command"] == name).unwrap();
+        assert_eq!(one["changes"], changes, "{name}");
+        assert_eq!(one["removes"], removes, "{name}");
+        assert_eq!(one["needs_token"], token, "{name}");
+        assert!(one["output"].is_object(), "{name}");
+    }
     assert_eq!(args.as_array().unwrap().len(), 3, "{args}");
     assert!(
         commands

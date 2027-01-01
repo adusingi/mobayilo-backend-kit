@@ -30,7 +30,7 @@ Indirect: 2 more parts, through the parts above.
 ## Used by
 
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:13`](../../../../crates/cli-base/src/session.rs#L13)
-- [module `cli-base::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/check.rs:83`](../../../../crates/cli-base/src/testkit/check.rs#L83)
+- [module `cli-base::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/check.rs:104`](../../../../crates/cli-base/src/testkit/check.rs#L104)
 
 Indirect: 7 more parts, through the parts above.
 

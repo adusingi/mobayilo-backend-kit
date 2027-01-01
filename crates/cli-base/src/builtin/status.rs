@@ -18,6 +18,21 @@ pub(super) fn entry(app: &App) -> Entry {
         "Exit code 3: the server refused the token. Exit code 7: the server cannot be reached. \
          No token is not an error here.",
     )
+    .reads()
+    .needs_token(false)
+    .output(json!({ "type": "object", "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "server": { "type": "string" },
+        "server_from": { "enum": ["flag", "variable", "default"] },
+        "reachable": { "type": "boolean" },
+        "token": { "type": ["string", "null"] },
+        "token_from": { "enum": ["variable", "keychain", null] },
+        "token_state": { "enum": [
+            "none", "accepted", "refused", "no permission", "not valid", "not checked",
+        ] },
+        "info": {},
+    } }))
     .example(format!("{} status", app.name))
     .example(format!("{} status --json", app.name))
 }

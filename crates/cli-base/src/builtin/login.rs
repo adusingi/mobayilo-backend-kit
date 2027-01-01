@@ -28,6 +28,14 @@ pub(super) fn login(app: &App) -> Entry {
                 .action(ArgAction::SetTrue)
                 .help("Read the token from the standard input"),
         )
+        .changes()
+        .needs_token(false)
+        .output(json!({ "type": "object", "properties": {
+            "server": { "type": "string" },
+            "saved": { "type": "boolean" },
+            "token": { "type": "string" },
+            "info": {},
+        } }))
         .example(format!("{name} login"))
         .example(format!("{name} login --with-token < token.txt"))
 }
@@ -44,6 +52,12 @@ pub(super) fn logout(app: &App) -> Entry {
         app.server.trim_end_matches('/'),
         app.token_page
     ))
+    .removes()
+    .needs_token(false)
+    .output(json!({ "type": "object", "properties": {
+        "server": { "type": "string" },
+        "removed": { "type": "boolean" },
+    } }))
     .example(format!("{} logout", app.name))
 }
 

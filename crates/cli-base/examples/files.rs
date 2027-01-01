@@ -4,6 +4,7 @@
 // README: begin
 use cli_base::clap::{Arg, value_parser};
 use cli_base::{ApiCall, App, Entry, Program, Table, View};
+use serde_json::json;
 
 const APP: App = App {
     name: "files",
@@ -47,6 +48,12 @@ fn list() -> Entry {
             })
         },
     )
+    .reads()
+    .needs_token(true)
+    .output(json!({ "type": "object", "properties": {
+        "files": { "type": "array" },
+        "total": { "type": "integer" },
+    } }))
     .arg(limit)
     .example("files list")
     .example("files list --limit 5 --json")

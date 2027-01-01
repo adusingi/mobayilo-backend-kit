@@ -28,10 +28,10 @@ None.
 ## Used by
 
 - [module `cli-base::answer`](answer.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/answer.rs:6`](../../../../crates/cli-base/src/answer.rs#L6)
-- [module `cli-base::builtin`](builtin.md) · approximate · 6 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:10`](../../../../crates/cli-base/src/builtin/commands.rs#L10)
+- [module `cli-base::builtin`](builtin.md) · approximate · 6 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:9`](../../../../crates/cli-base/src/builtin/commands.rs#L9)
 - [module `cli-base::client`](client.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/client.rs:13`](../../../../crates/cli-base/src/client.rs#L13)
 - [module `cli-base::credentials`](credentials.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/credentials.rs:3`](../../../../crates/cli-base/src/credentials.rs#L3)
-- [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:5`](../../../../crates/cli-base/src/entry.rs#L5)
+- [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
 - [module `cli-base::help`](help.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/help.rs:3`](../../../../crates/cli-base/src/help.rs#L3)
 - [module `cli-base::keychain`](keychain.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/keychain.rs:6`](../../../../crates/cli-base/src/keychain.rs#L6)
 - [module `cli-base::machine`](machine.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/machine.rs:8`](../../../../crates/cli-base/src/machine.rs#L8)

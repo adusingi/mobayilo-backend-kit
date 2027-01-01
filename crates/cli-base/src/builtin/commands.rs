@@ -1,10 +1,9 @@
 //! `commands`: the whole program in one call, for an agent.
 
-use std::any::TypeId;
-
-use clap::{Arg, ArgAction, Command};
+use clap::{Arg, Command};
 use serde_json::{Value, json};
 
+use super::form;
 use crate::app::App;
 use crate::entry::{Action, Entry};
 use crate::error::{CliError, Exit};
@@ -19,9 +18,22 @@ pub(super) fn entry(app: &App) -> Entry {
         Action::Describe,
     )
     .details(
-        "With --json it is the whole program in one call: commands, arguments, types, defaults, \
-         examples and exit codes.",
+        "With --json it is the whole program in one call. Each command has its form, its \
+         arguments with types and defaults, its examples, the JSON Schema of its output, and if it \
+         changes something, can remove something and needs a token.",
     )
+    .reads()
+    .needs_token(false)
+    .output(json!({ "type": "object", "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "about": { "type": "string" },
+        "server": { "type": "string" },
+        "variables": { "type": "object" },
+        "global_arguments": { "type": "array" },
+        "commands": { "type": "array" },
+        "exit_codes": { "type": "array" },
+    } }))
     .example(format!("{} commands", app.name))
     .example(format!("{} commands --json", app.name))
 }
@@ -39,12 +51,20 @@ pub(crate) fn describe(program: &Program, output: &Output) -> Result<(), CliErro
                 .iter()
                 .try_fold(&root, |command, word| command.find_subcommand(word));
             let args = command.map(|c| arguments(c, false)).unwrap_or_default();
+            let words = entry.words().join(" ");
+            let form = command.map(|c| form::command(c, &format!("{} {words}", app.name)));
+            let facts = entry.facts();
             json!({
-                "command": entry.words().join(" "),
+                "command": words,
                 "about": entry.about(),
                 "details": entry.details_text(),
+                "changes": facts.changes,
+                "removes": facts.removes,
+                "needs_token": facts.needs_token,
+                "form": form,
                 "arguments": args,
                 "examples": entry.examples(),
+                "output": facts.output,
             })
         })
         .collect();
@@ -73,59 +93,27 @@ pub(crate) fn describe(program: &Program, output: &Output) -> Result<(), CliErro
 
 /// The arguments of `command`: its own ones, or the global ones.
 fn arguments(command: &Command, global: bool) -> Vec<Value> {
-    command
-        .get_arguments()
-        .filter(|arg| arg.is_global_set() == global && !arg.is_hide_set())
-        .filter(|arg| !matches!(arg.get_id().as_str(), "help" | "version"))
-        .map(argument)
-        .collect()
+    let all = form::visible(command, global);
+    all.map(|arg| argument(command, arg)).collect()
 }
 
-fn argument(arg: &Arg) -> Value {
+fn argument(command: &Command, arg: &Arg) -> Value {
     let switch = !arg.get_action().takes_values();
-    let many = arg.get_num_args().is_some_and(|n| n.max_values() > 1);
     let defaults: Vec<_> = arg
         .get_default_values()
         .iter()
         .map(|v| v.to_string_lossy())
         .collect();
-    let choices: Vec<_> = arg
-        .get_possible_values()
-        .iter()
-        .filter(|v| !switch && !v.is_hide_set())
-        .map(|v| v.get_name().to_owned())
-        .collect();
     json!({
-        "name": arg.get_long().map_or_else(|| arg.get_id().to_string(), |long| format!("--{long}")),
+        "name": form::name(arg),
+        "form": form::argument(arg),
         "positional": arg.is_positional(),
-        "type": if switch { "switch" } else { value_type(arg) },
+        "type": form::value_type(arg),
         "required": arg.is_required_set(),
-        "repeats": many || matches!(arg.get_action(), ArgAction::Append | ArgAction::Count),
+        "instead": form::instead(command, arg),
+        "repeats": form::repeats(arg),
         "default": if switch { None } else { defaults.first() },
-        "choices": choices,
+        "choices": form::choices(arg),
         "help": arg.get_help().map(ToString::to_string),
     })
-}
-
-/// `integer`, `number`, `boolean` or `string`.
-fn value_type(arg: &Arg) -> &'static str {
-    let id = arg.get_value_parser().type_id();
-    let is_one_of = |types: &[TypeId]| types.iter().any(|t| id == *t);
-    if is_one_of(&[
-        TypeId::of::<i64>(),
-        TypeId::of::<u64>(),
-        TypeId::of::<i32>(),
-        TypeId::of::<u32>(),
-        TypeId::of::<u16>(),
-        TypeId::of::<u8>(),
-        TypeId::of::<usize>(),
-    ]) {
-        "integer"
-    } else if is_one_of(&[TypeId::of::<f64>(), TypeId::of::<f32>()]) {
-        "number"
-    } else if is_one_of(&[TypeId::of::<bool>()]) {
-        "boolean"
-    } else {
-        "string"
-    }
 }

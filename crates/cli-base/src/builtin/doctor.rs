@@ -20,6 +20,17 @@ pub(super) fn entry(app: &App) -> Entry {
         "Each check that fails shows how to repair it. The exit code is the one of the first \
          failure. \"unknown\" (null with --json): nobody checked it, and that is no failure.",
     )
+    .reads()
+    .needs_token(false)
+    .output(json!({ "type": "object", "properties": {
+        "ok": { "type": ["boolean", "null"] },
+        "checks": { "type": "array", "items": { "type": "object", "properties": {
+            "check": { "type": "string" },
+            "ok": { "type": ["boolean", "null"] },
+            "message": { "type": "string" },
+            "repair": { "type": ["string", "null"] },
+        } } },
+    } }))
     .example(format!("{} doctor", app.name))
     .example(format!("{} doctor --json", app.name))
 }

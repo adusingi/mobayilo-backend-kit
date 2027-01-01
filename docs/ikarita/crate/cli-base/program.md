@@ -36,9 +36,9 @@ Indirect: 7 more parts, through the parts above.
 
 ## Used by
 
-- [module `cli-base::builtin`](builtin.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:12`](../../../../crates/cli-base/src/builtin/commands.rs#L12)
+- [module `cli-base::builtin`](builtin.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:11`](../../../../crates/cli-base/src/builtin/commands.rs#L11)
 - [module `cli-base::help`](help.md) · approximate · `use` line · [`crates/cli-base/src/help.rs:4`](../../../../crates/cli-base/src/help.rs#L4)
-- [module `cli-base::testkit`](testkit.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/testkit/check.rs:7`](../../../../crates/cli-base/src/testkit/check.rs#L7)
+- [module `cli-base::testkit`](testkit.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/testkit/check.rs:8`](../../../../crates/cli-base/src/testkit/check.rs#L8)
 - [module `cli-base::usage`](usage.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:13`](../../../../crates/cli-base/src/usage.rs#L13)
 
 Indirect: 1 more part, through the parts above.

@@ -68,7 +68,7 @@ flowchart TB
 
 ## Inside
 
-This part has 20 parts inside, 1 related part outside and 69 relations.
+This part has 20 parts inside, 1 related part outside and 70 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -79,11 +79,11 @@ The rows are the rows of the interactive page. A part is above the parts that it
 - [module `cli-base::builtin`](cli-base/builtin.md) · The commands that every program has. · uses 9, used by 1
 - [module `cli-base::credentials`](cli-base/credentials.md) · The token of a run: where it comes from, and how to repair it. · uses 3, used by 0
 - [module `cli-base::table`](cli-base/table.md) · Tables: headers and spaces only, one record on each line. · uses 2, used by 0
-- [module `cli-base::testkit`](cli-base/testkit.md) · For the tests of a program (feature `testkit`): a computer that is not real, and a check of all commands. · uses 4, used by 1
+- [module `cli-base::testkit`](cli-base/testkit.md) · For the tests of a program (feature `testkit`): a computer that is not real, and a check of all commands. · uses 5, used by 1
 
 ### Row 2
 
-- [module `cli-base::entry`](cli-base/entry.md) · One command: its words, its help, its arguments and its function. · uses 2, used by 2
+- [module `cli-base::entry`](cli-base/entry.md) · One command: its words, its help, its arguments and its function. · uses 2, used by 3
 - [module `cli-base::program`](cli-base/program.md) · A program: its commands, and one run of it. · uses 9, used by 4
 
 ### Row 3

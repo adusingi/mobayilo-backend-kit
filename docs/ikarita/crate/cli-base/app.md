@@ -26,7 +26,7 @@ None.
 
 ## Used by
 
-- [module `cli-base::builtin`](builtin.md) · approximate · `use` line, and 5 relations of parts inside · [`crates/cli-base/src/builtin/mod.rs:10`](../../../../crates/cli-base/src/builtin/mod.rs#L10)
+- [module `cli-base::builtin`](builtin.md) · approximate · `use` line, and 5 relations of parts inside · [`crates/cli-base/src/builtin/mod.rs:11`](../../../../crates/cli-base/src/builtin/mod.rs#L11)
 - [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:12`](../../../../crates/cli-base/src/client.rs#L12)
 - [module `cli-base::output`](output.md) · approximate · `use` line · [`crates/cli-base/src/output.rs:10`](../../../../crates/cli-base/src/output.rs#L10)
 - [module `cli-base::program`](program.md) · approximate · `use` line · [`crates/cli-base/src/program.rs:9`](../../../../crates/cli-base/src/program.rs#L9)

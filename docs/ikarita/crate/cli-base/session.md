@@ -37,7 +37,7 @@ Indirect: 2 more parts, through the parts above.
 
 - [module `cli-base::builtin`](builtin.md) · approximate · 4 relations of parts inside · [`crates/cli-base/src/builtin/doctor.rs:9`](../../../../crates/cli-base/src/builtin/doctor.rs#L9)
 - [module `cli-base::credentials`](credentials.md) · approximate · `use` line · [`crates/cli-base/src/credentials.rs:4`](../../../../crates/cli-base/src/credentials.rs#L4)
-- [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
+- [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:7`](../../../../crates/cli-base/src/entry.rs#L7)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:15`](../../../../crates/cli-base/src/program.rs#L15)
 
 Indirect: 4 more parts, through the parts above.

@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use clap::{Arg, Command};
 
+use crate::entry::Facts;
 use crate::program::{GLOBAL_FLAGS, Program};
 
 /// Words that name a secret at the end of the name of an argument.
@@ -25,6 +26,8 @@ const SECRET: [&str; 7] = [
 ///   start of the words of another command; each group has its line.
 /// - Each command has a line of help and an example, and each example parses
 ///   as its own command.
+/// - Each command says if it changes or removes something, if it needs a
+///   token, and what its JSON output is.
 /// - No argument takes a secret, and none has the name of a flag that every
 ///   command has.
 ///
@@ -46,6 +49,7 @@ pub fn check(program: &Program) -> Result<(), String> {
         if entry.examples().is_empty() {
             problems.push(format!("{name}: no example"));
         }
+        facts(entry.facts(), name, &mut problems);
         for arg in entry.clap().get_arguments() {
             argument(name, arg, &mut problems);
         }
@@ -64,6 +68,23 @@ pub fn check(program: &Program) -> Result<(), String> {
         Ok(())
     } else {
         Err(problems.join("\n"))
+    }
+}
+
+/// `commands --json` has no empty place.
+fn facts(facts: &Facts, name: &str, problems: &mut Vec<String>) {
+    if facts.changes.is_none() {
+        problems.push(format!(
+            "{name}: it does not say if it changes data: reads, changes or removes"
+        ));
+    }
+    if facts.needs_token.is_none() {
+        problems.push(format!(
+            "{name}: it does not say if it needs a token: needs_token"
+        ));
+    }
+    if facts.output.is_none() {
+        problems.push(format!("{name}: it does not say what it prints: output"));
     }
 }
 

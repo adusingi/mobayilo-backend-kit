@@ -12,6 +12,22 @@ const SERVER: &str = "https://files.example.com";
 
 fn entry(words: &str) -> Entry {
     Entry::new(words, "Do it", |_, _| Ok(()))
+        .reads()
+        .needs_token(false)
+        .output(serde_json::json!({}))
+}
+
+#[test]
+fn a_command_says_what_an_agent_must_know() {
+    let silent = Entry::new("go", "Do it", |_, _| Ok(())).example("files go");
+    let program = program(SERVER).command(silent);
+    for want in [
+        "go: it does not say if it changes data",
+        "go: it does not say if it needs a token",
+        "go: it does not say what it prints",
+    ] {
+        problem(&program, want);
+    }
 }
 
 fn problem(program: &Program, want: &str) {

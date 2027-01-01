@@ -24,6 +24,12 @@ pub(super) fn entry(app: &App) -> Entry {
             .value_parser(value_parser!(Shell))
             .help("The shell"),
     )
+    .reads()
+    .needs_token(false)
+    .output(json!({ "type": "object", "properties": {
+        "shell": { "type": "string" },
+        "script": { "type": "string" },
+    } }))
     .example(format!("{name} completion zsh > _{name}"))
 }
 
