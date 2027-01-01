@@ -42,5 +42,9 @@ rate-limit = ["dep:rate-limit"]
 # The statements of topup-payments and of subscription-payments.
 stripe-protocol = ["d1", "dep:stripe-protocol"]
 
+# The registry of the test of the permission step.
+[dev-dependencies]
+schemars.workspace = true
+
 [lints]
 workspace = true

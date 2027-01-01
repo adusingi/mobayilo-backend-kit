@@ -25,6 +25,8 @@ fn a_body_up_to_the_limit_is_whole() {
 #[test]
 fn a_larger_body_stops_after_the_chunk_that_passes_the_limit() {
     assert_eq!(run(&[6, 5, 1_000, 1_000], 10), (11, 2));
+    // The first part is exactly the limit: 10 bytes here would look whole.
+    assert_eq!(run(&[10, 5], 10), (11, 2));
 }
 
 #[test]

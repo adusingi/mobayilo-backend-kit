@@ -46,7 +46,8 @@ pub mod sql;
 pub use action::{Action, Effect};
 
 /// The longest token name that is stored whole, in bytes of UTF-8. It is the
-/// limit of `api-tokens`, so a name from there is never cut.
+/// limit of `api-tokens`, so a name from there is not cut, except when
+/// characters in it are replaced (`\u{fffd}` can have more bytes).
 pub const MAX_NAME_BYTES: usize = 100;
 /// The longest tool, interface or outcome that is stored whole, in bytes.
 pub const MAX_WORD_BYTES: usize = 128;

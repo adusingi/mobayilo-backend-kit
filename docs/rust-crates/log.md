@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- The findings of review 31 of the server side are corrected, except S2, which comes with the command line side. A refused caller costs no body, one function of `worker-host` does the permission step, and the small README blocks compile. Each correction of code has a test that fails without it. Open: no second review, and nothing ran on a deployed Worker.
 - Review 31 of the command line side (tickets 26 and 27, with `client_request`) by a fresh agent: no Critical or High, 5 Medium, 9 Low, 5 Notes. Nothing is corrected yet. The simplest correction of S2 of the server side would break `agent-cli` (C15). Ticket 31 stays open.
 - Review 31 of the server side (tickets 28, 29, 30 and the changes of `agent-surface`) by a fresh agent: no Critical or High, 2 Medium, 9 Low, 4 Notes. Nothing is corrected yet. Ticket 31 stays open.
 - Ticket 30 resolved, not released: the crate `agent-activity`, a record of what the agents of a person did, for a page that the owner can read. A call without an active token leaves no record. `worker-host` runs its statements, and `examples/agent-worker` proves the whole way on the local Workers runtime. `ActiveToken` of `api-tokens` now knows its name. Open: no independent review yet (ticket 31), and the notice to the owner is not built.

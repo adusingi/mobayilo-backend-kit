@@ -103,7 +103,8 @@ example puts the `id` or `slug` of the example in the path only.
    beyond one section per tool and the A2A example; the crate's tests do.
    Steps 3, 4 and the response of step 6 exist in
    [`worker-host`](../worker-host/README.md) for a Cloudflare Worker: `caller::caller`,
-   `surface::request` and `surface::response`. Its README has the whole handler. The text of
+   `surface::request` and `surface::response`, and `Caller::answer` for the permission of a
+   token and the dispatch. Its README has the whole handler. The text of
    these steps is for a host of another kind, or for a handler of your own.
 3. **Request.** In the `fetch` handler, refuse a `Content-Length` above
    `MAX_BODY_BYTES` (64 KiB) before you read the body. Build
@@ -114,49 +115,22 @@ example puts the `id` or `slug` of the example in the path only.
    rule of `/mcp` and `/a2a` against DNS rebinding holds only with a trusted origin, and the views
    put this origin in their links and commands. Pass the real method: `req.method()`
    of the `worker` crate turns an unknown method into `GET`.
-4. **Caller.** Rate-limit the client and read its token with `rate-limit` and
-   `api-tokens`, and map the outcome to `Admission`. Give the parse result of
-   `from_headers` to `admit` as it is (see the `rate-limit` README, step 4).
+4. **Caller.** Do this before you read the body of step 3. Rate-limit the client and read its
+   token with `rate-limit` and `api-tokens`, and map the outcome to `Admission`. For
+   `RateLimited`, `Unauthorized` and `Forbidden`, leave `Request::body` empty: the answer is
+   the same refusal, without the id of the message.
 
    ```rust
    use agent_surface::Admission;
-   use api_tokens::sql::{self, ActiveToken};
-   use api_tokens::{PresentedToken, TokenFormat};
-   use rate_limit::{Admitted, ClientKey, Counter, Denied, TokenKey, admit};
 
    /// The challenge for a token that is malformed, unknown or revoked.
    const INVALID_TOKEN: &str = "Bearer error=\"invalid_token\"";
 
-   /// The lookup of `admit`: the active token of this app with this digest.
-   async fn find_token(
-       store: &Store,
-       presented: PresentedToken,
-   ) -> Result<Option<(TokenKey, ActiveToken)>, StoreError> {
-       let find = sql::find_active(APP, &presented)?;
-       let Some(row) = store.first_row(&find.statement()).await? else {
-           return Ok(None);
-       };
-       let active = find.accepted(row)?;
-       Ok(Some((TokenKey::new(&active.id().to_string()), active)))
-   }
-
-   /// The caller of one request, from the raw values of its headers: the
-   /// `Admission` for `handle` and, for a token, its row. `Err`: the lookup
+   /// The `Admission` for `handle` and, for a token, its row. `Err`: the lookup
    /// failed; answer 503 yourself.
-   async fn caller(
-       counter: &impl Counter,
-       store: &Store,
-       format: &TokenFormat,
-       address: Option<&str>,
-       authorization: Option<&str>,
-       x_api_key: Option<&str>,
+   fn decide(
+       admitted: Result<Admitted<ActiveToken>, Denied<StoreError>>,
    ) -> Result<(Admission, Option<ActiveToken>), StoreError> {
-       let client = ClientKey::from_address(address);
-       let presented = format.from_headers(authorization, x_api_key);
-       let admitted = admit(counter, &LEVELS, &client, presented, async |token| {
-           find_token(store, token).await
-       })
-       .await;
        Ok(match admitted {
            Ok(Admitted::Anonymous) => (Admission::Anonymous, None),
            Ok(Admitted::Token(active)) => (Admission::Allowed, Some(active)),
@@ -173,10 +147,9 @@ example puts the `id` or `slug` of the example in the path only.
    }
    ```
 
-   `LEVELS` are the levels of step 2 of the `rate-limit` README, and `counter` is the
-   counter of its step 3. `address` is the value of `CF-Connecting-IP`; `authorization` and
-   `x_api_key` are the raw values of `Authorization` and `X-API-Key`. `Store` is the
-   host's D1 adapter, as in the `rate-limit` README. A malformed, unknown or revoked key
+   `admitted` is the result of `admit_request` in step 4 of the
+   [`rate-limit` README](../rate-limit/README.md): the limits and the lookup of the token,
+   from the headers only. That README explains its parts. A malformed, unknown or revoked key
    is a 401 for every tool, public ones too. Here `Allowed`
    means only that the token is active. When a token may call only some tools, ask
    `REGISTRY.target(&request)` for the tool and give `Admission::Forbidden` for the
@@ -186,8 +159,8 @@ example puts the `id` or `slug` of the example in the path only.
    origin that they allow, so a cookie session would let pages act for the user.
 
    `tests/readme_host` compiles this code against `api-tokens` and `rate-limit` (both
-   dev-dependencies; the crate has no dependency on them) and checks that this block is
-   equal to it. It runs `save_item` through REST and MCP `tools/call` for an anonymous
+   dev-dependencies; the crate has no dependency on them) and checks that this block and the
+   one of `rate-limit` are equal to it. It runs `save_item` through REST and MCP `tools/call` for an anonymous
    caller, an active key, a revoked key, a malformed key, and a caller over the outer
    limit and over the token limit.
 5. **Backend.** Build the backend for this request over the `D1Database` binding, with
@@ -212,6 +185,7 @@ example puts the `id` or `slug` of the example in the path only.
 
 - Resolve the caller: token lookup, expiry, scopes, and the rate limit. The crate
   counts nothing and trusts the `Admission` that it gets.
+- Decide about the caller before you read the body, so that a refused caller costs no body.
 - Refuse a large body before reading it; the crate refuses one above 64 KiB only after
   the host has read it.
 - Pass the real method, the configured public origin (never one from `Host`) and the

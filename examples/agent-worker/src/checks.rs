@@ -2,16 +2,19 @@
 //! `worker-host` on the real runtime and gives what came back as JSON.
 
 use crate::activity::{Row, save_with_record};
+use crate::steps;
 use crate::tools::Own;
 use agent_activity::sql;
-use agent_surface::Response as Answer;
+use agent_surface::{Admission, Response as Answer};
 use mail_delivery::{MailTransport, MailpitConfig, Message};
+use rate_limit::{ClientKey, Level, OnFailure, Period, check_client};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use worker::{D1Database, Env, Request, Response, Result};
+use worker_host::Error;
 use worker_host::d1::{self, MAX_INTEGER, Param};
+use worker_host::limits::Bindings;
 use worker_host::surface::{self, Origin};
-use worker_host::{Error, mail};
 
 /// Answers `/checks/<name>`.
 pub async fn answer(req: &mut Request, env: &Env) -> Result<Response> {
@@ -21,6 +24,8 @@ pub async fn answer(req: &mut Request, env: &Env) -> Result<Response> {
         "guards" => guards(&env.d1("DB")?).await,
         "batch" => batch(&env.d1("DB")?).await,
         "activity" => page(req, &env.d1("DB")?).await,
+        "steps" => steps::answer(env).await,
+        "limits" => failures(env).await,
         "activity-batch" => together(&env.d1("DB")?).await,
         "headers" => {
             let answer = Answer::empty(200)
@@ -29,7 +34,8 @@ pub async fn answer(req: &mut Request, env: &Env) -> Result<Response> {
             Ok(surface::response(answer)?)
         }
         "request" => {
-            let request = surface::request(req, &Origin::new("https://notes.example.com")?).await?;
+            let origin = Origin::new("https://notes.example.com")?;
+            let request = surface::request(req, &origin, &Admission::Anonymous).await?;
             Response::from_json(&json!({
                 "method": request.method,
                 "origin": request.origin,
@@ -178,11 +184,15 @@ async fn page(req: &Request, db: &D1Database) -> Result<Response> {
         before,
         limit,
     } = req.query()?;
+    let principal = "ana";
+    // README page: begin
+    // `limit`: the rows of one page, for example 20. `token`: only this token.
     let page = match token {
-        Some(token) => sql::list_for_token("notes", "ana", token, before, limit),
-        None => sql::list("notes", "ana", before, limit),
+        Some(token) => sql::list_for_token("notes", principal, token, before, limit),
+        None => sql::list("notes", principal, before, limit),
     };
-    let page = page.map_err(|error| error.to_string())?;
+    let page = page.map_err(|e| e.to_string())?;
+    // README page: end
     let result = d1::prepare(db, &page)?.all().await?;
     let read = result.meta()?.and_then(|meta| meta.rows_read);
     Response::from_json(&json!({ "rows": result.results::<Row>()?, "rows_read": read }))
@@ -196,6 +206,20 @@ async fn together(db: &D1Database) -> Result<Response> {
     Response::from_json(&json!([shown(first), shown(second)]))
 }
 
+/// `Bindings::failed` after a level without a binding: one that goes on then,
+/// and one that refuses.
+async fn failures(env: &Env) -> Result<Response> {
+    let client = ClientKey::from_address(None);
+    let mut failed = Vec::new();
+    for on_failure in [OnFailure::Allow, OnFailure::Refuse] {
+        let level = Level::new("NO_BINDING", 1, Period::Ten, on_failure);
+        let counter = Bindings::new(env);
+        let passed = check_client(&counter, &level, &client).await.is_ok();
+        failed.push((passed, counter.failed()));
+    }
+    Response::from_json(&failed)
+}
+
 /// One email to `<to>@example.com` through the provider of the test.
 async fn send(env: &Env, to: &str) -> Result<Response> {
     let url = env.var("MAIL_URL")?.to_string();
@@ -205,8 +229,6 @@ async fn send(env: &Env, to: &str) -> Result<Response> {
     let (Ok(config), Ok(message)) = (config, message) else {
         return Response::error("The check is wrong", 500);
     };
-    let Ok(request) = MailTransport::from(config).prepare(&message) else {
-        return Response::error("The check is wrong", 500);
-    };
-    Response::ok(format!("{:?}", mail::send(&request).await))
+    let outcome = steps::send(&MailTransport::from(config), &message).await?;
+    Response::ok(format!("{outcome:?}"))
 }

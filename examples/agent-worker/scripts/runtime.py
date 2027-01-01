@@ -1,5 +1,6 @@
 """Starts the Worker with `wrangler dev` (local mode: no account, no deployment) and sends
 requests to it. Every file that it writes is under .wrangler/e2e, which git ignores."""
+import contextlib
 import http.client
 import json
 import os
@@ -96,6 +97,18 @@ class Worker:
                 continue
 
 
+@contextlib.contextmanager
+def bare():
+    """The Worker of the last build without `wrangler dev` (see bare.mjs)."""
+    if port_is_open():
+        raise SystemExit(f"port {PORT} is in use; set E2E_PORT")
+    command = ["node", ROOT / "scripts/bare.mjs", str(PORT)]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
+        if process.stdout.readline() != "ready\n":
+            raise SystemExit("the Worker did not start without wrangler dev")
+        yield  # leaving the block closes its input, and then it stops
+
+
 class Answer:
     """The status, the headers and the body of one answer."""
 
@@ -123,5 +136,20 @@ def send(method, path, body=None, headers=None, chunked=False):
     try:
         connection.request(method, path, body, headers, encode_chunked=chunked)
         return Answer(connection.getresponse())
+    finally:
+        connection.close()
+
+
+def send_a_part(path, headers, seconds=4):
+    """Promises a body of 60,000 bytes, sends 100 and waits. None: no answer in `seconds`."""
+    connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=seconds)
+    try:
+        connection.putrequest("POST", path)
+        for name, value in {**headers, "Content-Length": "60000"}.items():
+            connection.putheader(name, value)
+        connection.endheaders(b" " * 100)
+        return Answer(connection.getresponse())
+    except TimeoutError:
+        return None
     finally:
         connection.close()

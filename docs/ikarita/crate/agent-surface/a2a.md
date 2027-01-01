@@ -21,8 +21,10 @@ x-ikarita-format: "1"
 > The checks run in the order of `/mcp`, with the same code
 > ([`crate::rpc`]): the browser origin, the body size (64 KiB), the rate
 > limit of the host, the JSON-RPC parse (one request; no batches), the
-> `A2A-Version`, the host's refusal of the caller, then the method. A token
-> tool runs only with [`Admission::Allowed`]. A notification (no `id`)
+> `A2A-Version`, the host's refusal of the caller, then the method. A body
+> that is not valid gets the refusal too, because a host may leave out the
+> body of a caller that it refused. A token tool runs only with
+> [`Admission::Allowed`]. A notification (no `id`)
 > runs nothing and gets 202 with no body, as JSON-RPC 2.0 says.
 >
 > A JSON-RPC result or error is HTTP 200, as the binding wants; a refusal
@@ -40,9 +42,9 @@ None.
 
 - [module `agent-surface::binding`](binding.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/a2a/methods.rs:13`](../../../../crates/agent-surface/src/a2a/methods.rs#L13)
 - [module `agent-surface::error`](error.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/a2a/answer.rs:13`](../../../../crates/agent-surface/src/a2a/answer.rs#L13)
-- [module `agent-surface::http`](http.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:40`](../../../../crates/agent-surface/src/a2a/mod.rs#L40)
-- [module `agent-surface::registry`](registry.md) · approximate · `use` line, and 1 relation of a part inside · [`crates/agent-surface/src/a2a/mod.rs:41`](../../../../crates/agent-surface/src/a2a/mod.rs#L41)
-- [module `agent-surface::rpc`](rpc.md) · approximate · `use` line, path in the code, and 8 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:43`](../../../../crates/agent-surface/src/a2a/mod.rs#L43)
+- [module `agent-surface::http`](http.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:42`](../../../../crates/agent-surface/src/a2a/mod.rs#L42)
+- [module `agent-surface::registry`](registry.md) · approximate · `use` line, and 1 relation of a part inside · [`crates/agent-surface/src/a2a/mod.rs:43`](../../../../crates/agent-surface/src/a2a/mod.rs#L43)
+- [module `agent-surface::rpc`](rpc.md) · approximate · `use` line, path in the code, and 8 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:45`](../../../../crates/agent-surface/src/a2a/mod.rs#L45)
 - [module `agent-surface::text`](text.md) · approximate · 3 relations of parts inside · [`crates/agent-surface/src/a2a/message.rs:20`](../../../../crates/agent-surface/src/a2a/message.rs#L20)
 - [module `agent-surface::tool`](tool.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/a2a/methods.rs:18`](../../../../crates/agent-surface/src/a2a/methods.rs#L18)
 

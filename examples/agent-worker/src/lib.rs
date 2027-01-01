@@ -3,13 +3,13 @@
 //! runs it on the local Workers runtime. The marked code is the example in
 //! the README of `worker-host`.
 //!
-//! Modules: `tools` is the registry and its D1 backend, `access` asks for the
-//! permission of the token, `activity` keeps what an agent did, `checks` has
-//! the routes that only the test uses.
+//! Modules: `tools` is the registry and its D1 backend, `activity` keeps what
+//! an agent did, `checks` has the routes that only the test uses, and `steps`
+//! the small examples of the READMEs.
 
-mod access;
 mod activity;
 mod checks;
+mod steps;
 mod tools;
 
 // README use: begin
@@ -27,6 +27,16 @@ const LEVELS: Levels = Levels {
     anonymous: Level::new("RATE_LIMIT_ANONYMOUS", 5, Period::Ten, OnFailure::Refuse),
     token: Level::new("RATE_LIMIT_TOKEN", 20, Period::Sixty, OnFailure::Refuse),
 };
+
+/// The permission that each token tool needs. No answer: no token runs it, so a
+/// new tool that somebody forgets here is closed.
+fn permission_of(tool: &str) -> Option<&'static str> {
+    match tool {
+        "save_note" => Some("write"),
+        "publish_note" => Some("publish"),
+        _ => None,
+    }
+}
 
 #[event(fetch)]
 async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Response> {
@@ -55,16 +65,19 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Respo
     if limited && counter.failed() {
         return Response::error("Try again later.", 503);
     }
-    // 2. The body, up to 64 KiB.
-    let request = surface::request(&mut req, &origin).await?;
+    // 2. The body, up to 64 KiB, and none for a caller that is refused.
+    let request = surface::request(&mut req, &origin, &caller.admission).await?;
     // 3. The permission of the token, then the tool. `None`: another page.
     let notes = tools::Notes::new(env.d1("DB")?, caller.token.as_ref());
-    match access::answer(&notes, &request, caller.admission, caller.token.as_ref()).await {
+    let answer = caller.answer(&tools::REGISTRY, &request, &notes, &[], permission_of);
+    match answer.await {
         Some(answer) => {
             // 4. What the agent did, before the reply goes.
+            // README keep: begin
             if let (Some(token), Some(report)) = (&caller.token, &answer.report) {
                 activity::keep(&db, token, report, notes.target().as_deref()).await;
             }
+            // README keep: end
             Ok(surface::response(answer.response)?)
         }
         None => Response::error("Not found", 404),

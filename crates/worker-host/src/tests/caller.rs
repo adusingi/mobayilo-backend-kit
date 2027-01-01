@@ -16,7 +16,7 @@ const LEVELS: Levels = Levels {
     anonymous: Level::new("ANONYMOUS", 20, Period::Ten, OnFailure::Refuse),
     token: Level::new("TOKEN", 100, Period::Sixty, OnFailure::Refuse),
 };
-const TOKEN: &str = "app_live_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+pub(super) const TOKEN: &str = "app_live_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 /// Gives `answer` at the level `name`, else "within", and keeps the keys.
 struct Fake {
@@ -46,7 +46,7 @@ impl Counter for Fake {
 
 /// The token with the id 7 for what was presented. Its digest is the
 /// presented one (RustCrypto SHA-256 of [`TOKEN`] is checked by `api-tokens`).
-fn active(presented: &PresentedToken) -> ActiveToken {
+pub(super) fn active(presented: &PresentedToken, permissions: &str) -> ActiveToken {
     let find = find_active("app", presented).unwrap();
     let statement = find.statement();
     let digest = match statement.params() {
@@ -59,7 +59,7 @@ fn active(presented: &PresentedToken) -> ActiveToken {
         name: "CI".to_owned(),
         digest,
         last_used_at: None,
-        permissions: "read".to_owned(),
+        permissions: permissions.to_owned(),
     };
     find.accepted(row).unwrap()
 }
@@ -90,7 +90,7 @@ fn run(counter: &Fake, token: Option<&str>, lookup: Lookup) -> (Result<Caller, E
     let caller = decide(counter, &rules, &from, async |presented| {
         lookups.set(lookups.get() + 1);
         match lookup {
-            Lookup::Finds => Ok(Some(active(&presented))),
+            Lookup::Finds => Ok(Some(active(&presented, "read"))),
             Lookup::FindsNothing => Ok(None),
             Lookup::Fails => Err(Error::Run),
         }

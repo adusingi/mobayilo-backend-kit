@@ -1,8 +1,8 @@
 //! What can be tested without a Worker; the rest is in `scripts/e2e.py`.
 #![allow(clippy::unwrap_used)]
 
-use crate::access::permission_of;
 use crate::activity::action;
+use crate::permission_of;
 use crate::tools::REGISTRY;
 use agent_activity::Effect;
 use agent_surface::{Access, Interface, Report, testkit};
@@ -22,6 +22,14 @@ fn every_token_tool_has_a_permission() {
     }
 }
 
+/// An open default here would open each new tool for every token.
+#[test]
+fn a_tool_that_nobody_named_has_no_permission() {
+    for tool in ["a_new_tool", "list_notes", ""] {
+        assert_eq!(permission_of(tool), None, "{tool}");
+    }
+}
+
 #[test]
 fn the_migrations_are_the_schemas_of_the_crates() {
     let migration = include_str!("../migrations/0001_api_tokens.sql");
@@ -30,20 +38,67 @@ fn the_migrations_are_the_schemas_of_the_crates() {
     assert!(migration.ends_with(agent_activity::sql::SCHEMA.trim_start()));
 }
 
+/// The code between the marks of `name`, without the marks inside it and
+/// without the indentation of its first line, as a block of a README.
+fn block(source: &str, name: &str) -> String {
+    let begin = format!("// README {name}: begin\n");
+    let start = source.find(&begin).unwrap() + begin.len();
+    let stop = source.find(&format!("// README {name}: end\n")).unwrap();
+    let code = source[start..stop].trim_end();
+    let indent = &code[..code.len() - code.trim_start().len()];
+    let lines = code.lines();
+    let lines = lines.filter(|line| !line.trim_start().starts_with("// README "));
+    let lines = lines.map(|line| line.strip_prefix(indent).unwrap_or(line).to_owned() + "\n");
+    format!("```rust\n{}```\n", lines.collect::<String>())
+}
+
+/// Whether `readme` has this block, alone or in a step of a list.
+fn shows(readme: &str, block: &str) -> bool {
+    let lines = block.lines();
+    let in_list = lines.map(|line| format!("   {line}").trim_end().to_owned() + "\n");
+    readme.contains(block) || readme.contains(&in_list.collect::<String>())
+}
+
 #[test]
 fn the_readme_of_worker_host_shows_this_worker() {
-    let source = include_str!("lib.rs");
-    let begin = "// README use: begin\n";
-    let start = source.find(begin).unwrap() + begin.len();
-    let stop = source.find("// README use: end\n").unwrap();
+    let readme = include_str!("../../../crates/worker-host/README.md");
+    let handler = block(include_str!("lib.rs"), "use");
     // The README has no route of the test.
-    let (before, rest) = source[start..stop]
+    let (before, rest) = handler
         .split_once("    if req.path().starts_with(\"/checks/\")")
         .unwrap();
     let (_, after) = rest.split_once("    }\n").unwrap();
-    let readme = include_str!("../../../crates/worker-host/README.md");
-    let code = format!("```rust\n{before}{after}```\n");
-    assert!(readme.contains(&code), "the README differs");
+    assert!(shows(readme, &format!("{before}{after}")), "the handler");
+    for name in ["statements", "mail"] {
+        assert!(
+            shows(readme, &block(include_str!("steps.rs"), name)),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_readme_of_agent_activity_shows_this_code() {
+    let readme = include_str!("../../../crates/agent-activity/README.md");
+    let activity = include_str!("activity.rs");
+    for (source, name) in [
+        (activity, "use"),
+        (activity, "batch"),
+        (include_str!("lib.rs"), "keep"),
+        (include_str!("checks.rs"), "page"),
+        (include_str!("steps.rs"), "prune"),
+    ] {
+        assert!(shows(readme, &block(source, name)), "{name}");
+    }
+}
+
+/// A block of Rust that no test compares can stop to compile (review 31, S4).
+#[test]
+fn every_block_of_rust_in_the_two_readmes_is_compared() {
+    let worker_host = include_str!("../../../crates/worker-host/README.md");
+    let activity = include_str!("../../../crates/agent-activity/README.md");
+    let blocks = |readme: &str| readme.matches("```rust\n").count();
+    assert_eq!((blocks(worker_host), blocks(activity)), (3, 5));
 }
 
 /// An active token of `ana` with the id 7 and the name `Laptop`.
@@ -99,25 +154,5 @@ fn a_read_and_a_call_of_no_tool_are_not_kept() {
     for call in ["list_notes", "initialize", "unknown"] {
         let report = report(call, Interface::Mcp, "ok");
         assert!(action(&token, &report, None, 1).is_none(), "{call}");
-    }
-}
-
-#[test]
-fn the_readme_of_agent_activity_shows_this_code() {
-    let source = include_str!("activity.rs");
-    let readme = include_str!("../../../crates/agent-activity/README.md");
-    for name in ["use", "batch"] {
-        let begin = format!("// README {name}: begin\n");
-        let start = source.find(&begin).unwrap() + begin.len();
-        let stop = source.find(&format!("// README {name}: end\n")).unwrap();
-        let code = source[start..stop].trim_end().lines();
-        // The batch is inside a function: 4 spaces of indentation.
-        let indent = if name == "batch" { "    " } else { "" };
-        let code: String = code
-            .map(|line| line.strip_prefix(indent).unwrap_or(line))
-            .map(|line| line.to_owned() + "\n")
-            .collect();
-        let code = format!("```rust\n{}```\n", code);
-        assert!(readme.contains(&code), "the block {name} differs");
     }
 }

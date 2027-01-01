@@ -34,7 +34,7 @@ fn refusal(token: &ActiveToken, needed: Option<&str>) -> Option<String> {
     }
 }
 
-/// Runs the request for the caller that `caller` gave (`agent-surface`,
+/// Runs the request for the caller that `decide` gave (`agent-surface`,
 /// step 4). `token` is `Some` only for an active token.
 async fn answer(
     backend: &Backend,
@@ -57,7 +57,8 @@ async fn answer(
         allowed_origins: &[],
     };
     let mut answer = REGISTRY.handle(request, &cx).await?;
-    if let Some(challenge) = refused {
+    // Another mistake, like a wrong protocol version, can answer first.
+    if let Some(challenge) = refused.filter(|_| answer.response.status == 403) {
         answer.response = answer.response.header("www-authenticate", challenge);
     }
     Some(answer)
@@ -169,6 +170,16 @@ fn a_caller_without_a_token_is_still_asked_for_one() {
         let asked = Some(REGISTRY.service.token.challenge);
         assert_eq!(challenge(&answer), asked, "{}", request.path);
     }
+}
+
+/// Review 31, N4: this answer is about the version, not about the permission.
+#[test]
+fn only_the_403_says_which_permission_is_missing() {
+    let request = call("save_item", a2a::save_input());
+    let request = request.with_header("MCP-Protocol-Version", "1999-01-01");
+    let (answer, items) = send(&key(&["read"]), &request, true);
+    assert_eq!((answer.response.status, items), (400, 3));
+    assert_eq!(challenge(&answer), None);
 }
 
 #[test]

@@ -18,7 +18,7 @@ product has no copy of it:
 | `d1` | `passwordless-auth`, `api-tokens`, `agent-activity`, `forms`, `newsletter`, `stripe-protocol` (both payment crates), or `d1` for your own statements | Runs a statement or a batch on D1: `rows`, `one`, `run`, `batch`. |
 | `limits` | `rate-limit` | Counts each level with the rate-limit binding of its name. |
 | `surface` | `agent-surface` | A Worker request as a request of `agent-surface`, and its response back. |
-| `caller` | `agent-surface`, `api-tokens` and `rate-limit` together | Who sends a request: the limits, the token, "last used". |
+| `caller` | `agent-surface`, `api-tokens` and `rate-limit` together | Who sends a request: the limits, the token, "last used". Then `Caller::answer`: the permission of the token, and the tool. |
 | `mail` | `mail-delivery` | Sends one prepared email, with a time limit. |
 
 `now`, `method` and `client_address` are always there. No feature is on by default, so your
@@ -36,13 +36,19 @@ the logic crates with the adapters that their READMEs describe.
 - **A batch is all or nothing**, and `run` gives the number of changed rows, because some
   guards of the crates are read from it. A missing number is an error, never "0 rows".
 - **A limit that cannot count never says "within".** A missing binding is a failed count.
-  The `OnFailure` of the level decides what it means, and `Bindings::failed` tells your
-  Worker, so that it can answer 503 and not "too many requests".
+  The `OnFailure` of the level decides what it means. `Bindings::failed` tells your Worker
+  that such a count refused, so that it can answer 503 and not "too many requests".
 - **A body above 64 KiB never comes into memory as a whole.** The body is read in pieces and
   the read stops one byte after the limit. `Content-Length` is not used, because it can be
   missing or wrong. `Registry::handle` then answers 413 and runs no tool.
 - **The origin comes from your configuration.** `surface::request` takes an `Origin`, never
-  the `Host` header. The method is the real one, and a repeated response header stays repeated.
+  the `Host` header. An origin with the default port (`https://example.com:443`) or the port 0
+  is an error that says so, because a browser never sends it and your own pages would get a 403. The method is the real one, and a repeated response header stays repeated.
+- **A tool that nobody named is closed.** `Caller::answer` refuses a token for each tool that
+  is not public and has no permission in your list. The 403 names what is missing.
+- **A caller that is refused costs no body.** `surface::request` needs the `Admission`, and
+  reads the body only for a caller that may go on. The 401 or 429 goes out at once, in the
+  form of the interface. It has no message id, because nobody read the message.
 - **The limits and the token come before the body**, in the order of `rate_limit::admit`. A
   malformed, unknown or revoked token is refused; it never becomes an anonymous caller. A
   token that cannot be looked up is an error, and you answer 503.
@@ -64,8 +70,9 @@ the logic crates with the adapters that their READMEs describe.
    ```
 
 2. An agent surface with tokens is this handler. `tools` is your registry and its backend,
-   and `access::answer` asks for the permission of the token (README of `api-tokens`,
-   "Permissions"). `activity::keep` is the record of what an agent did (README of
+   and `permission_of` is your list of what each tool needs: `Caller::answer` runs a tool
+   only for a token that has the permission (README of `api-tokens`, "Permissions").
+   `activity::keep` is the record of what an agent did (README of
    `agent-activity`); leave step 4 out when you do not use it. The whole Worker is
    [`examples/agent-worker`](../../examples/agent-worker), and a test compares this text
    with it:
@@ -85,6 +92,16 @@ const LEVELS: Levels = Levels {
     anonymous: Level::new("RATE_LIMIT_ANONYMOUS", 5, Period::Ten, OnFailure::Refuse),
     token: Level::new("RATE_LIMIT_TOKEN", 20, Period::Sixty, OnFailure::Refuse),
 };
+
+/// The permission that each token tool needs. No answer: no token runs it, so a
+/// new tool that somebody forgets here is closed.
+fn permission_of(tool: &str) -> Option<&'static str> {
+    match tool {
+        "save_note" => Some("write"),
+        "publish_note" => Some("publish"),
+        _ => None,
+    }
+}
 
 #[event(fetch)]
 async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Response> {
@@ -110,11 +127,12 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Respo
     if limited && counter.failed() {
         return Response::error("Try again later.", 503);
     }
-    // 2. The body, up to 64 KiB.
-    let request = surface::request(&mut req, &origin).await?;
+    // 2. The body, up to 64 KiB, and none for a caller that is refused.
+    let request = surface::request(&mut req, &origin, &caller.admission).await?;
     // 3. The permission of the token, then the tool. `None`: another page.
     let notes = tools::Notes::new(env.d1("DB")?, caller.token.as_ref());
-    match access::answer(&notes, &request, caller.admission, caller.token.as_ref()).await {
+    let answer = caller.answer(&tools::REGISTRY, &request, &notes, &[], permission_of);
+    match answer.await {
         Some(answer) => {
             // 4. What the agent did, before the reply goes.
             if let (Some(token), Some(report)) = (&caller.token, &answer.report) {
@@ -127,32 +145,71 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Respo
 }
 ```
 
-3. Statements run with `d1`. The `Statement` of each logic crate works as it is:
+3. Statements run with `d1`. The `Statement` of each logic crate works as it is. An error of
+   a logic crate is not a `worker::Error`, so give its text to `?`; the text holds no value:
 
    ```rust
-   let changed = d1::run(&db, &sql::revoke(APP, principal, id, now())?).await?; // 1: revoked
-   let batch = d1::batch(&db, create.statements()).await?;                      // one transaction
-   let ids = batch.rows::<IdRow>(0)?;
+   use api_tokens::sql::{self, CreateMode};
+   use api_tokens::{NewToken, Permissions};
+   use serde::Deserialize;
+   use worker::D1Database;
+   use worker_host::{d1, now};
+
+   #[derive(Deserialize)]
+   struct Id {
+       id: i64,
+   }
+
+   /// Stores a token that may only read, as one transaction, and gives its id.
+   /// `None`: the owner has 10 active tokens already.
+   async fn store(db: &D1Database, owner: &str, token: &NewToken) -> worker::Result<Option<i64>> {
+       let may = Permissions::new(["read"]).map_err(|e| e.to_string())?;
+       let most = CreateMode::AtMost(10);
+       let create = sql::create("notes", owner, token, "Laptop", &may, most, now());
+       let create = create.map_err(|e| e.to_string())?;
+       let batch = d1::batch(db, create.statements()).await?;
+       let ids: Vec<i64> = batch.rows::<Id>(0)?.iter().map(|row| row.id).collect();
+       Ok(create.stored_id(&[&ids]).map_err(|e| e.to_string())?)
+   }
+
+   /// `false`: this owner has no active token with this id.
+   async fn revoke(db: &D1Database, owner: &str, id: i64) -> worker::Result<bool> {
+       let revoke = sql::revoke("notes", owner, id, now()).map_err(|e| e.to_string())?;
+       Ok(d1::run(db, &revoke).await? == 1)
+   }
    ```
 
    For a statement of your own, implement `d1::Statement`: the SQL text and its `Param`s. A
    batch can hold statements of more than one type: `&[&change as &dyn Statement, &record]`.
 
-4. Mail: `mail::send(&transport.prepare(&message)?).await`. In `ctx.wait_until`, take care of
-   the outcome there, as no person sees it.
+4. Mail. In `ctx.wait_until`, take care of the outcome there, as no person sees it:
 
+   ```rust
+   use mail_delivery::{DeliveryOutcome, MailTransport, Message};
+   use worker_host::mail;
+
+   /// `Err`: the message could not be prepared, and nothing was sent.
+   pub async fn send(transport: &MailTransport, message: &Message) -> worker::Result<DeliveryOutcome> {
+       let prepared = transport.prepare(message).map_err(|e| e.to_string())?;
+       Ok(mail::send(&prepared).await)
+   }
+   ```
+
+A test compares each block of this section with `examples/agent-worker`.
 [`examples/worker-starter`](../../examples/worker-starter) uses the crate for sign-in, two
 forms and a newsletter.
 
 ## What the host must do itself
 
-- **Ask for the permission.** `Admission::Allowed` means that the token is active and within
-  its limit, nothing more. Use `Caller::token` and `ActiveToken::allows` before a tool runs.
-- Call `caller` before `surface::request`, so that a caller over the limit costs no body.
+- **Name the permission of each tool**, and run the tools with `Caller::answer`, not with
+  `Registry::handle`. `Admission::Allowed` means that the token is active and within its limit,
+  nothing more. In a route that is no tool, ask `ActiveToken::allows` yourself.
+- Give `surface::request` the admission of `caller`, never one that you wrote.
 - Answer 503 for an `Err` of `caller`. Never go on without a caller.
 - Keep each `Level` equal to its binding in `wrangler.jsonc`, and choose its `OnFailure`.
 - Set the public origin in a variable, and apply the D1 migrations.
-- Do not use the body of `surface::request` for a route of your own: a large one is cut.
+- Do not use the body of `surface::request` for a route of your own: a large one is cut, and
+  the one of a refused caller is empty.
 - After `Error::Run` of a write, ask the database what it holds before you write again. The
   answer can be lost after the write is stored.
 - Log the step only. Do not log a request, a header or an email beside it.
@@ -168,19 +225,23 @@ forms and a newsletter.
    for every request from outside. Under `wrangler dev` a client can write it.
 4. **The body limit counts after each piece.** One piece is what the runtime gives at a time,
    so a little more than the limit can be in the memory of the runtime.
-5. **The limits of the bindings are approximate** and separate for each Cloudflare location
+5. **The rest of a refused body still travels.** The Worker does not read it, but the client
+   can go on to send it. `wrangler dev` reads it before it gives the answer, so there you do
+   not see that the answer is early.
+6. **The limits of the bindings are approximate** and separate for each Cloudflare location
    (README of `rate-limit`).
-6. **A send that is `Unknown` may have arrived.** The crate never sends again.
+7. **A send that is `Unknown` may have arrived.** The crate never sends again.
 
 ## Build, test, size
 
 - `cargo test -p worker-host --all-features`: what needs no Worker (the values of each crate,
-  the limit of a body, the origin, the order of the decision). The crate also compiles for
+  the limit of a body, the origin, the order of the decision, the permission of a token over REST, MCP and A2A). The crate also compiles for
   the own computer, only for these checks.
-- `python3 examples/agent-worker/scripts/e2e.py`: 102 checks on the local Workers runtime with
+- `python3 examples/agent-worker/scripts/e2e.py`: 109 checks on the local Workers runtime with
   real D1 and real rate-limit bindings. REST, MCP and A2A each with no token, a bad token, a
   token without the permission, a good token, a limit that is reached, a binding that is
-  missing, a large body with and without `Content-Length`, and the records of `agent-activity`. It needs `worker-build` and
+  missing, a large body with and without `Content-Length`, a refused caller whose body never
+  ends, and the records of `agent-activity`. It needs `worker-build` and
   `npm ci` in `examples/worker-starter`, and no Cloudflare account.
 - Measured on 2027-01-01, local, `worker-build` 0.9.0: `examples/worker-starter` with its own
   adapters was 838,335 bytes of Wasm (297,728 with gzip -9). With this crate it is 835,325

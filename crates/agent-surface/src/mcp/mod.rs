@@ -113,7 +113,11 @@ async fn post<B: ?Sized>(
     };
     let (res, outcome) = match (refusal::limit(cx.admission), parsed) {
         (Some(secs), _) => (refusal::rate_limited(secs, None), "rate_limited"),
-        (None, Err((id, err))) => fail_response(registry, id.as_ref(), Era::Modern, Fail::Rpc(err)),
+        // A host reads no body of a caller that it refused: say why, not "parse error".
+        (None, Err((id, err))) => match refusal::denied(cx.admission) {
+            Some(denied) => auth_error(denied, id.as_ref()),
+            None => fail_response(registry, id.as_ref(), Era::Modern, Fail::Rpc(err)),
+        },
         (None, Ok(Message::Notification)) => (Response::empty(202), "ok"),
         (None, Ok(Message::Request(c))) => match request(registry, req, cx, c).await {
             Ok(done) => done,

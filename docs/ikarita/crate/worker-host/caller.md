@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module worker-host::caller"
-description: "Who sends a request: the rate limits, then the token, as the decision that `agent-surface` needs."
+description: "Who sends a request: the rate limits, then the token, as the decision that `agent-surface` needs, and then what the token may do."
 x-ikarita-format: "1"
 ---
 
@@ -15,7 +15,7 @@ x-ikarita-format: "1"
 ## What it does
 
 > Who sends a request: the rate limits, then the token, as the decision
-> that `agent-surface` needs.
+> that `agent-surface` needs, and then what the token may do.
 
 ## Entry points and pages
 
