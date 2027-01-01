@@ -17,6 +17,7 @@ fn token_with(stored: &str) -> sql::ActiveToken {
     let row = FoundRow {
         id: 7,
         principal: "user-1".to_owned(),
+        name: "CI".to_owned(),
         digest: presented.digest.to_vec(),
         last_used_at: None,
         permissions: stored.to_owned(),

@@ -56,6 +56,7 @@ fn active(presented: &PresentedToken) -> ActiveToken {
     let row = FoundRow {
         id: 7,
         principal: "ana".to_owned(),
+        name: "CI".to_owned(),
         digest,
         last_used_at: None,
         permissions: "read".to_owned(),

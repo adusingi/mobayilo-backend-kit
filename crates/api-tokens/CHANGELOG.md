@@ -3,7 +3,7 @@ type: Changelog
 title: api-tokens changelog
 description: Changes of the api-tokens crate, newest first.
 tags: [rust, auth, api-keys, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:22:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:10:00+09:00" }
 ---
 
 # Changelog
@@ -18,6 +18,8 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:22:32+09:00" 
   on an active token only. There is no order and no wildcard: `write` does not include
   `read`. The README has the check before a tool of `agent-surface` runs.
 - `sql::MIGRATION_0_7`: the column `permissions` for a database of 0.2.0 to 0.6.0.
+- `ActiveToken::name()`: the name that the owner gave the token, so that a record of what an
+  agent did can name it (ticket 30).
 - New limits: `MAX_PERMISSIONS` (32) and `MAX_PERMISSION_BYTES` (64).
 
 ### Changed (breaking)
@@ -26,16 +28,16 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:22:32+09:00" 
   migration has no permission.
 - `sql::create` takes the permissions, after the name. In `CREATE_TOKEN` and
   `INSERT_REPLACING_TOKEN`, `?7` is now the permissions and `?8` the old `?7`.
-- `FoundRow` has the new field `permissions`; `FIND_ACTIVE_TOKEN` and `LIST_TOKENS`
-  return the column.
+- `FoundRow` has the new fields `permissions` and `name`. `FIND_ACTIVE_TOKEN` returns both
+  columns, and `LIST_TOKENS` also returns `permissions`.
 
 ### How to update from 0.6.0
 
 1. **Migrate first.** Add `sql::MIGRATION_0_7` as a new migration, and apply it before you
    deploy the new program. The old program works on the new table, but the new program
    does not work on the old one.
-2. Give `&Permissions` to `sql::create`, and read the column `permissions` into
-   `FoundRow`. The program does not compile until you do both.
+2. Give `&Permissions` to `sql::create`, and read the columns `permissions` and
+   `name` into `FoundRow`. The program does not compile until you do both.
 3. If each active token may do everything in your product, and this must stay so, you need
    nothing more: the crate refuses nothing by itself.
 4. Else add the check of the README section "Permissions". From then on each old token
