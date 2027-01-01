@@ -39,8 +39,8 @@ pub(super) fn number(n: i64) -> Result<f64, Error> {
     Ok(n as f64)
 }
 
-/// [`Statement`] for the type `$statement` of a logic crate, with the match
-/// arms from its `Value` to a [`Param`].
+/// [`Statement`] for the `sql::Statement` of a logic crate, with a [`Param`]
+/// for each variant of its `sql::Value`.
 #[cfg(any(
     feature = "api-tokens",
     feature = "forms",
@@ -49,78 +49,61 @@ pub(super) fn number(n: i64) -> Result<f64, Error> {
     feature = "stripe-protocol"
 ))]
 macro_rules! statement {
-    ($statement:ty { $($value:pat => $param:expr),+ $(,)? }) => {
-        impl Statement for $statement {
+    ($krate:ident $(<$life:lifetime>)? { $($kind:ident $(($v:ident))? => $param:expr),+ }) => {
+        impl Statement for $krate::sql::Statement $(<$life>)? {
             fn sql(&self) -> &'static str {
                 // The method of the crate, not the one of the trait.
-                <$statement>::sql(self)
+                $krate::sql::Statement::sql(self)
             }
 
             fn params(&self) -> Vec<Param<'_>> {
-                let params = <$statement>::params(self).iter();
-                params.map(|value| match value { $($value => $param),+ }).collect()
+                use $krate::sql::Value;
+                let params = $krate::sql::Statement::params(self).iter();
+                params
+                    .map(|value| match value { $(Value::$kind $(($v))? => $param),+ })
+                    .collect()
             }
         }
     };
 }
 
 #[cfg(feature = "api-tokens")]
-mod tokens {
-    use super::{Param, Statement};
-    use api_tokens::sql::{self, Value};
-    statement!(sql::Statement<'_> {
-        Value::Integer(n) => Param::Integer(*n),
-        Value::Text(text) => Param::Text(text),
-        Value::Blob(bytes) => Param::Blob(bytes),
-    });
-}
+statement!(api_tokens<'_> {
+    Integer(n) => Param::Integer(*n),
+    Text(text) => Param::Text(text),
+    Blob(bytes) => Param::Blob(bytes)
+});
 
 #[cfg(feature = "forms")]
-mod forms_sql {
-    use super::{Param, Statement};
-    use forms::sql::{self, Value};
-    statement!(sql::Statement {
-        Value::Integer(n) => Param::Integer(*n),
-        Value::Text(text) => Param::Text(text),
-        Value::Blob(bytes) => Param::Blob(bytes),
-    });
-}
+statement!(forms {
+    Integer(n) => Param::Integer(*n),
+    Text(text) => Param::Text(text),
+    Blob(bytes) => Param::Blob(bytes)
+});
 
 #[cfg(feature = "newsletter")]
-mod newsletter_sql {
-    use super::{Param, Statement};
-    use newsletter::sql::{self, Value};
-    statement!(sql::Statement<'_> {
-        Value::Null => Param::Null,
-        Value::Integer(n) => Param::Integer(*n),
-        Value::Text(text) => Param::Text(text),
-        Value::Blob(bytes) => Param::Blob(&bytes[..]),
-    });
-}
+statement!(newsletter<'_> {
+    Null => Param::Null,
+    Integer(n) => Param::Integer(*n),
+    Text(text) => Param::Text(text),
+    Blob(bytes) => Param::Blob(&bytes[..])
+});
 
 #[cfg(feature = "passwordless-auth")]
-mod auth {
-    use super::{Param, Statement};
-    use passwordless_auth::sql::{self, Value};
-    statement!(sql::Statement<'_> {
-        Value::Null => Param::Null,
-        Value::Integer(n) => Param::Integer(*n),
-        Value::Text(text) => Param::Text(text),
-        Value::Blob(bytes) => Param::Blob(bytes),
-    });
-}
+statement!(passwordless_auth<'_> {
+    Null => Param::Null,
+    Integer(n) => Param::Integer(*n),
+    Text(text) => Param::Text(text),
+    Blob(bytes) => Param::Blob(bytes)
+});
 
-/// `topup-payments` and `subscription-payments` share this type.
+// `topup-payments` and `subscription-payments` share this type.
 #[cfg(feature = "stripe-protocol")]
-mod payments {
-    use super::{Param, Statement};
-    use stripe_protocol::sql::{self, Value};
-    statement!(sql::Statement {
-        Value::Null => Param::Null,
-        Value::Integer(n) => Param::Integer(*n),
-        Value::Text(text) => Param::Text(text),
-    });
-}
+statement!(stripe_protocol {
+    Null => Param::Null,
+    Integer(n) => Param::Integer(*n),
+    Text(text) => Param::Text(text)
+});
 
 #[cfg(all(
     test,

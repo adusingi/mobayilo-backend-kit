@@ -29,7 +29,7 @@ None.
 - [module `passwordless-auth::evaluate`](evaluate.md) · approximate · `use` line · [`crates/passwordless-auth/src/evaluate.rs:3`](../../../../crates/passwordless-auth/src/evaluate.rs#L3)
 - [module `passwordless-auth::issue`](issue.md) · approximate · `use` line · [`crates/passwordless-auth/src/issue.rs:4`](../../../../crates/passwordless-auth/src/issue.rs#L4)
 
-Indirect: 3 more parts, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

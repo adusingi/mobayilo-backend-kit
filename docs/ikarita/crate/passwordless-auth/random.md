@@ -33,8 +33,6 @@ None.
 - [module `passwordless-auth::reservation`](reservation.md) · approximate · `use` line · [`crates/passwordless-auth/src/reservation.rs:5`](../../../../crates/passwordless-auth/src/reservation.rs#L5)
 - [module `passwordless-auth::sql`](sql.md) · approximate · 2 relations of parts inside · [`crates/passwordless-auth/src/sql/confirm.rs:7`](../../../../crates/passwordless-auth/src/sql/confirm.rs#L7)
 
-Indirect: 1 more part, through the parts above.
-
 ## Neighbours
 
 ```mermaid

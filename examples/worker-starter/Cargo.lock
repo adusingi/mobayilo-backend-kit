@@ -852,6 +852,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "worker-host"
+version = "0.6.0"
+dependencies = [
+ "forms",
+ "futures-util",
+ "mail-delivery",
+ "newsletter",
+ "passwordless-auth",
+ "rate-limit",
+ "serde",
+ "worker",
+]
+
+[[package]]
 name = "worker-macros"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -880,6 +894,7 @@ dependencies = [
  "rate-limit",
  "serde",
  "worker",
+ "worker-host",
 ]
 
 [[package]]

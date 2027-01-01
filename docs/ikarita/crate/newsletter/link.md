@@ -46,7 +46,7 @@ Indirect: 1 more part, through the parts above.
 - [module `newsletter::email`](email.md) · approximate · `use` line · [`crates/newsletter/src/email.rs:8`](../../../../crates/newsletter/src/email.rs#L8)
 - [module `newsletter::keys`](keys.md) · approximate · path in the code · [`crates/newsletter/src/keys.rs:108`](../../../../crates/newsletter/src/keys.rs#L108)
 
-Indirect: 2 more parts, through the parts above.
+Indirect: 1 more part, through the parts above.
 
 ## Neighbours
 

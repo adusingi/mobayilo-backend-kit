@@ -77,7 +77,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-- [crate `worker-host`](../worker-host.md) · approximate · 1 relation of a part inside · [`crates/worker-host/src/d1/statement.rs:104`](../../../../crates/worker-host/src/d1/statement.rs#L104)
+None.
 
 ## Neighbours
 

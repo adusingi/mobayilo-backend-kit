@@ -42,16 +42,12 @@ ikarita writes the files in this folder from the code, at each commit. Do not ed
 
 ## Descriptions
 
-6 of 205 parts have no description.
+2 of 200 parts have no description.
 
 The description of a part is its entry in `docs/ikarita/descriptions/`, else its doc comment in the code.
 
 - [JavaScript file `site/static/site.js`](js-app/site/static/site~2ejs.md) · [`site/static/site.js`](../../site/static/site.js)
 - [folder `site/static`](js-app/site/static.md) · [`site/static/site.js`](../../site/static/site.js)
-- [module `worker-host::d1::statement::auth`](crate/worker-host/d1/statement/auth.md) · [`crates/worker-host/src/d1/statement.rs:102`](../../crates/worker-host/src/d1/statement.rs#L102)
-- [module `worker-host::d1::statement::forms_sql`](crate/worker-host/d1/statement/forms_sql.md) · [`crates/worker-host/src/d1/statement.rs:79`](../../crates/worker-host/src/d1/statement.rs#L79)
-- [module `worker-host::d1::statement::newsletter_sql`](crate/worker-host/d1/statement/newsletter_sql.md) · [`crates/worker-host/src/d1/statement.rs:90`](../../crates/worker-host/src/d1/statement.rs#L90)
-- [module `worker-host::d1::statement::tokens`](crate/worker-host/d1/statement/tokens.md) · [`crates/worker-host/src/d1/statement.rs:68`](../../crates/worker-host/src/d1/statement.rs#L68)
 
 ## The top of the repository
 

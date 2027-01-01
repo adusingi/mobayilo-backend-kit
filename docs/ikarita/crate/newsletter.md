@@ -106,7 +106,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:23`](../../../crates/worker-host/Cargo.toml#L23)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:23`](../../../crates/worker-host/Cargo.toml#L23)
 
 ## Neighbours
 
@@ -122,12 +122,11 @@ flowchart TB
 
 ## Inside
 
-This part has 5 parts inside, 2 related parts outside and 11 relations.
+This part has 5 parts inside, 1 related part outside and 10 relations.
 
 ```mermaid
 flowchart TB
   crate__mail_delivery("crate mail-delivery · library"):::outside
-  crate__worker_host("crate worker-host · library"):::outside
   subgraph crate__newsletter ["crate newsletter · library"]
     crate__newsletter__email["module email"]
     crate__newsletter__keys["module keys"]
@@ -135,7 +134,6 @@ flowchart TB
     crate__newsletter__sql["module sql"]
     crate__newsletter__subscription["module subscription"]
   end
-  crate__worker_host -.-> crate__newsletter__sql
   crate__newsletter__email -.-> crate__mail_delivery
   crate__newsletter__email -.-> crate__newsletter__link
   crate__newsletter__email -.-> crate__newsletter__sql
@@ -162,5 +160,5 @@ The rows are the rows of the interactive page. A part is above the parts that it
 ### Row 3
 
 - [module `newsletter::keys`](newsletter/keys.md) · The keys of the crate, derived from the app's 32-byte master key with HKDF-SHA256 (RustCrypto `hkdf`, `hmac`, `sha2`), the confirmation token, its keyed digest, and the signature of an unsubscribe link. · uses 1, used by 2
-- [module `newsletter::sql`](newsletter/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 2, used by 3
+- [module `newsletter::sql`](newsletter/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 2, used by 2
 - [module `newsletter::subscription`](newsletter/subscription.md) · The checked input of one subscribe (the list, the address, a name and the source) and of one confirm (the name and the consent version that the person who has the inbox chose). · uses 1, used by 2

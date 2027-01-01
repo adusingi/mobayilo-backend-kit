@@ -32,8 +32,6 @@ Indirect: 1 more part, through the parts above.
 - [module `passwordless-auth::evaluate`](evaluate.md) · approximate · `use` line, path in the code · [`crates/passwordless-auth/src/evaluate.rs:5`](../../../../crates/passwordless-auth/src/evaluate.rs#L5)
 - [module `passwordless-auth::sql`](sql.md) · approximate · 1 relation of a part inside · [`crates/passwordless-auth/src/sql/reserve.rs:6`](../../../../crates/passwordless-auth/src/sql/reserve.rs#L6)
 
-Indirect: 1 more part, through the parts above.
-
 ## Neighbours
 
 ```mermaid

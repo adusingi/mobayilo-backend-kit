@@ -26,9 +26,10 @@ mod newsletter_unsubscribe;
 mod session;
 
 use crate::config::Config;
-use crate::http::{method, page};
+use crate::http::page;
 use crate::pages;
 use worker::{Context, D1Database, Env, Request, Response, Result};
+use worker_host::method;
 
 /// What every handler needs.
 pub struct Ctx {
@@ -41,12 +42,6 @@ pub struct Ctx {
     /// The context of the request, for `wait_until`: work that runs after
     /// the answer (the confirmation email of the newsletter).
     pub worker: Context,
-}
-
-/// Unix seconds from the Worker clock. `Date.now()` is milliseconds; every
-/// crate builder refuses milliseconds.
-pub fn now() -> i64 {
-    (worker::js_sys::Date::now() / 1000.0).floor() as i64
 }
 
 /// Routes one request.

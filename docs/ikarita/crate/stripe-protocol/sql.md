@@ -42,7 +42,6 @@ None.
 
 - [crate `subscription-payments`](../subscription-payments.md) · approximate · 2 relations of parts inside · [`crates/subscription-payments/src/binding.rs:16`](../../../../crates/subscription-payments/src/binding.rs#L16)
 - [crate `topup-payments`](../topup-payments.md) · approximate · 4 relations of parts inside · [`crates/topup-payments/src/sql/mod.rs:57`](../../../../crates/topup-payments/src/sql/mod.rs#L57)
-- [crate `worker-host`](../worker-host.md) · approximate · 1 relation of a part inside · [`crates/worker-host/src/d1/statement.rs:117`](../../../../crates/worker-host/src/d1/statement.rs#L117)
 
 ## Neighbours
 
@@ -50,11 +49,9 @@ None.
 flowchart TB
   crate__subscription_payments("crate subscription-payments · library"):::outside
   crate__topup_payments("crate topup-payments · library"):::outside
-  crate__worker_host("crate worker-host · library"):::outside
   crate__stripe_protocol__sql["module sql"]:::this
   crate__subscription_payments -.-> crate__stripe_protocol__sql
   crate__topup_payments -.-> crate__stripe_protocol__sql
-  crate__worker_host -.-> crate__stripe_protocol__sql
   classDef this stroke-width:3px
   classDef outside stroke-dasharray:4 3
 ```

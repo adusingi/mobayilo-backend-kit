@@ -28,8 +28,6 @@ None.
 - [crate `rate-limit`](../rate-limit.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/worker-host/src/caller.rs:8`](../../../../crates/worker-host/src/caller.rs#L8)
 - [module `worker-host::d1`](d1.md) · approximate · `use` line, path in the code · [`crates/worker-host/src/caller.rs:4`](../../../../crates/worker-host/src/caller.rs#L4)
 
-Indirect: 4 more parts, through the parts above.
-
 ## Used by
 
 None.
