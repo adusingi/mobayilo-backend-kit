@@ -1,0 +1,18 @@
+{
+  // A test Worker: run it with scripts/e2e.py. Do not deploy it.
+  "name": "agent-worker",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "worker-build --release" },
+  "vars": { "APP_ORIGIN": "https://notes.example.com" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "agent-worker", "migrations_dir": "migrations" }
+  ],
+  // The levels of src/lib.rs: the same names, limits and periods.
+  "ratelimits": [
+    { "name": "RATE_LIMIT_OUTER", "namespace_id": "3101", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RATE_LIMIT_ANONYMOUS", "namespace_id": "3102", "simple": { "limit": 5, "period": 10 } },
+    { "name": "RATE_LIMIT_TOKEN", "namespace_id": "3103", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

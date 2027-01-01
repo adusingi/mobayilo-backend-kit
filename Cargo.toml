@@ -21,6 +21,7 @@ members = [
     "crates/subscription-payments",
     "crates/topup-payments",
     "crates/worker-host",
+    "examples/agent-worker",
     "examples/api-tokens-sqlite",
     "examples/forms-sqlite",
     "examples/newsletter-sqlite",

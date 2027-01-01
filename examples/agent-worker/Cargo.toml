@@ -1,0 +1,30 @@
+[package]
+name = "agent-worker"
+description = "Test Worker for worker-host: a small agent surface with tokens and rate limits on D1, and checks of each connection on the local Workers runtime."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# `cdylib`: the Worker. `rlib`: the native tests of the workspace.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+agent-surface = { path = "../../crates/agent-surface" }
+api-tokens.workspace = true
+mail-delivery.workspace = true
+rate-limit = { path = "../../crates/rate-limit" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+worker.workspace = true
+worker-host = { path = "../../crates/worker-host", features = ["agent-surface", "api-tokens", "mail-delivery", "rate-limit"] }
+
+[dev-dependencies]
+agent-surface = { path = "../../crates/agent-surface", features = ["testkit"] }
+
+[lints]
+workspace = true
