@@ -40,6 +40,7 @@ Connection crates:
 
 - [`cli-base`](crates/cli-base/README.md) — what every command line needs: output for people and JSON, errors with a hint, the token in the keychain, `login`, `status` and `doctor`. Not in a release yet.
 - [`agent-cli`](crates/agent-cli/README.md) — the command line of an `agent-surface` registry: one command for each tool, on top of `cli-base`. Not in a release yet.
+- [`worker-host`](crates/worker-host/README.md) — the connections of a Cloudflare Worker for the crates above: D1, the rate-limit bindings, the requests and callers of `agent-surface`, and mail. Not in a release yet.
 
 ## Use a crate
 

@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:22:32+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:55:00+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -180,6 +180,22 @@ read and not changed, and no file was copied.
   not sent; schemas behind `$ref` and `oneOf`; the exact command for the next page with each value
   as one shell word; the names of the commands in the help; no command for a tool with a mistake;
   the check of all of it.
+
+## worker-host (ticket 28)
+
+Ticket: [28 — worker-host](../docs/rust-crates/tickets/28-worker-host.md). Most of the crate
+was in this repository before, as text in the READMEs and as code in
+`examples/worker-starter`. It also learned from the Worker of a product of the owner that uses
+this repository, which is not public. It was read at commit `09b0a2d` and not changed, and no file was copied.
+
+- From `examples/worker-starter`: the statements on D1, the counter with "a count failed", and
+  the send with its time limit.
+- From the README of `agent-surface`: the decision about the caller.
+- From the product: one trait for the statements of all crates, the number of changed rows,
+  and "last used" in `wait_until`.
+- New here: the refusal of an integer that would be rounded, the limit of a body while it is
+  read, the checked origin, an error with no text of the database, and the tests on the local
+  Workers runtime.
 
 ## Not imported
 

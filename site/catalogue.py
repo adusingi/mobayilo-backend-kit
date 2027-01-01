@@ -42,6 +42,10 @@ AREAS = [
         {"name": "agent-cli", "status": "progress",
          "line": "One command for each tool of agent-surface, with a dry run and tables."},
     ]},
+    {"name": "Cloudflare", "key": "{ }", "crates": [
+        {"name": "worker-host", "status": "progress",
+         "line": "Connect the other crates to a Cloudflare Worker: database, limits, requests and mail."},
+    ]},
     {"name": "Forms", "key": "[ ]", "crates": [
         {"name": "forms", "status": "released",
          "line": "Contact forms, newsletter sign-up and other public forms, with spam protection."},

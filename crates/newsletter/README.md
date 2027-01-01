@@ -219,7 +219,8 @@ its aliases (`sql::forget`).
     `sql::forget(address)` deletes an inbox from every list. `sql::prune(now)` from a
     cron trigger deletes pending rows after 30 days.
 
-The D1 adapter binds `Value::Null` as `null`, `Value::Integer` as a JavaScript number
+In a Worker, [`worker-host`](../worker-host/README.md) (feature `newsletter`) runs the
+statements (`d1::rows`, `d1::batch` and its `row_counts`). An adapter of your own binds `Value::Null` as `null`, `Value::Integer` as a JavaScript number
 (all integers are below 2^53), `Value::Text` as a string and `Value::Blob` as a
 `Uint8Array`. The `newsletter-sqlite` example is a complete host on SQLite.
 

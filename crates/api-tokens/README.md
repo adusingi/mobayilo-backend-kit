@@ -65,8 +65,9 @@ no C compiler: the crypto is RustCrypto (`sha2`, `subtle`), and the random sourc
 D1 has no interactive transaction: each statement or `batch` is one atomic unit, and
 other requests run between units. The contract is built for that. The `sql` module has
 every statement as a constant (numbered parameters `?1`, `?2`, ...) and a builder that
-returns it with its parameters in order. The D1 adapter is the one of
-`passwordless-auth` (README, "Use it in a Worker with D1"), without `Value::Null`:
+returns it with its parameters in order. In a Worker,
+[`worker-host`](../worker-host/README.md) (feature `api-tokens`) runs the statements, and
+its `caller` does steps 5 and 6. An adapter of your own:
 `Integer` binds as a JavaScript number (all integers are below 2^53), `Text` as a
 string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of numbers; a
 `Vec<u8>` field read with `serde` accepts it.

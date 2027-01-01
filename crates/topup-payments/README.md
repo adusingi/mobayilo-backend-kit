@@ -74,22 +74,10 @@ concurrent connections.
 
 ## Use it in a Worker with D1
 
-The D1 adapter maps each `Statement` to a prepared statement:
-
-```rust
-// Sketch for the `worker` crate.
-fn prepare(db: &D1Database, statement: &sql::Statement) -> worker::Result<D1PreparedStatement> {
-    if !statement.safe_for_d1() {
-        return Err("an integer above 2^53 would be rounded".into()); // never in this contract
-    }
-    let values: Vec<JsValue> = statement.params().iter().map(|value| match value {
-        sql::Value::Null => JsValue::NULL,
-        sql::Value::Integer(n) => JsValue::from_f64(*n as f64), // amounts, units, times
-        sql::Value::Text(text) => JsValue::from_str(text),
-    }).collect();
-    db.prepare(statement.sql()).bind(&values)
-}
-```
+[`worker-host`](../worker-host/README.md) (feature `stripe-protocol`) runs each
+`Statement` and each batch. An adapter of your own binds `Value::Null` as `null`,
+`Value::Integer` as a JavaScript number and `Value::Text` as a string, and it refuses a
+statement for which `safe_for_d1()` is false, because its integer would be rounded.
 
 1. **Schema.** Put `sql::SCHEMA` in a D1 migration and apply it.
 2. **Configuration.** Worker secrets: the Stripe secret key and the endpoint's

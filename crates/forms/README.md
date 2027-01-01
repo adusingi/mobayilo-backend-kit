@@ -179,7 +179,9 @@ browser tests.
    7 days (`sql::PRUNE_KEEP_SECONDS`, the longest stamp age that any policy allows), so a
    used stamp cannot come back after its row is gone, whatever the policy.
 
-The D1 adapter binds `Value::Integer` as a JavaScript number (all integers are below
+In a Worker, [`worker-host`](../worker-host/README.md) (feature `forms`) runs the
+statements: `d1::batch(&db, record.statements())` and its `row_counts` for step 6. An
+adapter of your own binds `Value::Integer` as a JavaScript number (all integers are below
 2^53), `Value::Text` as a string and `Value::Blob` as a `Uint8Array`.
 
 ## What to show

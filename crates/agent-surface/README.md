@@ -101,6 +101,10 @@ example puts the `id` or `slug` of the example in the path only.
 
    It does not check the hints, the examples of parameters, or the text of `llms.txt`
    beyond one section per tool and the A2A example; the crate's tests do.
+   Steps 3, 4 and the response of step 6 exist in
+   [`worker-host`](../worker-host/README.md) for a Cloudflare Worker: `caller::caller`,
+   `surface::request` and `surface::response`. Its README has the whole handler. The text of
+   these steps is for a host of another kind, or for a handler of your own.
 3. **Request.** In the `fetch` handler, refuse a `Content-Length` above
    `MAX_BODY_BYTES` (64 KiB) before you read the body. Build
    `Request { method: req.inner().method(), origin: ORIGIN.into(), path: url.path(),
@@ -169,8 +173,8 @@ example puts the `id` or `slug` of the example in the path only.
    }
    ```
 
-   `LEVELS` are the levels of step 2 of the `rate-limit` README, and `counter` is its
-   adapter of step 3. `address` is the value of `CF-Connecting-IP`; `authorization` and
+   `LEVELS` are the levels of step 2 of the `rate-limit` README, and `counter` is the
+   counter of its step 3. `address` is the value of `CF-Connecting-IP`; `authorization` and
    `x_api_key` are the raw values of `Authorization` and `X-API-Key`. `Store` is the
    host's D1 adapter, as in the `rate-limit` README. A malformed, unknown or revoked key
    is a 401 for every tool, public ones too. Here `Allowed`
