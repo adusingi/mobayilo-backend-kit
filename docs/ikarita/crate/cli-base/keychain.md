@@ -32,7 +32,7 @@ Indirect: 1 more part, through the parts above.
 
 - [module `cli-base::machine`](machine.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/machine.rs:9`](../../../../crates/cli-base/src/machine.rs#L9)
 
-Indirect: 10 more parts, through the parts above.
+Indirect: 11 more parts, through the parts above.
 
 ## Neighbours
 

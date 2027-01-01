@@ -32,7 +32,7 @@ Indirect: 8 more parts, through the parts above.
 - [module `cli-base::builtin`](builtin.md) · approximate · `use` line, and 5 relations of parts inside · [`crates/cli-base/src/builtin/mod.rs:11`](../../../../crates/cli-base/src/builtin/mod.rs#L11)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:11`](../../../../crates/cli-base/src/program.rs#L11)
 
-Indirect: 3 more parts, through the parts above.
+Indirect: 4 more parts, through the parts above.
 
 ## Neighbours
 

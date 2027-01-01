@@ -39,7 +39,7 @@ Indirect: 1 more part, through the parts above.
 - [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:15`](../../../../crates/cli-base/src/program.rs#L15)
 
-Indirect: 3 more parts, through the parts above.
+Indirect: 4 more parts, through the parts above.
 
 ## Neighbours
 

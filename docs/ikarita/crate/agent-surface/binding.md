@@ -34,7 +34,7 @@ None.
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line · [`crates/agent-surface/src/tool.rs:13`](../../../../crates/agent-surface/src/tool.rs#L13)
 - [module `agent-surface::views`](views.md) · approximate · `use` line, path in the code, and 4 relations of parts inside · [`crates/agent-surface/src/views/mod.rs:20`](../../../../crates/agent-surface/src/views/mod.rs#L20)
 
-Indirect: 2 more parts, through the parts above.
+Indirect: 3 more parts, through the parts above.
 
 ## Neighbours
 

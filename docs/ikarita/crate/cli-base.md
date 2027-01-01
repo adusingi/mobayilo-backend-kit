@@ -54,15 +54,21 @@ None.
 
 ## Used by
 
-None.
+- [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 9 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__agent_cli("crate agent-cli · library")
+  crate__cli_base("crate cli-base · library"):::this
+  crate__agent_cli --> crate__cli_base
+  classDef this stroke-width:3px
+```
 
 ## Inside
 
-This part has 17 parts inside, 0 related parts outside and 55 relations.
+This part has 17 parts inside, 1 related part outside and 57 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -72,7 +78,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `cli-base::builtin`](cli-base/builtin.md) · The commands that every program has. · uses 9, used by 1
 - [module `cli-base::table`](cli-base/table.md) · Tables: headers and spaces only, one record on each line. · uses 2, used by 0
-- [module `cli-base::testkit`](cli-base/testkit.md) · For the tests of a program (feature `testkit`): a computer that is not real, and a check of all commands. · uses 4, used by 0
+- [module `cli-base::testkit`](cli-base/testkit.md) · For the tests of a program (feature `testkit`): a computer that is not real, and a check of all commands. · uses 4, used by 1
 
 ### Row 2
 
@@ -100,5 +106,5 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `cli-base::app`](cli-base/app.md) · The plain data of a program. · uses 0, used by 6
 - [module `cli-base::error`](cli-base/error.md) · The errors of a program and the one list of exit codes. · uses 1, used by 12
-- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character and no direction mark, and one line stays one line. · uses 0, used by 4
+- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character and no direction mark, and one line stays one line. · uses 0, used by 5
 - [module `cli-base::token`](cli-base/token.md) · A token: its shape, and the one way to show it. · uses 0, used by 5

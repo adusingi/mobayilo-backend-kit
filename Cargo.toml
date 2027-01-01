@@ -7,6 +7,7 @@ resolver = "3"
 # so a product can copy the folder as it is.
 exclude = ["examples/worker-starter"]
 members = [
+    "crates/agent-cli",
     "crates/agent-surface",
     "crates/api-tokens",
     "crates/cli-base",

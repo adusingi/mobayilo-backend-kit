@@ -45,30 +45,34 @@ Indirect: 11 more parts, through the parts above.
 
 ## Used by
 
-None.
+- [crate `agent-cli`](../agent-cli.md) · approximate · 1 relation of a part inside · [`crates/agent-cli/src/testkit.rs:48`](../../../../crates/agent-cli/src/testkit.rs#L48)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
+  crate__agent_cli("crate agent-cli · library"):::outside
   crate__cli_base__error["module error"]
   crate__cli_base__machine["module machine"]
   crate__cli_base__program["module program"]
   crate__cli_base__server["module server"]
   crate__cli_base__testkit["module testkit"]:::this
+  crate__agent_cli -.-> crate__cli_base__testkit
   crate__cli_base__testkit -.-> crate__cli_base__error
   crate__cli_base__testkit -.-> crate__cli_base__machine
   crate__cli_base__testkit -.-> crate__cli_base__program
   crate__cli_base__testkit -.-> crate__cli_base__server
   classDef this stroke-width:3px
+  classDef outside stroke-dasharray:4 3
 ```
 
 ## Inside
 
-This part has 2 parts inside, 4 related parts outside and 5 relations.
+This part has 2 parts inside, 5 related parts outside and 6 relations.
 
 ```mermaid
 flowchart TB
+  crate__agent_cli("crate agent-cli · library"):::outside
   crate__cli_base__error["module error"]:::outside
   crate__cli_base__machine["module machine"]:::outside
   crate__cli_base__program["module program"]:::outside
@@ -77,6 +81,7 @@ flowchart TB
     crate__cli_base__testkit__check["module check"]
     crate__cli_base__testkit__fake["module fake"]
   end
+  crate__agent_cli -.-> crate__cli_base__testkit__check
   crate__cli_base__testkit__check -.-> crate__cli_base__program
   crate__cli_base__testkit__check -.-> crate__cli_base__server
   crate__cli_base__testkit__fake -.-> crate__cli_base__error
@@ -89,5 +94,5 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 1
 
-- [module `cli-base::testkit::check`](testkit/check.md) · A check of all commands of a program. · uses 2, used by 0
+- [module `cli-base::testkit::check`](testkit/check.md) · A check of all commands of a program. · uses 2, used by 1
 - [module `cli-base::testkit::fake`](testkit/fake.md) · A computer that is not real: it has only what the test gives it, and it keeps what the program prints. · uses 3, used by 0

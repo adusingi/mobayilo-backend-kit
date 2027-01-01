@@ -39,7 +39,7 @@ None.
 - [module `cli-base::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/fake.rs:11`](../../../../crates/cli-base/src/testkit/fake.rs#L11)
 - [module `cli-base::usage`](usage.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/usage.rs:9`](../../../../crates/cli-base/src/usage.rs#L9)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

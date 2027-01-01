@@ -27,15 +27,17 @@ None.
 
 ## Used by
 
-None.
+- [crate `agent-cli`](../../agent-cli.md) · approximate · 1 relation of a part inside · [`crates/agent-cli/src/testkit.rs:48`](../../../../../crates/agent-cli/src/testkit.rs#L48)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
+  crate__agent_cli("crate agent-cli · library"):::outside
   crate__cli_base__program["module program"]:::outside
   crate__cli_base__server["module server"]:::outside
   crate__cli_base__testkit__check["module check"]:::this
+  crate__agent_cli -.-> crate__cli_base__testkit__check
   crate__cli_base__testkit__check -.-> crate__cli_base__program
   crate__cli_base__testkit__check -.-> crate__cli_base__server
   classDef this stroke-width:3px

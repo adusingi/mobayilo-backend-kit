@@ -40,7 +40,7 @@ Indirect: 1 more part, through the parts above.
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:12`](../../../../crates/cli-base/src/session.rs#L12)
 - [module `cli-base::table`](table.md) · approximate · `use` line · [`crates/cli-base/src/table.rs:5`](../../../../crates/cli-base/src/table.rs#L5)
 
-Indirect: 4 more parts, through the parts above.
+Indirect: 5 more parts, through the parts above.
 
 ## Neighbours
 
