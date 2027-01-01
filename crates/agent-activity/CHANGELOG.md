@@ -17,4 +17,5 @@ Added (ticket 30): the crate.
 - `sql::insert`: text that is too long or strange is cut or cleaned, and never loses the record.
 - `sql::list` and `sql::list_for_token`: pages of one principal, newest first, with the id as
   the cursor.
+- README: with the batch, `keep` still keeps the calls that were refused or failed (review 31).
 - `sql::prune` and `sql::prune_principal`: remove old records, at most 1,000 in one run.

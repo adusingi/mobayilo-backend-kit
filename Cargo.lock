@@ -3016,6 +3016,7 @@ dependencies = [
  "newsletter",
  "passwordless-auth",
  "rate-limit",
+ "schemars",
  "serde",
  "stripe-protocol",
  "worker",

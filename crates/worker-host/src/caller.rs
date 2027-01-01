@@ -1,8 +1,8 @@
 //! Who sends a request: the rate limits, then the token, as the decision
-//! that `agent-surface` needs.
+//! that `agent-surface` needs, and then what the token may do.
 
 use crate::{Error, d1};
-use agent_surface::Admission;
+use agent_surface::{Access, Admission, Answer, Context as Dispatch, Registry, Request};
 use api_tokens::sql::{self, ActiveToken, FoundRow, TouchInterval};
 use api_tokens::{PresentedToken, TokenFormat};
 use rate_limit::{Admitted, ClientKey, Counter, Denied, Levels, TokenKey, admit};
@@ -29,9 +29,61 @@ pub struct Caller {
     /// The decision for `Registry::handle`.
     pub admission: Admission,
     /// The token, when it is active and within its limit. `Allowed` means
-    /// only this: the host still checks what the token may do
-    /// (`ActiveToken::allows`) and gives `Admission::Forbidden`.
+    /// only this: [`Caller::answer`] asks what the token may do. A route that
+    /// is no tool asks `ActiveToken::allows` itself.
     pub token: Option<ActiveToken>,
+}
+
+impl Caller {
+    /// `Registry::handle` for this caller, after the permission step: a token
+    /// runs a tool only when it has the permission that `permission_of` gives
+    /// for the name of the tool. No answer: no token runs it, so a tool that
+    /// somebody forgot is closed. A tool with `Access::Public` needs no
+    /// permission.
+    ///
+    /// The refusal is a 403, and its `WWW-Authenticate` names the missing
+    /// permission (RFC 6750, section 3). `allowed_origins` are the ones of
+    /// `agent_surface::Context`. `None`: the path is no part of the surface.
+    pub async fn answer<B: ?Sized>(
+        &self,
+        registry: &Registry<B>,
+        request: &Request,
+        backend: &B,
+        allowed_origins: &[&str],
+        permission_of: fn(&str) -> Option<&'static str>,
+    ) -> Option<Answer> {
+        let tool = registry.target(request);
+        let tool = tool.filter(|tool| tool.access != Access::Public);
+        let refused = match (&self.token, tool) {
+            (Some(token), Some(tool)) => refusal(token, permission_of(tool.name)),
+            _ => None,
+        };
+        let admission = match refused {
+            Some(_) => &Admission::Forbidden,
+            None => &self.admission,
+        };
+        let cx = Dispatch {
+            backend,
+            admission,
+            allowed_origins,
+        };
+        let mut answer = registry.handle(request, &cx).await?;
+        // Another mistake, like a wrong protocol version, can answer first.
+        if let Some(challenge) = refused.filter(|_| answer.response.status == 403) {
+            answer.response = answer.response.header("www-authenticate", challenge);
+        }
+        Some(answer)
+    }
+}
+
+/// `None`: the token has the permission `needed`. Else the challenge.
+fn refusal(token: &ActiveToken, needed: Option<&str>) -> Option<String> {
+    const MISSING: &str = "Bearer error=\"insufficient_scope\"";
+    match needed {
+        Some(name) if token.allows(name) => None,
+        Some(name) => Some(format!("{MISSING}, scope=\"{name}\"")),
+        None => Some(MISSING.to_owned()),
+    }
 }
 
 /// Decides who sends `req`. It reads the headers only, so call it before the
@@ -162,3 +214,7 @@ fn used(db: &D1Database, ctx: &Context, rules: &Rules<'_>, token: &ActiveToken) 
 #[cfg(test)]
 #[path = "tests/caller.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/permission.rs"]
+mod permission;

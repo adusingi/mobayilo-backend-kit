@@ -10,6 +10,17 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:18:00+09:00" 
 
 ## Unreleased
 
+Corrected before the release (review 31):
+
+- `surface::request` takes the `Admission` of the caller. A caller over its limit, or with a
+  refused token, costs no body and gets its answer at once.
+- `Caller::answer`: the permission of a token before each tool, in one place. A tool that has no
+  permission in the list of the product is closed for every token.
+- `Origin::new` refuses the default port and the port 0 with `Error::OriginPort`, which says what
+  is wrong.
+- `Bindings::failed` is only for a count that refused. A level with `OnFailure::Allow` that cannot
+  count no longer turns a later 429 into a 503.
+
 Added (ticket 30):
 
 - The feature `agent-activity`: its statements run with `d1`.

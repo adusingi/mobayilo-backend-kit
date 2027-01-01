@@ -25,6 +25,10 @@ pub enum Error {
     Token,
     /// The configured origin is not an origin.
     Origin,
+    /// The port of the configured origin is not written as a browser sends it:
+    /// it is the default port of the scheme (`:443` with `https`, `:80` with
+    /// `http`), 0, a number with a zero in front, or above 65535.
+    OriginPort,
     /// The body of the request could not be read.
     Body,
     /// The runtime refused a header of the response.
@@ -42,6 +46,10 @@ impl fmt::Display for Error {
             Self::Result => "D1: a result is missing",
             Self::Token => "token: the app or the stored row is not valid",
             Self::Origin => "the configured origin is not valid",
+            Self::OriginPort => {
+                "the configured origin has a port that a browser never sends: \
+                 leave out :443 for https and :80 for http, and use no port 0"
+            }
             Self::Body => "the request body could not be read",
             Self::Header => "a response header was refused",
         })

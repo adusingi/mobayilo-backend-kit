@@ -24,7 +24,8 @@ SQLite, and the host runs it. It builds for `wasm32-unknown-unknown`.
 - **A strange text never loses a record.** A token name, tool, interface, outcome or target
   that is too long is cut and ends with `…`. A control character, a line separator or a mark
   that turns the direction of text becomes `�`. The limits are 100 bytes for the name, 500 for
-  the target and 128 for the others. A name from `api-tokens` is never cut.
+  the target and 128 for the others. A name from `api-tokens` is not cut, except when characters in it are replaced: `�` can have
+  more bytes than the character before it.
 - **Who and when is never changed.** A wrong app, principal, token id or time is an error,
   because a changed one would be a record about another person. The values of an `ActiveToken`
   always pass, so such an error is a mistake in the program.
@@ -116,14 +117,25 @@ pub async fn keep(db: &D1Database, token: &ActiveToken, report: &Report, target:
    the `id` of the last row:
 
    ```rust
-   let page = sql::list("notes", principal, before, 20)?;       // all tokens
-   let page = sql::list_for_token("notes", principal, token_id, before, 20)?;
+   // `limit`: the rows of one page, for example 20. `token`: only this token.
+   let page = match token {
+       Some(token) => sql::list_for_token("notes", principal, token, before, limit),
+       None => sql::list("notes", principal, before, limit),
+   };
+   let page = page.map_err(|e| e.to_string())?;
    ```
 
-5. Remove old records from a cron trigger. When `removed` is the limit, there can be more:
+   `d1::rows::<Row>(&db, &page)` runs it, with a `Row` of your own that has the columns you show.
+
+5. Remove old records from a cron trigger. When it removes as many as its limit, there can be more:
 
    ```rust
-   let removed = d1::run(&db, &sql::prune("notes", now - 90 * 86_400, 1_000)?).await?;
+   /// Removes at most 1,000 records that are older than 90 days.
+   async fn prune(db: &D1Database) -> worker::Result<usize> {
+       let before = worker_host::now() - 90 * 86_400;
+       let prune = agent_activity::sql::prune("notes", before, 1_000).map_err(|e| e.to_string())?;
+       Ok(d1::run(db, &prune).await?)
+   }
    ```
 
 [`examples/agent-worker`](../../examples/agent-worker) is the whole Worker. Its tests compare
@@ -162,7 +174,10 @@ let batch = d1::batch(db, &[&change as &dyn Statement, &record]).await?;
 ```
 
 - Choose the id of the new row before the batch, because the record needs it as its target.
-- Write the outcome `ok`, and do not call `keep` for the same call again.
+- Write the outcome `ok` in the batch. Then call `keep` only when `report.outcome` is not `ok`:
+  a call without the permission never reaches the batch, and a batch that fails stores nothing.
+  Without this `keep` the owner does not see these calls. When only the answer of D1 is lost,
+  the owner can see both records, `ok` and the error.
 - A change that finds no row is not an error for D1, so its record is stored with `ok`. Use the
   batch for a change that stores a row or fails, or look for the row before it.
 - A batch covers D1 only. It cannot undo an email or a request to another service.
@@ -198,7 +213,11 @@ let batch = d1::batch(db, &[&change as &dyn Statement, &record]).await?;
    tried to publish, and not what.
 6. **A target that is cut is not the whole target.** It ends with `…`. Do not make a link from it.
 7. **The time is the clock of the Worker.** The order of a list is the order of the writes.
-8. **Each record costs more than one written row on D1,** because each of the three indexes
+8. **`rest`, `utcp` and `cli` are the word of the client,** from its header `X-Agent-Surface`.
+   Every holder of the token can write it. `mcp` and `a2a` come from the path of the call.
+9. **A call that is too large has a record over REST only** (`payload_too_large`). Over MCP and
+   A2A its tool is in the body, and nobody reads that body. The tool never ran.
+10. **Each record costs more than one written row on D1,** because each of the three indexes
    counts too.
 
 ## Build, test, size

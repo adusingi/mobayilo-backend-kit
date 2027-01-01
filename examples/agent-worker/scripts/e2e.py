@@ -10,7 +10,7 @@ import time
 sys.dont_write_bytecode = True
 import mail_stub
 import runtime
-from calls import WAYS, clients, make_tokens, mcp, notes, publish, rest, save, token
+from calls import WAYS, clients, make_tokens, mcp, notes, publish, records, rest, save, save_slowly, told, token
 from runtime import send, sql
 
 passed = 0
@@ -49,15 +49,6 @@ def callers():
     check("three notes of the owner of the token", [{"n": 3, "who": "ana"}], sql("SELECT count(*) AS n, principal AS who FROM notes GROUP BY principal"))
     used = sql("SELECT last_used_at FROM api_tokens WHERE name = 'write'")[0]["last_used_at"]
     check("last used is written, in seconds", True, used is not None and abs(used - time.time()) < 120)
-
-
-def records(query):
-    """A page of the records of `ana`, newest first."""
-    return send("GET", f"/checks/activity?{query}").json["rows"]
-
-
-def told(record):
-    return tuple(record[key] for key in ("token_name", "tool", "interface", "outcome", "effect", "target"))
 
 
 def activity():
@@ -106,8 +97,6 @@ def activity():
     check("a change and its record in one batch", [1, "D1: the statement failed"], together)
     after = records("limit=50")
     check("a failed change leaves no record", (before + 1, "note:900"), (len(after), after[0]["target"]))
-
-
     fill = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) "
     fill += "INSERT INTO agent_activity (app, principal, at, token_id, token_name, tool, interface, outcome, effect) "
     sql(fill + "SELECT 'notes', CASE WHEN i % 2 THEN 'ana' ELSE 'ben' END, i, i % 5 + 1, 'CI', 'save_note', 'mcp', 'ok', 'change' FROM n")
@@ -170,6 +159,16 @@ def database():
     check("a batch is whole or nothing", expected, send("GET", "/checks/batch").json)
 
 
+def steps():
+    """The small examples of the READMEs."""
+    sql("DELETE FROM agent_activity")
+    fields = "app, principal, at, token_id, token_name, tool, interface, outcome, effect"
+    row = "('notes', 'ana', unixepoch() - {} * 86400, 1, 'CI', 'save_note', 'mcp', 'ok', 'change')".format
+    sql(f"INSERT INTO agent_activity ({fields}) VALUES {row(91)}, {row(89)}")
+    check("revoke by another, by the owner, again; prune", {"revoked": [False, True, False], "removed": 1}, send("GET", "/checks/steps").json)
+    check("the token is stored with its permission", [{"name": "Laptop", "permissions": "read"}], sql("SELECT name, permissions FROM api_tokens WHERE principal = 'steps'"))
+
+
 def mail(worker):
     """Sent, not sent and unknown stay apart; the two slow ones end at the time limit."""
     unknown = "Unknown {{ reason: {} }}".format
@@ -210,6 +209,7 @@ def limits():
         check(f"{way('')[0]}: the limit of a token", "60", until_limited(lambda: save(way("no"), token("busy")), 41))
     flood = lambda: save(rest("no"), "short", client="203.0.113.60")
     check("the outer limit, also for malformed tokens", "60", until_limited(flood, 61))
+    check("a failed count is remembered only where it refuses", [[True, False], [False, True]], send("GET", "/checks/limits").json)
     # Without an address all clients share one key.
     nobody = lambda: send("GET", "/api/v1/notes", headers={"CF-Connecting-IP": ""})
     check("requests without an address are limited together", "10", until_limited(nobody, 11))
@@ -246,11 +246,30 @@ def no_bindings(variables):
     check("no rate-limit binding: nothing is saved", before, notes())
 
 
-PARTS = (callers, activity, bodies, requests, database, mail, limits, broken)
+def slow():
+    """A refused caller gets its answer before its body, in the form of each interface."""
+    def answers(key, client):
+        with concurrent.futures.ThreadPoolExecutor() as pool:
+            found = list(pool.map(lambda way: save_slowly(way(""), key, client), WAYS))
+        return [answer and (answer.status, answer.json.get("id", "no id")) for answer in found]
+
+    def refused(status):
+        return [(status, "no id"), (status, "no id"), (status, None)]
+
+    with runtime.bare():
+        check("a refused token does not wait for its body", refused(401), answers("short", "203.0.113.80"))
+        check("the body of a caller that may go on is read", [None] * 3, answers(None, "203.0.113.81"))
+        # Two whole periods of the outer limit, and one more.
+        flood = (save(rest(""), "short", client="203.0.113.80").status for _ in range(61))
+        check("the client is over its limit", True, 429 in flood)
+        check("a caller over its limit does not wait for its body", refused(429), answers("short", "203.0.113.80"))
+
+
+PARTS = (callers, activity, bodies, requests, database, steps, mail, limits, broken)
 
 
 def main():
-    names = sys.argv[1:] or [part.__name__ for part in (*PARTS, no_bindings)]
+    names = sys.argv[1:] or [part.__name__ for part in (*PARTS, no_bindings, slow)]
     runtime.fresh()
     variables = {"MAIL_URL": mail_stub.start()}
     runtime.d1("migrations", "apply", "DB")
@@ -264,6 +283,8 @@ def main():
         worker.stop()
     if "no_bindings" in names:
         no_bindings(variables)
+    if "slow" in names:
+        slow()
     print(f"{passed} checks passed, {len(failures)} failed")
     raise SystemExit(1 if failures else 0)
 

@@ -73,7 +73,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 1
 
-- [module `worker-host::caller`](worker-host/caller.md) · Who sends a request: the rate limits, then the token, as the decision that `agent-surface` needs. · uses 4, used by 0
+- [module `worker-host::caller`](worker-host/caller.md) · Who sends a request: the rate limits, then the token, as the decision that `agent-surface` needs, and then what the token may do. · uses 4, used by 0
 - [module `worker-host::error`](worker-host/error.md) · The one error type of the crate. · uses 0, used by 0
 - [module `worker-host::limits`](worker-host/limits.md) · Counts the levels of `rate-limit` with the rate-limit bindings. · uses 1, used by 0
 - [module `worker-host::mail`](worker-host/mail.md) · Sends one email that `mail-delivery` prepared, with the `fetch` of the Worker. · uses 2, used by 0

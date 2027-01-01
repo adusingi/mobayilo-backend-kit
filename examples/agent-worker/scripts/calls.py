@@ -2,7 +2,7 @@
 import hashlib
 import json
 
-from runtime import send, sql
+from runtime import send, send_a_part, sql
 
 
 def token(name):
@@ -52,8 +52,26 @@ def save(call, key=None, client=None):
     return send("POST", path, json.dumps(body).encode(), headers, **options)
 
 
+def save_slowly(call, key, client):
+    """A `save_note` whose body stops after 100 bytes: the answer, or None."""
+    _, path, _, headers, _ = call
+    headers = {"Content-Type": "application/json", **headers, "CF-Connecting-IP": client}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return send_a_part(path, headers)
+
+
 def notes():
     return sql("SELECT count(*) AS n FROM notes")[0]["n"]
+
+
+def records(query):
+    """A page of the records of `ana`, newest first."""
+    return send("GET", f"/checks/activity?{query}").json["rows"]
+
+
+def told(record):
+    return tuple(record[key] for key in ("token_name", "tool", "interface", "outcome", "effect", "target"))
 
 
 def publish(note):

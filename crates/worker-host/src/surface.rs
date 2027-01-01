@@ -1,7 +1,7 @@
 //! The requests and responses of `agent-surface` in a Worker.
 
 use crate::{Error, body};
-use agent_surface::MAX_BODY_BYTES;
+use agent_surface::{Admission, MAX_BODY_BYTES};
 use worker::{Headers, ResponseBuilder};
 
 /// The public origin of the service, from the configuration of the product.
@@ -14,7 +14,9 @@ pub struct Origin(String);
 impl Origin {
     /// `https://<host>` or `https://<host>:<port>`, in lowercase, with nothing
     /// after it, not even a `/`. `http://` is accepted for `localhost` and
-    /// `127.0.0.1` only. Anything else is [`Error::Origin`]; answer 503 then.
+    /// `127.0.0.1` only. Leave out the default port, as a browser does: with it,
+    /// the pages of the own site would be refused. Anything else is
+    /// [`Error::Origin`] or [`Error::OriginPort`]; answer 503 then.
     pub fn new(configured: &str) -> Result<Self, Error> {
         let (scheme, authority) = configured.split_once("://").ok_or(Error::Origin)?;
         let (host, port) = match authority.split_once(':') {
@@ -25,18 +27,23 @@ impl Origin {
             && host
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-'));
-        let port_ok = port.is_none_or(|port| {
-            port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok()
-        });
-        let scheme_ok = match scheme {
-            "https" => true,
-            "http" => matches!(host, "localhost" | "127.0.0.1"),
-            _ => false,
+        let default_port = match scheme {
+            "https" => 443,
+            "http" if matches!(host, "localhost" | "127.0.0.1") => 80,
+            _ => return Err(Error::Origin),
         };
-        if host_ok && port_ok && scheme_ok {
+        let digits = port.is_none_or(|port| port.bytes().all(|b| b.is_ascii_digit()));
+        if !host_ok || !digits {
+            return Err(Error::Origin);
+        }
+        // A browser writes no zero in front, so `:08443` is never equal.
+        let port_ok = port.is_none_or(|port| {
+            !port.starts_with('0') && port.parse::<u16>().is_ok_and(|port| port != default_port)
+        });
+        if port_ok {
             Ok(Self(configured.to_owned()))
         } else {
-            Err(Error::Origin)
+            Err(Error::OriginPort)
         }
     }
 
@@ -47,8 +54,12 @@ impl Origin {
 }
 
 /// `req` as a request of `agent-surface`, with the real method and the
-/// configured `origin`. Call it after the rate limit (`caller::caller`), as
-/// it reads the body.
+/// configured `origin`.
+///
+/// The body is read only when `admission`, the decision of `caller::caller`,
+/// lets the request go on. A caller that is refused costs no body: the body
+/// stays empty, and `Registry::handle` gives the refusal without it, and
+/// without the id of the message, which nobody read.
 ///
 /// At most `MAX_BODY_BYTES` and one byte of the body come into memory, and
 /// `Content-Length` is not read, because it can be missing or wrong. A larger
@@ -58,15 +69,17 @@ impl Origin {
 pub async fn request(
     req: &mut worker::Request,
     origin: &Origin,
+    admission: &Admission,
 ) -> Result<agent_surface::Request, Error> {
+    let goes_on = matches!(admission, Admission::Anonymous | Admission::Allowed);
     let body = match req.inner().body() {
-        Some(_) => {
+        Some(_) if goes_on => {
             let chunks = req.stream().map_err(|_| Error::Body)?;
             body::read(chunks, MAX_BODY_BYTES)
                 .await
                 .map_err(|_| Error::Body)?
         }
-        None => Vec::new(),
+        _ => Vec::new(),
     };
     Ok(agent_surface::Request {
         method: crate::method(req),
