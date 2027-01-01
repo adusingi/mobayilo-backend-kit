@@ -95,10 +95,8 @@ impl<B: ?Sized> Prepared<B> {
     fn run(&self, session: &Session, matches: &ArgMatches) -> Result<(), CliError> {
         let mut input = Map::new();
         for field in &self.fields {
-            if let Some(value) = field.given(matches)? {
-                if let Some(key) = field.keys.first() {
-                    input.insert(key.clone(), value);
-                }
+            if let (Some(value), Some(key)) = (field.given(matches)?, field.keys.first()) {
+                input.insert(key.clone(), value);
             }
         }
         let input = Value::Object(input);

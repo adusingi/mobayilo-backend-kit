@@ -25,7 +25,7 @@ None.
 - [crate `agent-surface`](../agent-surface.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/field.rs:3`](../../../../crates/agent-cli/src/field.rs#L3)
 - [crate `cli-base`](../cli-base.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/field.rs:4`](../../../../crates/agent-cli/src/field.rs#L4)
 - [module `agent-cli::command`](command.md) · approximate · `use` line · [`crates/agent-cli/src/field.rs:10`](../../../../crates/agent-cli/src/field.rs#L10)
-- [module `agent-cli::line`](line.md) · approximate · path in the code · [`crates/agent-cli/src/field.rs:192`](../../../../crates/agent-cli/src/field.rs#L192)
+- [module `agent-cli::line`](line.md) · approximate · path in the code · [`crates/agent-cli/src/field.rs:193`](../../../../crates/agent-cli/src/field.rs#L193)
 - [module `agent-cli::names`](names.md) · approximate · `use` line · [`crates/agent-cli/src/field.rs:11`](../../../../crates/agent-cli/src/field.rs#L11)
 - [module `agent-cli::schema`](schema.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/field.rs:12`](../../../../crates/agent-cli/src/field.rs#L12)
 

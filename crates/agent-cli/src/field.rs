@@ -100,8 +100,9 @@ pub(crate) fn fields<B: ?Sized>(
 impl Field {
     /// The value of this field in a tool input.
     pub(crate) fn value_in<'a>(&self, input: &'a Map<String, Value>) -> Option<&'a Value> {
-        let values = self.keys.iter().filter_map(|key| input.get(key));
-        values.clone().find(|v| !v.is_null()).or(values.last())
+        let mut values = self.keys.iter().filter_map(|key| input.get(key));
+        let first = values.clone().next();
+        values.find(|v| !v.is_null()).or(first)
     }
 
     /// As the help shows it: `--title` or `<title>`.
