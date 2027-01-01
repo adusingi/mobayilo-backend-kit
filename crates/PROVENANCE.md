@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:26:24+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:54:14+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -144,6 +144,21 @@ from the most recent copy and made generic (no product type, the registry as a v
 Taken from the older copy because the recent one lost it: the client name of
 `initialize` and of a modern `tools/call` in the usage report, and the idea of smoke
 tests with the official clients (now `crates/agent-surface/conformance/`).
+
+## cli-base (ticket 26)
+
+Ticket: [26 — cli-base](../docs/rust-crates/tickets/26-cli-base.md). The crate is written
+new. It learned from two command lines of the owner, which are not public. They were read
+and not changed.
+
+- From the first one: the plain text functions (`src/plain.rs`) with their tests, almost as
+  they were; the list of exit codes; one keychain entry for each server; the check of the
+  server address; the client that reads the `success` envelope.
+- From the second one, which has the same ideas: nothing more was taken.
+- New here: the computer as one value, so that a test runs the whole program; the rule for
+  the token of the variable; the mask for a token in an error; no redirect, the size limit
+  and the limit for the whole time; JSON with no dangerous character; tables with display
+  width; `doctor`, `commands` and `completion`; the check of all commands.
 
 ## Not imported
 
