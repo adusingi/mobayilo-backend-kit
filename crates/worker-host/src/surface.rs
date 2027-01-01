@@ -94,7 +94,8 @@ pub fn response(answer: agent_surface::Response) -> Result<worker::Response, Err
     let builder = ResponseBuilder::new()
         .with_status(answer.status)
         .with_headers(headers);
-    // The runtime refuses a body, also an empty one, for a status like 204.
+    // The Fetch standard allows no body, also no empty one, for a status like
+    // 204. The local runtime accepts an empty one.
     Ok(if answer.body.is_empty() {
         builder.empty()
     } else {

@@ -207,7 +207,7 @@ test polls Mailpit (at most 15 s) and never sleeps a fixed time for it. A check 
 email came first subscribes a new address and waits until its email has arrived, then
 1 s more: the email of each earlier request was sent before it.
 
-Result on 2026-12-23: **293 of 293 checks passed**, with Mailpit v1.31.4
+Result on 2027-01-01: **293 of 293 checks passed**, with Mailpit v1.31.4
 over its HTTP API (not a stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`,
 `E2E_MAILPIT_PORT`, `E2E_SMTP_PORT`, `E2E_SLOW_MAIL_PORT` (see `scripts/serve.sh`). The script stops with a clear message when a
 port is already in use or when Mailpit or the Worker ends before it answers. At the end
@@ -240,7 +240,7 @@ button). Each newsletter page, the contact page and the sign-in page are checked
 nothing is wider than the window, each field has a label, each element that Tab reaches
 shows a focus ring; the screenshots are under `.wrangler/browser/screens`. It uses the
 same start-up and ports as `e2e.sh`, under `.wrangler/browser`. CI runs it. Result on
-2026-12-23: **241 of 241 checks passed** in Chromium 161
+2027-01-01: **241 of 241 checks passed** in Chromium 161
 (Playwright 1.66.1). With `no-referrer` the email
 form `POST` gets 403, because Chromium sends `Origin: null`.
 

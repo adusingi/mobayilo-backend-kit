@@ -176,8 +176,7 @@ def mail(worker):
         answers = pool.map(lambda name: send("GET", f"/checks/mail/{name}").text, expected)
         for (name, outcome), answer in zip(expected.items(), answers):
             check(f"mail: {name}", outcome, answer)
-    log = worker.log.read_text()
-    check("mail: a log line for each stopped send", 2, log.count("mail: the send was stopped after 10000 ms"))
+    check("mail: a log line for each stopped send", 2, worker.logged("mail: the send was stopped after 10000 ms", 2))
     check("a redirect is not followed", ["/api/v1/send"] * len(expected), mail_stub.Stub.seen)
 
 
@@ -211,8 +210,8 @@ def broken(worker):
     answer = send("GET", "/api/v1/notes", headers={"Authorization": f"Bearer {token('write')}", "CF-Connecting-IP": "203.0.113.70"})
     sql("ALTER TABLE away RENAME TO api_tokens")
     check("a failed token lookup", 503, answer.status)
+    check("its log line names the step", 1, worker.logged("caller: D1: the statement failed"))
     log = worker.log.read_text()
-    check("its log line names the step", True, "caller: D1: the statement failed" in log)
     values = ("198.51.100.", "203.0.113.", "notes_", "secret-value", "ana", "api_tokens", "@example.com")
     check("no value is in the log", [], [value for value in values if value in log])
 
@@ -224,7 +223,7 @@ def no_bindings(variables):
     try:
         for way in WAYS:
             check(f"{way('')[0]}: no rate-limit binding", 503, save(way("no"), token("write")).status)
-        check("no rate-limit binding: the log line", True, "rate limit: no binding RATE_LIMIT_OUTER" in worker.log.read_text())
+        check("no rate-limit binding: the log line", len(WAYS), worker.logged("rate limit: no binding RATE_LIMIT_OUTER", len(WAYS)))
     finally:
         worker.stop()
     check("no rate-limit binding: nothing is saved", before, notes())

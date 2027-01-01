@@ -75,6 +75,15 @@ class Worker:
         self.stop()
         raise SystemExit(f"the Worker did not start:\n{self.log.read_text()[-3000:]}")
 
+    def logged(self, text, times=1):
+        """How many times `text` is in the log. wrangler writes a line a moment after the
+        answer, so this waits at most five seconds for `times` lines."""
+        for _ in range(50):
+            if self.log.read_text().count(text) >= times:
+                break
+            time.sleep(0.1)
+        return self.log.read_text().count(text)
+
     def stop(self):
         """Stops the Worker and its children."""
         for stop in (signal.SIGTERM, signal.SIGKILL):
