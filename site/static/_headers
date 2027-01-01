@@ -9,3 +9,7 @@
 
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The descriptions have signs that are not ASCII.
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
