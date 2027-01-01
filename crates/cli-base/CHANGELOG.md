@@ -3,12 +3,12 @@ type: Changelog
 title: cli-base changelog
 description: Changes of the cli-base crate, newest first.
 tags: [rust, cli, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:09+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2027-01-01
 
 Added (ticket 26): the crate.
 

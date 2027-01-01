@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Version 0.7.0 prepared, with the yes of the owner to publish it: the crates `worker-host`, `cli-base`, `agent-cli` and `agent-activity`, and permissions on a token in `api-tokens`. The other crates have no code change, except `agent-surface`.
 - The nine findings of recheck 31 are corrected (R1 to R9), each one in code with a test. `doctor` masks a token in the name of a permission, and a number that would change is an error.
 - Recheck 31 of the corrections of review 31 by a fresh agent: every finding is closed, and C19 stays open by decision. No Critical, High or Medium. New: 4 Low and 5 Notes. One Low is worth a correction before the release: `doctor` of `cli-base` can show a whole token that a server sends back as the name of a permission. Nothing is corrected yet.
 - The findings of review 31 of the command line side are corrected, with S2 of the server side: C1 to C18. C19, a second name for a command, waits until a product needs it. A lost answer never leads to a second change, a tool that a command cannot call completely has no command, and `commands --json` says what each command changes. Each correction of code has a test that fails without it. Open: no second review.

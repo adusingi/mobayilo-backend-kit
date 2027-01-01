@@ -3,12 +3,12 @@ type: Changelog
 title: agent-activity changelog
 description: Changes of the agent-activity crate, newest first.
 tags: [rust, agents, activity, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:17:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2027-01-01
 
 Added (ticket 30): the crate.
 

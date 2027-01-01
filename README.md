@@ -19,7 +19,7 @@ makes each crate small, easy to test, and usable on more than one platform.
 A **connection crate** is the exception: it does the I/O, for one kind of program. It is
 separate, and no logic crate depends on it. They are in their own list below.
 
-**Status:** release `v0.6.0` (earlier: `v0.5.0`, `v0.4.0`, `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
+**Status:** release `v0.7.0` (earlier: `v0.6.0`, `v0.5.0`, `v0.4.0`, `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
 Cloudflare D1 and SQLite. PostgreSQL is not supported.
 
 ## Crates
@@ -34,14 +34,14 @@ Cloudflare D1 and SQLite. PostgreSQL is not supported.
 - [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
 - [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service.
 - [`newsletter`](crates/newsletter/README.md) — a newsletter list: people subscribe, confirm by email, and unsubscribe.
-- [`agent-activity`](crates/agent-activity/README.md) — a record of what the agents of a person did, and when, for a page that the owner can read. Not in a release yet.
+- [`agent-activity`](crates/agent-activity/README.md) — a record of what the agents of a person did, and when, for a page that the owner can read.
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, A2A (messages and card) and `llms.txt`.
 
 Connection crates:
 
-- [`cli-base`](crates/cli-base/README.md) — what every command line needs: output for people and JSON, errors with a hint, the token in the keychain, `login`, `status` and `doctor`. Not in a release yet.
-- [`agent-cli`](crates/agent-cli/README.md) — the command line of an `agent-surface` registry: one command for each tool, on top of `cli-base`. Not in a release yet.
-- [`worker-host`](crates/worker-host/README.md) — the connections of a Cloudflare Worker for the crates above: D1, the rate-limit bindings, the requests and callers of `agent-surface`, and mail. Not in a release yet.
+- [`cli-base`](crates/cli-base/README.md) — what every command line needs: output for people and JSON, errors with a hint, the token in the keychain, `login`, `status` and `doctor`.
+- [`agent-cli`](crates/agent-cli/README.md) — the command line of an `agent-surface` registry: one command for each tool, on top of `cli-base`.
+- [`worker-host`](crates/worker-host/README.md) — the connections of a Cloudflare Worker for the crates above: D1, the rate-limit bindings, the requests and callers of `agent-surface`, and mail.
 
 ## Use a crate
 
@@ -49,11 +49,39 @@ Add the crate from this repository by tag:
 
 ```toml
 [dependencies]
-passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.6.0" }
+passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.7.0" }
 ```
 
 Then follow the numbered steps in the README of the crate. Working examples are in
 [`examples/`](examples/).
+
+## Upgrade from 0.6.0
+
+0.7.0 adds four crates: `worker-host`, `cli-base`, `agent-cli` and `agent-activity`. You need none of
+them to update. If you do not use `api-tokens` or `agent-surface`, you change only the tag.
+
+**`api-tokens`: a token now has permissions, and the database needs a migration.**
+
+1. Apply `sql::MIGRATION_0_7` **before** you deploy 0.7.0. The new program does not work on the old
+   table.
+2. Give the permissions to `sql::create`, and read the columns `permissions` and `name` into
+   `FoundRow`. The program does not compile until you do both.
+3. Every token from before the migration has no permission. The crate refuses nothing by itself:
+   this counts only when your app checks permissions.
+4. **Do not run 0.6.0 again after the first token with limited permissions exists.** The old program
+   does not know the permissions, so such a token can then do everything.
+
+The [CHANGELOG of the crate](crates/api-tokens/CHANGELOG.md) has each step in full.
+
+**`agent-surface`:**
+
+- **`Interface` has the new variant `Cli`.** A `match` without a wildcard arm does not compile until
+  you add it.
+- **`/mcp` and `/a2a` answer 401 or 403 to a refused caller also when the body is empty or not
+  valid.** Before, this was a parse error.
+
+In a Cloudflare Worker, `worker-host` can take the place of the adapters that you copied from the
+READMEs (D1, rate limits, mail). Your copies continue to work.
 
 ## Upgrade from 0.5.0
 

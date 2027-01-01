@@ -3,12 +3,12 @@ type: Changelog
 title: agent-cli changelog
 description: Changes of the agent-cli crate, newest first.
 tags: [rust, cli, agents, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:09+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2027-01-01
 
 Added (ticket 27): the crate.
 

@@ -3,9 +3,9 @@ type: Ticket
 title: "31 — Independent review and release 0.7.0"
 description: A fresh agent attacks the new crates and the changes, the findings are fixed, and the owner approves the tag.
 x-wayfinder-type: task
-x-wayfinder-status: open
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["26", "27", "28", "29", "30"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:20:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # 31 — Independent review and release 0.7.0
@@ -24,5 +24,17 @@ Part of [the map](../map.md).
 
 ## Done when
 
-- [ ] Review written in `reviews/`, every finding closed or accepted with a reason
-- [ ] The owner said yes to the push, the tag and the deployment
+- [x] Review written in `reviews/`, every finding closed or accepted with a reason
+- [x] The owner said yes to the push, the tag and the deployment
+
+## Outcome
+
+- [Server side](../reviews/31-server.md): 0 Critical, 0 High, 2 Medium, 9 Low.
+  [Command line side](../reviews/31-command-line.md): 0 Critical, 0 High, 5 Medium, 9 Low.
+- [All are corrected](../reviews/31-fixes.md), except C19 (a second name for a command), which waits until a
+  product needs it.
+- [The recheck](../reviews/31-recheck.md) by another fresh agent found every finding closed, and 4 new Low and
+  5 Notes. These are corrected too. No agent has read those last corrections.
+- **Review rounds: two**, the review and the recheck. Sign-in and payments needed four.
+
+Not proved: a deployed Worker, real D1, the processor time on Cloudflare, Windows, fish and PowerShell.

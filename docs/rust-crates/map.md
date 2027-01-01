@@ -3,7 +3,7 @@ type: Map
 title: "Map: shared Rust crates"
 description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:55:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # Map: shared Rust crates
@@ -57,7 +57,7 @@ Release 0.5.0: tickets 22 to 24, a checkbox in `forms` and the crate `newsletter
 
 Release 0.6.0: ticket 25, A2A messages in `agent-surface`.
 
-Release 0.7.0: one tool registry also gives the command line, and the connections of a Worker exist once.
+Release 0.7.0: tickets 26 to 31. One tool registry also gives the command line, and the connections of a Worker exist once.
 
 ```
 26 cli-base ── 27 agent-cli ───────────┐

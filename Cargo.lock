@@ -15,7 +15,7 @@ dependencies = [
 
 [[package]]
 name = "agent-activity"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "sqlx",
  "tokio",
@@ -23,7 +23,7 @@ dependencies = [
 
 [[package]]
 name = "agent-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "agent-cli",
  "agent-surface",
@@ -35,7 +35,7 @@ dependencies = [
 
 [[package]]
 name = "agent-surface"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "agent-surface",
  "api-tokens",
@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "agent-worker"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "agent-activity",
  "agent-surface",
@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "api-tokens"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "getrandom 0.4.3",
  "sha2 0.10.9",
@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "api-tokens-sqlite"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "api-tokens",
  "sha2 0.10.9",
@@ -490,7 +490,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cli-base"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -787,7 +787,7 @@ dependencies = [
 
 [[package]]
 name = "forms"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "form_urlencoded",
  "getrandom 0.4.3",
@@ -802,7 +802,7 @@ dependencies = [
 
 [[package]]
 name = "forms-sqlite"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "forms",
  "sqlx",
@@ -1356,7 +1356,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "mail-delivery"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "passwordless-email",
  "reqwest",
@@ -1400,7 +1400,7 @@ dependencies = [
 
 [[package]]
 name = "newsletter"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "getrandom 0.4.3",
  "hkdf 0.12.4",
@@ -1413,7 +1413,7 @@ dependencies = [
 
 [[package]]
 name = "newsletter-sqlite"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "newsletter",
  "sqlx",
@@ -1545,7 +1545,7 @@ dependencies = [
 
 [[package]]
 name = "passwordless-auth"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "getrandom 0.4.3",
  "hkdf 0.12.4",
@@ -1556,14 +1556,14 @@ dependencies = [
 
 [[package]]
 name = "passwordless-email"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "url",
 ]
 
 [[package]]
 name = "passwordless-sqlite"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "getrandom 0.4.3",
  "passwordless-auth",
@@ -1574,7 +1574,7 @@ dependencies = [
 
 [[package]]
 name = "payments-sqlite"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "getrandom 0.4.3",
  "hmac 0.12.1",
@@ -1776,7 +1776,7 @@ dependencies = [
 
 [[package]]
 name = "rate-limit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "api-tokens",
 ]
@@ -2171,7 +2171,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sign-in-bench"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "mail-delivery",
  "passwordless-auth",
@@ -2331,7 +2331,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "stripe-protocol"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "hmac 0.12.1",
  "serde_json",
@@ -2368,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "subscription-payments"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "hmac 0.12.1",
  "serde_json",
@@ -2563,7 +2563,7 @@ dependencies = [
 
 [[package]]
 name = "topup-payments"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "hmac 0.12.1",
  "serde_json",
@@ -3005,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "worker-host"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "agent-activity",
  "agent-surface",
