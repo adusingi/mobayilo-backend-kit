@@ -1,0 +1,54 @@
+<!-- title: agent-cli: a command line from your agent tools
+description: One command for each tool of agent-surface, with typed flags, a dry run, a question before a dangerous call, tables, and the exact command for the next page. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Agents</p>
+<h1>agent-cli <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">A command line from the tools that you already have. <a href="/crates/agent-surface/">agent-surface</a> describes each tool once. This crate makes one command from each tool, on top of <a href="/crates/cli-base/">cli-base</a>. It is a <strong>connection crate</strong> for macOS, Linux and Windows, and no logic crate of the kit depends on it.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<ul class="d-list">
+<li><strong>Each tool is a command.</strong> <code>list_items</code> is <code>list-items</code>, each field is a flag with its type, and the help has an example that works.</li>
+<li><strong>A change can be tried first.</strong> <code>--dry-run</code> shows the real request and sends nothing.</li>
+<li><strong>A dangerous tool asks first.</strong> Without a terminal and without <code>--yes</code>, nothing is sent.</li>
+<li><strong>A value never changes on the way.</strong> A number with too many digits is an error.</li>
+<li><strong>The correct record.</strong> Digits are the id, and all else is the slug. <code>007</code> is an error, because the server would read it as the record 7.</li>
+<li><strong>Not given, empty and <code>null</code> are three things.</strong> <code>--text ''</code> sends an empty text, and <code>--clear-text</code> sends <code>null</code>.</li>
+<li><strong>Nothing that the server sends becomes a flag or a second command.</strong> In the command for the next page, each value is one word.</li>
+<li><strong>A command gives every input of its tool, or there is no command.</strong> The test names the tool and the reason.</li>
+</ul>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<p>Add <a href="/crates/cli-base/">cli-base</a> too, with the same tag.</p>
+<figure class="code" aria-label="The whole program">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">the program, abridged from the README</span></div>
+<pre><code><span class="k">pub const</span> COMMANDS: &amp;[ToolCommand] = &amp;[
+    ToolCommand::new(<span class="s">"list_items"</span>)
+        .words(<span class="s">"items list"</span>)
+        .columns(&amp;[<span class="s">"id"</span>, <span class="s">"title"</span>, <span class="s">"tags"</span>]),
+];
+
+<span class="k">pub fn</span> program() -&gt; Program {
+    <span class="k">let</span> program = Program::new(APP).group(<span class="s">"items"</span>, <span class="s">"Read the items"</span>);
+    add_tools(program, &amp;REGISTRY, COMMANDS)
+}</code></pre>
+</figure>
+<ol class="d-steps">
+<li><strong>Program.</strong> Call <code>add_tools</code> with your registry. A tool needs no more information.</li>
+<li><strong>Better words.</strong> With a <code>ToolCommand</code> you choose the words, the columns, the pages and the question.</li>
+<li><strong>Test.</strong> Put <code>agent_cli::testkit::check(..)</code> in one test. It finds a mistake in your list and a tool that has no command.</li>
+<li><strong>Your own commands.</strong> Write them beside the others, with <code>agent_cli::call</code>.</li>
+</ol>
+<div class="callout"><strong>Set the <code>Effects</code> of each tool correctly.</strong><p>The dry run, the question and the hint after a lost answer come from them. A tool that removes data and does not say <code>destructive</code> asks nothing.</p></div>
+<p>The full steps are in the <a href="{{repo}}/blob/main/crates/agent-cli/README.md">README</a>.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The tests run the whole program against an HTTP server that answers from the same registry. On macOS, <code>sh</code> and <code>zsh</code> read back the values of the next-page command. We have not tried fish, PowerShell or Windows yet.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>The command for the next page is for a POSIX shell, and also for fish.</strong> On Windows, a value with a special character gives no command.</li>
+<li><strong>The server chooses the next page.</strong> A bad server can send the same page again and again. An agent needs its own limit.</li>
+<li><strong><code>--yes</code> is not a protection.</strong> The protection is the permission of the token on the server.</li>
+<li><strong>The limits of a value are not checked here.</strong> The server refuses it (exit code 5).</li>
+<li><strong>The view for people is a guess</strong> when you give no columns.</li>
+<li><strong>The risks of <a href="/crates/cli-base/">cli-base</a></strong> are also yours.</li>
+</ol>

@@ -1,5 +1,5 @@
 <!-- title: backend-kit: backend building blocks in Rust
-description: Rust crates for sign-in by email, API keys, email, Stripe payments, rate limits, public forms, newsletter lists and tools for AI agents. Your app runs the SQL and sends the requests. For Cloudflare Workers and any Rust server, with D1 and SQLite. -->
+description: Rust crates for sign-in by email, API keys, email, Stripe payments, rate limits, public forms, newsletter lists, command lines and tools for AI agents. Your app runs the SQL and sends the requests. For Cloudflare Workers and any Rust server, with D1 and SQLite. -->
 <main id="main">
 <section class="hero" aria-labelledby="title">
 <div class="in">
@@ -7,7 +7,7 @@ description: Rust crates for sign-in by email, API keys, email, Stripe payments,
 <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Rust crates · {{tag}} · Apache-2.0</p>
 <h1 id="title">Backend <span class="hl">building blocks.</span></h1>
 <p class="subtitle">The backend parts every app needs.</p>
-<p class="lede">Sign-in, email, payments and API keys, in Rust. Tested and reviewed, so you do not write it again for each app.</p>
+<p class="lede">Sign-in, email, payments, API keys and tools for AI agents, in Rust. Tested and reviewed, so you do not write it again for each app.</p>
 <p class="lede-note"><span class="nw">Cloudflare Workers and any Rust server.</span> <span class="nw">D1 and SQLite.</span></p>
 <div class="actions">
 <a class="btn" href="/crates/passwordless-auth/">Get started</a>
@@ -64,7 +64,7 @@ description: Rust crates for sign-in by email, API keys, email, Stripe payments,
 <h3>Your app runs the SQL.</h3>
 <ul class="checks">
 <li><strong>The crate does not call the database.</strong> It gives your app each SQL statement and its values, in order.</li>
-<li><strong>One function for D1.</strong> All numbers are below 2^53, so a JavaScript number holds them exactly.</li>
+<li><strong>One function for D1.</strong> Write it, or use <a href="/crates/worker-host/">worker-host</a>, which has it for every crate.</li>
 <li><strong>The same SQL on SQLite.</strong> <code>examples/passwordless-sqlite</code> runs each statement on its own, as D1 does.</li>
 </ul>
 </div>

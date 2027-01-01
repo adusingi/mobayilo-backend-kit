@@ -21,7 +21,7 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 SRC, STATIC, DIST = SITE / "src", SITE / "static", SITE / "dist"
 REPO = "https://github.com/adusingi/mobayilo-backend-kit"
-TAG = "v0.6.0"
+TAG = "v0.7.0"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SITE))
 from catalogue import AREAS, CRATE_PAGES  # noqa: E402  (site/catalogue.py)
@@ -264,7 +264,40 @@ def build():
         out = DIST / "crates" / name / "index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(page(meta, docs, local, where), encoding="utf-8")
+    llms()
     print(f"build.py: wrote {DIST.relative_to(ROOT)} ({len(pages)} crate pages, {len(all_reviews)} reviews, e2e {facts['e2e']})")
+
+
+# --- llms.txt ----------------------------------------------------------------------
+
+def about(readme):
+    """The `description` of the frontmatter of a README."""
+    match = re.match(r"---\n.*?^description: (.+?)$.*?^---$", read(readme), re.S | re.M)
+    if not match:
+        fail(f"{readme.relative_to(ROOT)}: no description in the frontmatter")
+    return match.group(1).strip().strip('"')
+
+
+def llms():
+    """The kit as plain text for an AI agent (llmstxt.org). Each crate has the description
+    of its README and a link to that README in the release, as Markdown."""
+    raw = f"{REPO.replace('github.com', 'raw.githubusercontent.com')}/{TAG}"
+    crates = [c["name"] for a in AREAS for c in a["crates"] if c["status"] == "released"]
+    lines = [
+        "# mobayilo-backend-kit", "", f"> {about(ROOT / 'README.md')}", "",
+        f"Release {TAG}, Apache-2.0. Add a crate by its tag, then follow the numbered steps in its README:", "",
+        "```toml", "[dependencies]", f'{crates[0]} = {{ git = "{REPO}", tag = "{TAG}" }}', "```", "",
+        "Each README has the sections \"Use it\" and \"Risks you accept\". Read both before you use the crate.", "",
+        "## Crates", "",
+        *(f"- [{name}]({raw}/crates/{name}/README.md): {about(ROOT / 'crates' / name / 'README.md')}" for name in crates), "",
+        "## More", "",
+        f"- [README of the kit]({raw}/README.md): the list of crates, and how to upgrade from an older release",
+        f"- [Command line guide]({raw}/docs/rust-crates/cli-guide.md): the rules of cli-base and agent-cli",
+        f"- [Example Worker for agents]({REPO}/tree/{TAG}/examples/agent-worker): REST, MCP and A2A with tokens, limits and a record",
+        f"- [Example Worker for people]({REPO}/tree/{TAG}/examples/worker-starter): sign-in, forms and a newsletter",
+        f"- [Security reviews]({REPO}/tree/{TAG}/docs/rust-crates/reviews): every independent review and its corrections",
+    ]
+    (DIST / "llms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 # --- Link check --------------------------------------------------------------------

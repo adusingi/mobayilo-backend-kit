@@ -1,0 +1,55 @@
+<!-- title: cli-base: what every command line needs, in Rust
+description: The base of a command line for people and AI agents: text and JSON output, errors with a hint, fixed exit codes, the token in the keychain, login, status, doctor and shell completion. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Agents</p>
+<h1>cli-base <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">What every command line needs, for people and for AI agents. You describe your program and add your commands. The crate does the output, the errors, the help, the token and the calls to your server. It is a <strong>connection crate</strong> for macOS, Linux and Windows, and no logic crate of the kit depends on it.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<p>Every program gets these commands: <code>login</code>, <code>logout</code>, <code>status</code>, <code>doctor</code>, <code>commands</code> and <code>completion</code>.</p>
+<ul class="d-list">
+<li><strong>Text for people, JSON for programs.</strong> With <code>--json</code>, the data is the text of the server as it came.</li>
+<li><strong>Each error has a code, a message and a hint.</strong> A typing error shows the whole command with the word corrected.</li>
+<li><strong>A hint never makes a change happen two times.</strong> When the answer is lost after a change was sent, the hint says to look first.</li>
+<li><strong>One list of exit codes:</strong> 0 success, 1 this computer, 2 usage, 3 token, 4 not found, 5 refused input, 6 rate limit, 7 network or server.</li>
+<li><strong>A token is never a flag.</strong> <code>login</code> asks for it and hides it. The keychain keeps one token for each server.</li>
+<li><strong>The output shows only the start of a token,</strong> also when a server sends the token back in an error.</li>
+<li><strong>Text of other people is plain.</strong> No control character and no invisible character reaches the terminal.</li>
+<li><strong><code>commands --json</code> describes the whole program:</strong> each command, its arguments, if it changes something, and if it needs a token.</li>
+</ul>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<ol class="d-steps">
+<li><strong>Program.</strong> Fill in an <code>App</code>: the name, the server, the two variables and the prefix of the token.</li>
+<li><strong>Commands.</strong> Write one <code>Entry</code> for each command, with its arguments and an example that works.</li>
+<li><strong>Facts.</strong> Say if the command <code>reads</code>, <code>changes</code> or <code>removes</code>, if it needs a token, and what it prints.</li>
+<li><strong>Test.</strong> Put <code>testkit::check(&amp;program())</code> in one test. <code>testkit::Fake</code> runs the program on a computer that is not real.</li>
+</ol>
+<figure class="code" aria-label="One command">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">one command, abridged from the README</span></div>
+<pre><code>Entry::new(<span class="s">"list"</span>, <span class="s">"List the files, the newest first"</span>, |session, _| {
+    <span class="k">let</span> files = session.call(&amp;ApiCall::get(<span class="s">"/api/v1/files"</span>), <span class="k">true</span>)?;
+    session.output().print(&amp;files, |data, layout| view(data, layout))
+})
+.reads()
+.needs_token(<span class="k">true</span>)
+.output(json!({ <span class="s">"type"</span>: <span class="s">"object"</span> }))
+.example(<span class="s">"files list"</span>)</code></pre>
+</figure>
+<div class="callout"><strong>Print only through <code>Output</code>.</strong><p>A <code>println!</code> of a text from the server has none of these protections.</p></div>
+<p>If your server uses <a href="/crates/agent-surface/">agent-surface</a>, <a href="/crates/agent-cli/">agent-cli</a> writes the commands for you. The rules behind the crate are in the <a href="{{repo}}/blob/main/docs/rust-crates/cli-guide.md">command line guide</a>. The full steps are in the <a href="{{repo}}/blob/main/crates/cli-base/README.md">README</a>.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The tests run the whole program against an HTTP server on the same computer. The limits of a call are 10 seconds to connect, 90 seconds in total and 32 MiB for the answer. We tried the keychain by hand on macOS only. We have not tried it on Linux or Windows yet.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>The variable with the token is weaker than the keychain.</strong> Other programs of the same user can read it.</li>
+<li><strong>Who can set your variables can choose the server.</strong> Only the <code>--server</code> flag is not trusted with the token.</li>
+<li><strong><code>--yes</code> is not a protection.</strong> An agent can add it alone. The protection is the permission of the token on the server.</li>
+<li><strong>Plain text is not safe text.</strong> A title can still hold an instruction for an agent.</li>
+<li><strong>A proxy is used</strong> when <code>HTTPS_PROXY</code> or <code>ALL_PROXY</code> is set. It sees the name of the server and not the content.</li>
+<li><strong>Certificates of the operating system are not used.</strong> A company proxy with its own certificate does not work.</li>
+<li><strong>Some signs lose a part in the text for people,</strong> such as the variants of some Japanese letters. <code>--json</code> has them all.</li>
+<li><strong>The data of a command can hold a token,</strong> when your server gives a new one as the answer.</li>
+<li><strong>A token that a server sends back in pieces is not hidden.</strong></li>
+</ol>

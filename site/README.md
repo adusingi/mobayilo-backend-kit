@@ -30,6 +30,7 @@ the site has one source:
 | The e2e count, the route timings, the Wasm sizes | `examples/worker-starter/README.md` |
 | The review list and the verdicts | `docs/rust-crates/reviews/*.md` |
 | "On `main`, not tagged yet" | `## Unreleased` in the CHANGELOG of each crate |
+| `llms.txt`, the kit as text for an AI agent | The `description` of each README |
 | Areas, crates and their status | `site/catalogue.py`, checked against `crates/` and the tag |
 
 ## Files

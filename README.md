@@ -1,7 +1,7 @@
 ---
 type: Readme
 title: "mobayilo-backend-kit"
-description: Open-source Rust building blocks from Mobayilo for sign-in, email and payments, for Cloudflare Workers and any Rust server.
+description: Open-source Rust building blocks from Mobayilo for sign-in, email, payments and tools for AI agents, for Cloudflare Workers and any Rust server.
 tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
 ---
 
@@ -9,7 +9,7 @@ tags: [rust, crates, cloudflare-workers, auth, mail, payments, open-source]
 
 Maintained by adusingi. AI tools wrote much of the code.
 
-Open-source Rust building blocks from Mobayilo: sign-in, email and payments. The same
+Open-source Rust building blocks from Mobayilo: sign-in, email, payments and tools for AI agents. The same
 code runs on Cloudflare Workers and on any Rust server.
 
 Almost every crate contains logic only. It opens no database connection, sends no HTTP

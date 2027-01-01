@@ -37,15 +37,15 @@ AREAS = [
     {"name": "Agents", "key": ">_", "crates": [
         {"name": "agent-surface", "status": "released",
          "line": "Describe your tools once. AI agents use them through REST, MCP, UTCP and Agent to Agent (A2A)."},
-        {"name": "agent-activity", "status": "progress",
+        {"name": "agent-activity", "status": "released",
          "line": "Keep a record of what an agent did, so that its owner can read it."},
-        {"name": "cli-base", "status": "progress",
+        {"name": "cli-base", "status": "released",
          "line": "What every command line needs: output, errors, the token, login and status."},
-        {"name": "agent-cli", "status": "progress",
+        {"name": "agent-cli", "status": "released",
          "line": "One command for each tool of agent-surface, with a dry run and tables."},
     ]},
     {"name": "Cloudflare", "key": "{ }", "crates": [
-        {"name": "worker-host", "status": "progress",
+        {"name": "worker-host", "status": "released",
          "line": "Connect the other crates to a Cloudflare Worker: database, limits, requests and mail."},
     ]},
     {"name": "Forms", "key": "[ ]", "crates": [

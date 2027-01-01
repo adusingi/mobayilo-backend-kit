@@ -20,7 +20,7 @@ description: Limit how many requests each user or app can make. The crate decide
 <ol class="d-steps">
 <li><strong>Bindings.</strong> Add one rate-limit binding for each level in <code>wrangler.jsonc</code>, each with its own <code>namespace_id</code>.</li>
 <li><strong>Levels.</strong> Write the same names, limits and periods as a <code>const</code>, with <code>OnFailure</code> for each level.</li>
-<li><strong>Counter.</strong> Write a <code>Counter</code> over the bindings. It logs only the name of the level, never the key.</li>
+<li><strong>Counter.</strong> Use <code>limits::Bindings</code> of <a href="/crates/worker-host/">worker-host</a>, or write a <code>Counter</code> of your own. Log only the name of the level, never the key.</li>
 <li><strong>Each request.</strong> Give the result of <code>from_headers</code> to <code>admit</code> as it is. Run the token lookup only inside its closure.</li>
 <li><strong>Answer.</strong> <code>Limited</code>: 429 with <code>Retry-After</code>. <code>UnknownToken</code>: 401. <code>Lookup</code>: 503.</li>
 <li><strong>Keep exact limits in SQL.</strong></li>
