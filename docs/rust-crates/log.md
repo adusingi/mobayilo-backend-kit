@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Review 31 of the server side (tickets 28, 29, 30 and the changes of `agent-surface`) by a fresh agent: no Critical or High, 2 Medium, 9 Low, 4 Notes. Nothing is corrected yet. Ticket 31 stays open.
 - Ticket 30 resolved, not released: the crate `agent-activity`, a record of what the agents of a person did, for a page that the owner can read. A call without an active token leaves no record. `worker-host` runs its statements, and `examples/agent-worker` proves the whole way on the local Workers runtime. `ActiveToken` of `api-tokens` now knows its name. Open: no independent review yet (ticket 31), and the notice to the owner is not built.
 - Ticket 28 resolved, not released: the connection crate `worker-host` (D1, rate limits, agent surface, caller and mail for a Worker). `examples/worker-starter` uses it, with no change of a test and a slightly smaller Wasm file, and the READMEs point to it in the place of a copy. New test Worker `examples/agent-worker`. Open: no independent review yet (ticket 31), and nothing ran on a deployed Worker.
 - Ticket 29 resolved, not released: a token of `api-tokens` holds permissions, with names that the product chooses. A token from before the migration `MIGRATION_0_7` has none until its owner gives it one. The README has the check before a tool of `agent-surface` runs, tested over REST, MCP and A2A. Open: no independent review yet (ticket 31), and the body of the 403 does not name the missing permission, only its header does.
