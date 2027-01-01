@@ -27,13 +27,13 @@ None.
 - [module `agent-cli::field`](field.md) · approximate · `use` line · [`crates/agent-cli/src/line.rs:7`](../../../../crates/agent-cli/src/line.rs#L7)
 - [module `agent-cli::schema`](schema.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/line.rs:8`](../../../../crates/agent-cli/src/line.rs#L8)
 
-Indirect: 4 more parts, through the parts above.
+Indirect: 5 more parts, through the parts above.
 
 ## Used by
 
-- [module `agent-cli::field`](field.md) · approximate · path in the code · [`crates/agent-cli/src/field.rs:191`](../../../../crates/agent-cli/src/field.rs#L191)
+- [module `agent-cli::field`](field.md) · approximate · path in the code · [`crates/agent-cli/src/field.rs:200`](../../../../crates/agent-cli/src/field.rs#L200)
 - [module `agent-cli::prepared`](prepared.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/prepared.rs:13`](../../../../crates/agent-cli/src/prepared.rs#L13)
-- [module `agent-cli::view`](view.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:6`](../../../../crates/agent-cli/src/view.rs#L6)
+- [module `agent-cli::view`](view.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:8`](../../../../crates/agent-cli/src/view.rs#L8)
 
 Indirect: 3 more parts, through the parts above.
 

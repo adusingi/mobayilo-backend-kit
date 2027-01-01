@@ -6,6 +6,7 @@ use cli_base::clap::parser::ValueSource;
 use serde_json::Value;
 
 use crate::field::Field;
+use crate::scan::exact;
 use crate::schema::Kind;
 
 impl Field {
@@ -62,9 +63,9 @@ impl Field {
         let (Kind::Json, Some(Value::String(text))) = (&self.kind, &value) else {
             return Ok(value);
         };
-        serde_json::from_str(text)
+        exact(text)
             .map(Some)
-            .map_err(|e| CliError::usage(format!("{} is not valid JSON: {e}", self.shown())))
+            .map_err(|e| CliError::usage(format!("{} {e}", self.shown())))
     }
 }
 

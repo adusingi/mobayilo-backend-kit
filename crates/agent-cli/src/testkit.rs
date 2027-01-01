@@ -13,6 +13,7 @@ use crate::{mistakes, schema};
 ///
 /// - Each [`ToolCommand`] names a tool of the registry, and input and output
 ///   fields that this tool has.
+/// - A command can give every input of its tool.
 /// - No two tools have the same words, and none has the words of a command or
 ///   the flag that every program has.
 /// - Each tool has its command in the program.

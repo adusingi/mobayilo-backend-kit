@@ -31,6 +31,7 @@ mod mistakes;
 mod names;
 mod prepared;
 mod request;
+mod scan;
 mod schema;
 #[cfg(feature = "testkit")]
 pub mod testkit;

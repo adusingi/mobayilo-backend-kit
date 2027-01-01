@@ -22,9 +22,10 @@ None.
 
 ## Uses
 
-- [crate `cli-base`](../cli-base.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/view.rs:3`](../../../../crates/agent-cli/src/view.rs#L3)
-- [module `agent-cli::line`](line.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:6`](../../../../crates/agent-cli/src/view.rs#L6)
-- [module `agent-cli::names`](names.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:7`](../../../../crates/agent-cli/src/view.rs#L7)
+- [crate `cli-base`](../cli-base.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-cli/src/view.rs:5`](../../../../crates/agent-cli/src/view.rs#L5)
+- [module `agent-cli::line`](line.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:8`](../../../../crates/agent-cli/src/view.rs#L8)
+- [module `agent-cli::names`](names.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:9`](../../../../crates/agent-cli/src/view.rs#L9)
+- [module `agent-cli::scan`](scan.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/view.rs:10`](../../../../crates/agent-cli/src/view.rs#L10)
 
 Indirect: 5 more parts, through the parts above.
 
@@ -42,11 +43,13 @@ flowchart TB
   crate__agent_cli__line["module line"]
   crate__agent_cli__names["module names"]
   crate__agent_cli__prepared["module prepared"]
+  crate__agent_cli__scan["module scan"]
   crate__agent_cli__view["module view"]:::this
   crate__agent_cli__prepared -.-> crate__agent_cli__view
   crate__agent_cli__view -.-> crate__cli_base
   crate__agent_cli__view -.-> crate__agent_cli__line
   crate__agent_cli__view -.-> crate__agent_cli__names
+  crate__agent_cli__view -.-> crate__agent_cli__scan
   classDef this stroke-width:3px
   classDef outside stroke-dasharray:4 3
 ```

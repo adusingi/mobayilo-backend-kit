@@ -20,13 +20,6 @@ pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The place of the field `name` in the JSON text `json`, for the order of
-/// the author: the parser sorts the fields by name.
-pub(crate) fn place(json: &str, name: &str) -> usize {
-    let name = format!("{}:", serde_json::Value::from(name));
-    json.find(&name).unwrap_or(usize::MAX)
-}
-
 /// The command of each tool, to write the help with the names that a person
 /// can type.
 pub(crate) struct Names(pub Vec<(&'static str, String)>);

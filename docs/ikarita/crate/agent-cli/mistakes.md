@@ -1,7 +1,7 @@
 ---
 type: Part
 title: "module agent-cli::mistakes"
-description: "Mistakes in the data of the product."
+description: "Mistakes in the data of the product, and tools that a command line cannot call completely."
 x-ikarita-format: "1"
 ---
 
@@ -14,8 +14,9 @@ x-ikarita-format: "1"
 
 ## What it does
 
-> Mistakes in the data of the product. [`add_tools`](crate::add_tools)
-> makes no command for a tool that has one, and `testkit::check` names them.
+> Mistakes in the data of the product, and tools that a command line cannot
+> call completely. [`add_tools`](crate::add_tools) makes no command for such
+> a tool, and `testkit::check` names it and the reason.
 
 ## Entry points and pages
 
@@ -23,13 +24,13 @@ None.
 
 ## Uses
 
-- [crate `cli-base`](../cli-base.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:4`](../../../../crates/agent-cli/src/mistakes.rs#L4)
-- [module `agent-cli::command`](command.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:6`](../../../../crates/agent-cli/src/mistakes.rs#L6)
-- [module `agent-cli::field`](field.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:7`](../../../../crates/agent-cli/src/mistakes.rs#L7)
-- [module `agent-cli::prepared`](prepared.md) · approximate · `use` line · [`crates/agent-cli/src/mistakes.rs:8`](../../../../crates/agent-cli/src/mistakes.rs#L8)
-- [module `agent-cli::schema`](schema.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:9`](../../../../crates/agent-cli/src/mistakes.rs#L9)
+- [crate `cli-base`](../cli-base.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:7`](../../../../crates/agent-cli/src/mistakes.rs#L7)
+- [module `agent-cli::command`](command.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:10`](../../../../crates/agent-cli/src/mistakes.rs#L10)
+- [module `agent-cli::field`](field.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:11`](../../../../crates/agent-cli/src/mistakes.rs#L11)
+- [module `agent-cli::prepared`](prepared.md) · approximate · `use` line · [`crates/agent-cli/src/mistakes.rs:12`](../../../../crates/agent-cli/src/mistakes.rs#L12)
+- [module `agent-cli::schema`](schema.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/mistakes.rs:13`](../../../../crates/agent-cli/src/mistakes.rs#L13)
 
-Indirect: 6 more parts, through the parts above.
+Indirect: 7 more parts, through the parts above.
 
 ## Used by
 

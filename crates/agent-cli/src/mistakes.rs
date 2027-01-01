@@ -1,7 +1,11 @@
-//! Mistakes in the data of the product. [`add_tools`](crate::add_tools)
-//! makes no command for a tool that has one, and `testkit::check` names them.
+//! Mistakes in the data of the product, and tools that a command line cannot
+//! call completely. [`add_tools`](crate::add_tools) makes no command for such
+//! a tool, and `testkit::check` names it and the reason.
+
+use std::collections::BTreeSet;
 
 use cli_base::{App, GLOBAL_FLAGS, Program};
+use serde_json::Value;
 
 use crate::command::{Paging, ToolCommand};
 use crate::field::Field;
@@ -58,6 +62,7 @@ pub(crate) fn find<B: ?Sized>(
             }
         }
         fields(one, &mut whats);
+        whats.extend(missing(one));
         arguments(&one.fields, &mut whats);
         let tool = one.tool.name;
         mistakes.extend(whats.into_iter().map(|what| Mistake { tool, what }));
@@ -79,6 +84,42 @@ fn words<B: ?Sized>(one: &Prepared<B>, built_in: &[&str], whats: &mut Vec<String
 fn is_word(word: &str) -> bool {
     let good = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     !word.is_empty() && !word.starts_with('-') && word.chars().all(good)
+}
+
+/// What a command line cannot give to the tool. A command for only a part of
+/// the input would look complete in the help.
+fn missing<B: ?Sized>(one: &Prepared<B>) -> Vec<String> {
+    let schema = one.tool.input_schema();
+    let schema = schema.as_value();
+    let mut whats = Vec::new();
+    for word in ["oneOf", "anyOf", "allOf"] {
+        if !schema[word].is_null() {
+            whats.push(format!("the input is one of several forms ({word})"));
+        }
+    }
+    let more = &schema["additionalProperties"];
+    if !more.is_null() && more != false {
+        whats.push("it takes fields with any name".to_owned());
+    }
+    let example = one.tool.example_input();
+    let keys = |object: &Value| {
+        let object = object.as_object().into_iter().flatten();
+        object.map(|(name, _)| name.clone()).collect::<Vec<_>>()
+    };
+    let required = schema["required"].as_array().into_iter().flatten();
+    let required = required.filter_map(Value::as_str).map(str::to_owned);
+    let names = keys(&schema["properties"]).into_iter().chain(required);
+    let names: BTreeSet<String> = names.chain(keys(&example)).collect();
+    for name in names {
+        if !one.fields.iter().any(|f| f.keys.contains(&name)) {
+            whats.push(format!("no flag gives the field `{name}`"));
+        }
+    }
+    let start = "a command cannot give every input";
+    whats
+        .iter()
+        .map(|what| format!("{start}: {what}"))
+        .collect()
 }
 
 /// Each field that the product names exists and can do what it says.

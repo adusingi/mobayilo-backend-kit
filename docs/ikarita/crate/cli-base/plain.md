@@ -31,6 +31,7 @@ None.
 
 ## Used by
 
+- [crate `agent-cli`](../agent-cli.md) · approximate · 2 relations of parts inside · [`crates/agent-cli/src/scan.rs:6`](../../../../crates/agent-cli/src/scan.rs#L6)
 - [module `cli-base::answer`](answer.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/answer.rs:7`](../../../../crates/cli-base/src/answer.rs#L7)
 - [module `cli-base::builtin`](builtin.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/builtin/probe.rs:8`](../../../../crates/cli-base/src/builtin/probe.rs#L8)
 - [module `cli-base::error`](error.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/error.rs:5`](../../../../crates/cli-base/src/error.rs#L5)
@@ -41,7 +42,7 @@ None.
 - [module `cli-base::token`](token.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/token.rs:5`](../../../../crates/cli-base/src/token.rs#L5)
 - [module `cli-base::usage`](usage.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/usage.rs:12`](../../../../crates/cli-base/src/usage.rs#L12)
 
-Indirect: 10 more parts, through the parts above.
+Indirect: 9 more parts, through the parts above.
 
 ## Neighbours
 

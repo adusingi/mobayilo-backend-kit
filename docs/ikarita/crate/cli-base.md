@@ -54,7 +54,7 @@ None.
 
 ## Used by
 
-- [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 10 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
+- [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 12 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
 
 ## Neighbours
 
@@ -68,7 +68,7 @@ flowchart TB
 
 ## Inside
 
-This part has 20 parts inside, 1 related part outside and 70 relations.
+This part has 20 parts inside, 1 related part outside and 71 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -108,6 +108,6 @@ The rows are the rows of the interactive page. A part is above the parts that it
 ### Row 6
 
 - [module `cli-base::app`](cli-base/app.md) · The plain data of a program. · uses 0, used by 7
-- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character, no direction mark and no invisible character, and one line stays one line. · uses 0, used by 9
+- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character, no direction mark and no invisible character, and one line stays one line. · uses 0, used by 10
 - [module `cli-base::shell`](cli-base/shell.md) · A value as one word of a command line that a person can copy. · uses 1, used by 1
 - [module `cli-base::token`](cli-base/token.md) · A token: its shape, and the one way to show it. · uses 1, used by 7

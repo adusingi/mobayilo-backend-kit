@@ -31,11 +31,11 @@ None.
 - [module `agent-cli::request`](request.md) · approximate · `use` line · [`crates/agent-cli/src/prepared.rs:12`](../../../../crates/agent-cli/src/prepared.rs#L12)
 - [module `agent-cli::view`](view.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/prepared.rs:13`](../../../../crates/agent-cli/src/prepared.rs#L13)
 
-Indirect: 2 more parts, through the parts above.
+Indirect: 3 more parts, through the parts above.
 
 ## Used by
 
-- [module `agent-cli::mistakes`](mistakes.md) · approximate · `use` line · [`crates/agent-cli/src/mistakes.rs:8`](../../../../crates/agent-cli/src/mistakes.rs#L8)
+- [module `agent-cli::mistakes`](mistakes.md) · approximate · `use` line · [`crates/agent-cli/src/mistakes.rs:12`](../../../../crates/agent-cli/src/mistakes.rs#L12)
 - [module `agent-cli::testkit`](testkit.md) · approximate · `use` line · [`crates/agent-cli/src/testkit.rs:8`](../../../../crates/agent-cli/src/testkit.rs#L8)
 
 ## Neighbours

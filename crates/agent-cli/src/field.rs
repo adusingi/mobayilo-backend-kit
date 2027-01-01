@@ -6,9 +6,13 @@ use cli_base::clap::{Arg, ArgAction, value_parser};
 use serde_json::{Map, Value};
 
 use crate::command::ToolCommand;
-use crate::names::{Names, dashes, place};
+use crate::names::{Names, dashes};
+use crate::scan::Order;
 use crate::schema::{Kind, kind};
 use crate::value::number;
+
+/// The most bytes of a value for the next page: an agent reads the command.
+const LONGEST: usize = 4096;
 
 /// One input field of a tool.
 #[derive(Debug, Clone)]
@@ -54,7 +58,7 @@ pub(crate) fn fields<B: ?Sized>(
             required,
             default: schema["properties"][name].get("default").cloned(),
             nullable,
-            clear: command.clear.contains(&name) || (list && required),
+            clear: command.clear.contains(&name) || ((list || nullable) && required),
             index: index.map(|index| index + 1),
         }
     };
@@ -88,7 +92,8 @@ pub(crate) fn fields<B: ?Sized>(
                     make(name, help, kind, required, nullable)
                 })
                 .collect();
-            body.sort_by_key(|field| (!field.required, place(tool.example, &field.name)));
+            let order = Order::read(tool.example);
+            body.sort_by_key(|field| (!field.required, order.place(&field.name)));
             fields.extend(body);
         }
     }
@@ -111,12 +116,16 @@ impl Field {
         }
     }
 
-    /// The server can give this value to the field, for the next page.
+    /// The server can give this value to the field, for the next page. A
+    /// number that is not whole, or too large, was changed when it was read.
     pub(crate) fn accepts(&self, value: &Value) -> bool {
         match self.kind {
             Kind::Count => value.is_u64(),
             Kind::Integer => value.is_i64(),
-            Kind::Text => value.is_string() || value.is_number(),
+            Kind::Text => match value.as_str() {
+                Some(text) => text.len() <= LONGEST,
+                None => value.is_u64() || value.is_i64(),
+            },
             _ => false,
         }
     }
