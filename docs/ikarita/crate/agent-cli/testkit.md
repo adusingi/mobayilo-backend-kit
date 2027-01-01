@@ -30,7 +30,7 @@ None.
 - [module `agent-cli::prepared`](prepared.md) · approximate · `use` line · [`crates/agent-cli/src/testkit.rs:8`](../../../../crates/agent-cli/src/testkit.rs#L8)
 - [module `agent-cli::schema`](schema.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/testkit.rs:9`](../../../../crates/agent-cli/src/testkit.rs#L9)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Used by
 

@@ -26,11 +26,11 @@ None.
 
 ## Used by
 
-- [module `agent-cli::field`](field.md) · approximate · `use` line · [`crates/agent-cli/src/field.rs:11`](../../../../crates/agent-cli/src/field.rs#L11)
+- [module `agent-cli::field`](field.md) · approximate · `use` line · [`crates/agent-cli/src/field.rs:9`](../../../../crates/agent-cli/src/field.rs#L9)
 - [module `agent-cli::prepared`](prepared.md) · approximate · `use` line · [`crates/agent-cli/src/prepared.rs:11`](../../../../crates/agent-cli/src/prepared.rs#L11)
 - [module `agent-cli::view`](view.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:7`](../../../../crates/agent-cli/src/view.rs#L7)
 
-Indirect: 3 more parts, through the parts above.
+Indirect: 4 more parts, through the parts above.
 
 ## Neighbours
 

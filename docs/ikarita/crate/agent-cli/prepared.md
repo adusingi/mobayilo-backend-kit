@@ -31,7 +31,7 @@ None.
 - [module `agent-cli::request`](request.md) · approximate · `use` line · [`crates/agent-cli/src/prepared.rs:12`](../../../../crates/agent-cli/src/prepared.rs#L12)
 - [module `agent-cli::view`](view.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/prepared.rs:13`](../../../../crates/agent-cli/src/prepared.rs#L13)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Used by
 

@@ -26,7 +26,7 @@ None.
 - [module `agent-cli::line`](line.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:6`](../../../../crates/agent-cli/src/view.rs#L6)
 - [module `agent-cli::names`](names.md) · approximate · `use` line · [`crates/agent-cli/src/view.rs:7`](../../../../crates/agent-cli/src/view.rs#L7)
 
-Indirect: 4 more parts, through the parts above.
+Indirect: 5 more parts, through the parts above.
 
 ## Used by
 

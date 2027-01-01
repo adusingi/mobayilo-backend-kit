@@ -1,15 +1,14 @@
 //! The input fields of a tool as arguments of a command, and back.
 
 use agent_surface::{Param, ParamKind, RestInput, ToolDef};
-use cli_base::CliError;
 use cli_base::clap::builder::PossibleValuesParser;
-use cli_base::clap::parser::ValueSource;
-use cli_base::clap::{Arg, ArgAction, ArgMatches, value_parser};
+use cli_base::clap::{Arg, ArgAction, value_parser};
 use serde_json::{Map, Value};
 
 use crate::command::ToolCommand;
 use crate::names::{Names, dashes, place};
 use crate::schema::{Kind, kind};
+use crate::value::number;
 
 /// One input field of a tool.
 #[derive(Debug, Clone)]
@@ -17,8 +16,7 @@ pub(crate) struct Field {
     /// The name in the registry.
     pub name: String,
     /// The names in the tool input: the name, or `id` and `slug` for a path
-    /// parameter that is one of them. The path is the same for both, so a
-    /// value from the command line goes to the first one.
+    /// parameter that is one of them.
     pub keys: Vec<String>,
     /// The name on the command line, without dashes in front.
     pub flag: String,
@@ -123,7 +121,7 @@ impl Field {
         }
     }
 
-    fn clear_flag(&self) -> String {
+    pub(crate) fn clear_flag(&self) -> String {
         format!("clear-{}", self.flag)
     }
 
@@ -206,49 +204,4 @@ impl Field {
             _ => arg.help(self.help.clone()),
         }
     }
-
-    /// The value that the person gave, or `None`.
-    pub(crate) fn given(&self, matches: &ArgMatches) -> Result<Option<Value>, CliError> {
-        if self.clear && matches.get_flag(&self.clear_flag()) {
-            return Ok(Some(match self.kind {
-                Kind::List(_) => Value::Array(Vec::new()),
-                _ => Value::Null,
-            }));
-        }
-        let id = self.flag.as_str();
-        if matches.value_source(id) != Some(ValueSource::CommandLine) {
-            return Ok(None);
-        }
-        if let Kind::List(kind) = &self.kind {
-            return Ok(Some(Value::Array(read(matches, id, kind))));
-        }
-        let value = read(matches, id, &self.kind).pop();
-        let (Kind::Json, Some(Value::String(text))) = (&self.kind, &value) else {
-            return Ok(value);
-        };
-        serde_json::from_str(text)
-            .map(Some)
-            .map_err(|e| CliError::usage(format!("{} is not valid JSON: {e}", self.shown())))
-    }
-}
-
-/// The values of one argument with the types of its parser.
-fn read(matches: &ArgMatches, id: &str, kind: &Kind) -> Vec<Value> {
-    fn all<T: Clone + Send + Sync + Into<Value> + 'static>(m: &ArgMatches, id: &str) -> Vec<Value> {
-        let values = m.get_many::<T>(id).into_iter().flatten();
-        values.cloned().map(Into::into).collect()
-    }
-    match kind {
-        Kind::Count => all::<u64>(matches, id),
-        Kind::Integer => all::<i64>(matches, id),
-        Kind::Number => all::<f64>(matches, id),
-        Kind::YesNo => all::<bool>(matches, id),
-        Kind::Text | Kind::Choice(_) | Kind::Json | Kind::List(_) => all::<String>(matches, id),
-    }
-}
-
-/// A number that JSON can hold: not `NaN` and not `inf`.
-fn number(text: &str) -> Result<f64, String> {
-    let number = text.parse::<f64>().ok().filter(|n| n.is_finite());
-    number.ok_or_else(|| "it is not a number".to_owned())
 }

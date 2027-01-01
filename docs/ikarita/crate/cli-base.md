@@ -54,7 +54,7 @@ None.
 
 ## Used by
 
-- [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 9 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
+- [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 10 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
 
 ## Neighbours
 

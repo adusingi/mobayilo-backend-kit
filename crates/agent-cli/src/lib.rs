@@ -34,6 +34,7 @@ mod request;
 mod schema;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+mod value;
 mod view;
 
 use agent_surface::Registry;

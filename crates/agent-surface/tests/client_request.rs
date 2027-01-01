@@ -67,3 +67,24 @@ fn a_path_value_that_changes_the_route_is_refused() {
         assert_eq!(err.code, "invalid_request", "{input}");
     }
 }
+
+#[test]
+fn an_input_that_the_router_reads_as_another_one_is_refused() {
+    for (tool, input, want) in [
+        ("get_item", json!({"slug": "42"}), "{\"id\":42}"),
+        ("get_item", json!({"slug": "007"}), "{\"id\":7}"),
+        ("get_item", json!({"id": "saw"}), "{\"slug\":\"saw\"}"),
+        ("get_item", json!({"id": 7, "slug": "saw"}), "not both"),
+        ("list_items", json!({"limti": 5}), "no field \"limti\""),
+        ("list_items", json!({"limit": "x"}), "whole number"),
+        ("get_item", json!({"id": 7, "more": 1}), "no field \"more\""),
+    ] {
+        let tool = REGISTRY.tool(tool).unwrap();
+        let err = client_request(tool, &input).unwrap_err();
+        assert_eq!(err.code, "invalid_request", "{input}");
+        assert!(err.message.contains(want), "{input}: {}", err.message);
+    }
+    // A number that is too large for an id is a slug for the router too.
+    let large = json!({"slug": "99999999999999999999999"});
+    assert_eq!(there_and_back("get_item", &large), large);
+}
