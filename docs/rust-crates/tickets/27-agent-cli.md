@@ -5,7 +5,7 @@ description: A connection crate that makes one command for each tool of an agent
 x-wayfinder-type: task
 x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["26"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:13:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:16:46+09:00" }
 ---
 
 # 27 — agent-cli: the command line of a tool registry
@@ -47,6 +47,10 @@ command line is the one interface that each product still writes by hand.
 - [x] `## Outcome` written: what was built, what was measured, what stays open
 
 ## Outcome
+
+The check of the CTO session, before the merge, found one gap and corrected it with a test: on
+Windows a next-page value such as `%NAME%` was written in the command, and `cmd.exe` would
+replace it with the variable, which can hold the token. Such a value now gives no command.
 
 Written by the worker on 2027-01-01, on the branch `feat/27-agent-cli`. No other agent has
 reviewed the crate yet; that is ticket 31.

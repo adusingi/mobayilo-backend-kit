@@ -64,8 +64,7 @@ fn word(text: &str) -> Option<String> {
     if plain::line(text) != text {
         return None;
     }
-    let simple = |c: char| c.is_ascii_alphanumeric() || "-_./:@%+,".contains(c);
-    if !text.is_empty() && text.chars().all(simple) {
+    if !text.is_empty() && text.chars().all(|c| is_simple(c, cfg!(windows))) {
         return Some(text.to_owned());
     }
     // cmd.exe does not know single quotes.
@@ -86,9 +85,26 @@ fn word(text: &str) -> Option<String> {
     Some(word)
 }
 
+/// A character that the shell reads as it is, without quotes. On Windows `%`
+/// is not one: `cmd.exe` puts the value of a variable in the place of
+/// `%NAME%`, so a server could ask for the token. `@` and `,` have a meaning
+/// in PowerShell.
+fn is_simple(c: char, windows: bool) -> bool {
+    let marks = if windows { "-_./:+" } else { "-_./:@%+," };
+    c.is_ascii_alphanumeric() || marks.contains(c)
+}
+
 #[cfg(all(test, unix))]
 mod tests {
-    use super::word;
+    use super::{is_simple, word};
+
+    #[test]
+    fn a_variable_of_windows_is_not_a_simple_word() {
+        for c in ['%', '@', ',', '^', '&', '$', ' '] {
+            assert!(!is_simple(c, true), "{c:?}");
+        }
+        assert!("cursor-1_2./:+".chars().all(|c| is_simple(c, true)));
+    }
 
     #[test]
     fn a_shell_reads_the_same_text_back() {
