@@ -42,7 +42,7 @@ ikarita writes the files in this folder from the code, at each commit. Do not ed
 
 ## Descriptions
 
-2 of 200 parts have no description.
+2 of 207 parts have no description.
 
 The description of a part is its entry in `docs/ikarita/descriptions/`, else its doc comment in the code.
 
@@ -51,7 +51,7 @@ The description of a part is its entry in `docs/ikarita/descriptions/`, else its
 
 ## The top of the repository
 
-The top of the repository has 18 parts and 16 relations.
+The top of the repository has 19 parts and 16 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -59,15 +59,16 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 1
 
+- [crate `agent-activity`](crate/agent-activity.md) · library · A record of what the agents of a person did, and when: checked values and the D1 and SQLite storage contract for insert, list in pages and prune. · uses 0, used by 0
 - [crate `agent-cli`](crate/agent-cli.md) · library · The command line of an agent-surface registry: one command for each tool, with typed flags, --dry-run, a question before a dangerous call, tables and the exact command for the next page. On top of cli-base. · uses 2, used by 0
 - [crate `passwordless-email`](crate/passwordless-email.md) · library · Bounded rendering of the passwordless sign-in email (subject, text, HTML), with no I/O. · uses 0, used by 0
 - [crate `subscription-payments`](crate/subscription-payments.md) · library · Runtime-neutral Stripe monthly-subscription checkout and lifecycle decisions. · uses 1, used by 0
 - [crate `topup-payments`](crate/topup-payments.md) · library · Runtime-neutral lifecycle contracts for one-time Stripe credit top-ups. · uses 1, used by 0
 - [crate `worker-host`](crate/worker-host.md) · library · The connections of a Cloudflare Worker for the logic crates of this repository: D1, the rate-limit bindings, the requests and the callers of agent-surface, and mail. · uses 8, used by 0
-- [Node.js program `crates/agent-surface/conformance`](js-app/crates-agent~2dsurface-conformance.md) · The official MCP TypeScript client against the example server of agent-surface. · uses 0, used by 0
 
 ### Row 2
 
+- [Node.js program `crates/agent-surface/conformance`](js-app/crates-agent~2dsurface-conformance.md) · The official MCP TypeScript client against the example server of agent-surface. · uses 0, used by 0
 - [website `site`](js-app/site.md) · Deploy tool for the static site in dist/ (built by build.py). · uses 0, used by 0
 
 ### Row 3

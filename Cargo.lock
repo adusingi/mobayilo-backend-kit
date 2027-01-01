@@ -14,6 +14,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-activity"
+version = "0.6.0"
+dependencies = [
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "agent-cli"
 version = "0.6.0"
 dependencies = [
