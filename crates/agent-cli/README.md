@@ -22,7 +22,9 @@ of this repository depends on it.
 - **Each tool is a command, with no more information.** `list_items` is `list-items`, each
   input field is a flag with its type, and the help has an example that works.
 - **The request is the one that the REST interface reads.** It comes from
-  `agent_surface::rest::client_request`, never from a second copy of the rules.
+  `agent_surface::rest::client_request`, never from a second copy of the rules. For a field that
+  takes an id or a slug, digits are the id and all else is the slug. A value such as `007` is an
+  error, because the server would read it as the record 7.
 - **The token goes only to a tool with `Access::Token`.**
 - **Not given, empty and `null` are three things.** `--text ''` sends an empty text,
   `--clear-text` sends `null`, and without a flag nothing is sent. The help shows the
@@ -30,10 +32,17 @@ of this repository depends on it.
 - **A tool that changes something has `--dry-run`.** It shows the request that the real run
   sends, asks no question and sends nothing.
 - **A tool with `destructive` asks first.** `--yes` answers. Without a terminal and without
-  `--yes`, nothing is sent.
+  `--yes`, nothing is sent. The program checks that there is a token before it asks.
+- **After a lost answer, only a tool with `read_only` or `idempotent` gets the hint "try again".**
+- **A value never changes on the way.** JSON text with a number that is too long, or with the same
+  name two times in one object, is an error. A cursor that was changed when it was read, or that is
+  longer than 4,096 bytes, gives no command.
 - **Nothing that the server sends becomes a flag or a second command.** In the command for the
   next page, each value is one shell word. A value with a control character gives no command.
 - **The help uses the names of the commands,** not the names of the tools.
+- **A command gives every input of its tool, or there is no command.** An input that is one of
+  several forms (`oneOf`, as from `#[serde(flatten)]` on an enum), or that takes fields with any
+  name, has no command. `testkit::check` names the tool and the reason.
 - **A mistake in your own data makes no wrong request.** A tool with a mistake in its
   `ToolCommand` gets no command, and `testkit::check` says why.
 
@@ -107,8 +116,8 @@ fn main() -> std::process::ExitCode {
    ```
 
    It finds a `ToolCommand` for a tool or a field that does not exist, two commands with the
-   same words, a clash with a command or a flag of every program, and an example that does not
-   parse as its own command. It also runs the check of `cli-base`.
+   same words, a clash with a command or a flag of every program, a tool that a command cannot call
+   completely, and an example that does not parse as its own command. It also runs the check of `cli-base`.
 
 ## What a command looks like
 
@@ -149,7 +158,7 @@ The view of an answer, when a tool has no `view` of its own:
 | `words` | The words: `items list` |
 | `positional` | Fields without a flag. Best is one, the thing itself |
 | `rename` | Another name for a field |
-| `clear` | A `--clear-<name>` flag: `null`, or an empty list for a list |
+| `clear` | A `--clear-<name>` flag: `null`, or an empty list for a list. A required list, and a required field that can be `null`, always have it |
 | `columns` | The columns of the table. `owner.name` goes inside an object |
 | `paging` | `Paging::Next` for a cursor, `Paging::Offset` for a number of records |
 | `examples` | Your own examples |
@@ -163,8 +172,11 @@ same rules for the request and the token. `agent_cli::dry_run` shows that reques
 
 - **Run `testkit::check` in a test.** Without it, a tool with a mistake is only missing from the
   program, and nobody tells you. Run also `agent_surface::testkit::check` for the registry.
-- **Set `Effects` correctly.** `--dry-run`, the question and `--yes` come from it. A tool that
-  removes data and does not say `destructive` asks nothing.
+- **Set `Effects` correctly.** `--dry-run`, the question, `--yes` and the hint after a lost answer
+  come from it. A tool that removes data and does not say `destructive` asks nothing.
+- **Split a tool whose input is one of several forms,** or write its command by hand with
+  `agent_cli::call`. Then `testkit::check` still names the tool, so leave it out of the registry that
+  you give to `add_tools`.
 - **Call `Session::confirm` in a command by hand** that can remove data. `call` asks nothing.
 - **Give `words` with two words a line of help** with `Program::group`.
 - **Release the command line when the registry changes.** An old program has the old tools.
