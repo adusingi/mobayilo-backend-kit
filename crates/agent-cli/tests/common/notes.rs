@@ -195,8 +195,8 @@ Rest::get("/api/v1/find", &[], &[
     param("offset", ParamKind::Integer, false),
 ]), r#"{"q":"castle"}"#,
 FindInput => Page, |_b, i| {
-    let notes = (i.offset..3).take(2).map(|id| note(id.into())).collect();
-    let _ = i.q;
+    let most = if i.q == "gone" { 0 } else { 2 };
+    let notes = (i.offset..3).take(most).map(|id| note(id.into())).collect();
     Ok(Page { notes, next_cursor: None, total: 3 })
 });
 tool!(GetNote, "get_note", "Get a note", Public, Effects::READ,

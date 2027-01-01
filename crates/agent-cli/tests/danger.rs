@@ -75,6 +75,17 @@ fn an_offset_stops_at_the_total() {
     assert_eq!(second.stderr, "Shown: 1, total: 3\n");
     let after = run(&Fake::new(), &program, "files notes find x --offset 9");
     assert_eq!(after.stderr, "Shown: 0, total: 3\n");
+    // An empty page would give the same command again and again.
+    let empty = run(&Fake::new(), &program, "files notes find gone");
+    assert_eq!(empty.stderr, "Shown: 0, total: 3\n");
+}
+
+#[test]
+fn an_empty_cursor_is_the_last_page() {
+    let server = Server::notes("");
+    let program = notes(&server.address, COMMANDS);
+    let result = run(&Fake::new(), &program, "files notes list");
+    assert_eq!(result.stderr, "Shown: 2, total: 4\n");
 }
 
 #[test]
