@@ -33,7 +33,7 @@ None.
 - [module `cli-base::server`](server.md) · approximate · `use` line · [`crates/cli-base/src/server.rs:5`](../../../../crates/cli-base/src/server.rs#L5)
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:8`](../../../../crates/cli-base/src/session.rs#L8)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Neighbours
 

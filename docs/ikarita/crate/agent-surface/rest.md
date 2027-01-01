@@ -39,6 +39,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
+- [crate `agent-cli`](../agent-cli.md) · approximate · 1 relation of a part inside · [`crates/agent-cli/src/request.rs:3`](../../../../crates/agent-cli/src/request.rs#L3)
 - [module `agent-surface::serve`](serve.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-surface/src/serve.rs:7`](../../../../crates/agent-surface/src/serve.rs#L7)
 - [module `agent-surface::testkit`](testkit.md) · approximate · 4 relations of parts inside · [`crates/agent-surface/src/testkit/llms.rs:7`](../../../../crates/agent-surface/src/testkit/llms.rs#L7)
 - [module `agent-surface::views`](views.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/views/llms.rs:16`](../../../../crates/agent-surface/src/views/llms.rs#L16)

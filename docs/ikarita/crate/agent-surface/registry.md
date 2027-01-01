@@ -36,6 +36,8 @@ Indirect: 4 more parts, through the parts above.
 - [module `agent-surface::testkit`](testkit.md) · approximate · `use` line, and 4 relations of parts inside · [`crates/agent-surface/src/testkit/mod.rs:26`](../../../../crates/agent-surface/src/testkit/mod.rs#L26)
 - [module `agent-surface::views`](views.md) · approximate · `use` line, and 4 relations of parts inside · [`crates/agent-surface/src/views/mod.rs:21`](../../../../crates/agent-surface/src/views/mod.rs#L21)
 
+Indirect: 1 more part, through the parts above.
+
 ## Neighbours
 
 This part has too many neighbours for a picture on this page. Run `ikarita open` to see them in the interactive page.

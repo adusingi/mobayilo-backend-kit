@@ -41,6 +41,8 @@ Indirect: 5 more parts, through the parts above.
 - [module `cli-base::testkit`](testkit.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/testkit/check.rs:7`](../../../../crates/cli-base/src/testkit/check.rs#L7)
 - [module `cli-base::usage`](usage.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:10`](../../../../crates/cli-base/src/usage.rs#L10)
 
+Indirect: 1 more part, through the parts above.
+
 ## Neighbours
 
 This part has too many neighbours for a picture on this page. Run `ikarita open` to see them in the interactive page.

@@ -3,7 +3,7 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:10:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:13:03+09:00" }
 ---
 
 # Changelog
@@ -21,6 +21,7 @@ Added (ticket 27):
 - `rest::client_request` and `rest::ClientRequest`: the REST request that calls a tool
   with an input, for a client that has the registry, such as a command line. A path value
   that is empty, `.` or `..` is refused, because an HTTP client would change the route.
+  A `null` in a path or query field is no value, and is not sent as the text "null".
 
 ## 0.6.0 — 2026-12-23
 

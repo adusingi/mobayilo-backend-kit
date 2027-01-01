@@ -30,6 +30,7 @@ None.
 
 ## Used by
 
+- [crate `agent-cli`](../agent-cli.md) · approximate · 1 relation of a part inside · [`crates/agent-cli/src/line.rs:4`](../../../../crates/agent-cli/src/line.rs#L4)
 - [module `cli-base::builtin`](builtin.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/builtin/probe.rs:8`](../../../../crates/cli-base/src/builtin/probe.rs#L8)
 - [module `cli-base::output`](output.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/output.rs:13`](../../../../crates/cli-base/src/output.rs#L13)
 - [module `cli-base::session`](session.md) · approximate · path in the code · [`crates/cli-base/src/session.rs:247`](../../../../crates/cli-base/src/session.rs#L247)
@@ -41,14 +42,17 @@ Indirect: 6 more parts, through the parts above.
 
 ```mermaid
 flowchart TB
+  crate__agent_cli("crate agent-cli · library"):::outside
   crate__cli_base__builtin["module builtin"]
   crate__cli_base__output["module output"]
   crate__cli_base__plain["module plain"]:::this
   crate__cli_base__session["module session"]
   crate__cli_base__table["module table"]
+  crate__agent_cli -.-> crate__cli_base__plain
   crate__cli_base__builtin -.-> crate__cli_base__plain
   crate__cli_base__output -.-> crate__cli_base__plain
   crate__cli_base__session -.-> crate__cli_base__plain
   crate__cli_base__table -.-> crate__cli_base__plain
   classDef this stroke-width:3px
+  classDef outside stroke-dasharray:4 3
 ```

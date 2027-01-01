@@ -36,7 +36,7 @@ Indirect: 2 more parts, through the parts above.
 - [module `cli-base::builtin`](builtin.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/builtin/probe.rs:6`](../../../../crates/cli-base/src/builtin/probe.rs#L6)
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:9`](../../../../crates/cli-base/src/session.rs#L9)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Neighbours
 

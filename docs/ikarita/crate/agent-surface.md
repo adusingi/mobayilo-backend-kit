@@ -57,15 +57,21 @@ None.
 
 ## Used by
 
-None.
+- [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 5 relations of parts inside · [`crates/agent-cli/Cargo.toml:14`](../../../crates/agent-cli/Cargo.toml#L14)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__agent_cli("crate agent-cli · library")
+  crate__agent_surface("crate agent-surface · library"):::this
+  crate__agent_cli --> crate__agent_surface
+  classDef this stroke-width:3px
+```
 
 ## Inside
 
-This part has 14 parts inside, 0 related parts outside and 51 relations.
+This part has 14 parts inside, 1 related part outside and 52 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -85,7 +91,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `agent-surface::a2a`](agent-surface/a2a.md) · An A2A 1.0 server over the JSON-RPC binding, a thin adapter over the registry: a message names a tool and its input, and the answer is a finished task with the result. · uses 7, used by 3
 - [module `agent-surface::registry`](agent-surface/registry.md) · The `Registry`: the tools of a product and the `Service` that they belong to. · uses 1, used by 6
-- [module `agent-surface::rest`](agent-surface/rest.md) · The REST view of the registry: every route is a tool, every answer is the envelope `{ "success": true, "data": … }` or `{ "success": false, "error": { "code", "message" } }`. · uses 6, used by 3
+- [module `agent-surface::rest`](agent-surface/rest.md) · The REST view of the registry: every route is a tool, every answer is the envelope `{ "success": true, "data": … }` or `{ "success": false, "error": { "code", "message" } }`. · uses 6, used by 4
 - [module `agent-surface::rpc`](agent-surface/rpc.md) · JSON-RPC 2.0 over one HTTP POST, as the MCP and A2A endpoints share it: the error codes, the error and success bodies, the parse of one message, the browser origin rule with its CORS headers, and the answers to a refusal of the host or to a body that is too large. · uses 2, used by 3
 
 ### Row 4

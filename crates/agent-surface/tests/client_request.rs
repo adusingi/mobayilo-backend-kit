@@ -39,6 +39,22 @@ fn the_router_reads_back_the_input() {
 }
 
 #[test]
+fn null_is_no_value_outside_a_body() {
+    for (tool, input, want) in [
+        ("list_items", json!({"limit": null, "tag": null}), json!({})),
+        (
+            "get_item",
+            json!({"id": null, "slug": "saw"}),
+            json!({"slug": "saw"}),
+        ),
+    ] {
+        assert_eq!(there_and_back(tool, &input), want, "{tool}");
+    }
+    let tool = REGISTRY.tool("get_item").unwrap();
+    client_request(tool, &json!({"id": null})).unwrap_err();
+}
+
+#[test]
 fn a_path_value_that_changes_the_route_is_refused() {
     let tool = REGISTRY.tool("get_item").unwrap();
     for input in [
