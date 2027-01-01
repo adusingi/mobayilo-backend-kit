@@ -2,7 +2,7 @@
 type: Review
 title: "Review 31, command line side: cli-base, agent-cli and the client request"
 description: Independent review of tickets 26 and 27 before 0.7.0 — the token, text of a server in a terminal, commands from a registry, exit codes, shells and completion — with runs of the example programs, 28 guard mutations, each rule of the command line guide, and the answer if each file is part of its ticket.
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:02:33+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:29:32+09:00" }
 ---
 
 # Review 31, command line side: cli-base, agent-cli and the client request
@@ -39,6 +39,15 @@ token to a wrong server. Nothing that a server sends became a flag or a second c
 that I ran. The Medium findings are a crash on a normal title, a hint that can make a change happen two
 times, very large output for an agent, a tool that the command line cannot call although the check says
 that all is good, and a wrong repair for a refused token.
+
+The same verdict for each crate, in the form that the website reads. The CTO session added this table from
+the text above; the reviewer gave one verdict for the whole scope.
+
+| Crate | Verdict | Medium findings |
+| --- | --- | --- |
+| `cli-base` | **Release after fixes** | C1, C2, C3, C5 |
+| `agent-cli` | **Release after fixes** | C4 |
+| `agent-surface` | **Release after fixes** | S2 of the server side, with C15 |
 
 | Severity | Number |
 | --- | --- |

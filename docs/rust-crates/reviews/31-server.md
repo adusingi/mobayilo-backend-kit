@@ -2,7 +2,7 @@
 type: Review
 title: "Review 31, server side: token permissions, worker-host, agent-activity"
 description: Independent review of tickets 28, 29 and 30 and of the small changes of agent-surface before 0.7.0 — permissions on a token, the connections of a Worker, the record of what an agent did and the client request — with probes on SQLite and on the local Workers runtime, 14 guard mutations, and the answer if each file is part of its ticket.
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:50:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:29:32+09:00" }
 ---
 
 # Review 31, server side: token permissions, worker-host, agent-activity
@@ -41,6 +41,16 @@ No file under `examples/worker-starter/scripts` changed, as ticket 28 says.
 without its permission over REST, MCP or A2A in the new program. No record is visible to another
 person, and a stranger cannot write one. The Medium findings are an upgrade text that does not warn
 about a return to the old program, and a client request that can name another record.
+
+The same verdict for each crate, in the form that the website reads. The CTO session added this table from
+the text above; the reviewer gave one verdict for the whole scope.
+
+| Crate | Verdict | Medium findings |
+| --- | --- | --- |
+| `api-tokens` | **Release after fixes** | S1 |
+| `agent-surface` | **Release after fixes** | S2 |
+| `worker-host` | **Release after fixes** | None |
+| `agent-activity` | **Release after fixes** | None |
 
 | Severity | Number |
 | --- | --- |
