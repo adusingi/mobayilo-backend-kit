@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Recheck 31 of the corrections of review 31 by a fresh agent: every finding is closed, and C19 stays open by decision. No Critical, High or Medium. New: 4 Low and 5 Notes. One Low is worth a correction before the release: `doctor` of `cli-base` can show a whole token that a server sends back as the name of a permission. Nothing is corrected yet.
 - The findings of review 31 of the command line side are corrected, with S2 of the server side: C1 to C18. C19, a second name for a command, waits until a product needs it. A lost answer never leads to a second change, a tool that a command cannot call completely has no command, and `commands --json` says what each command changes. Each correction of code has a test that fails without it. Open: no second review.
 - The findings of review 31 of the server side are corrected, except S2, which comes with the command line side. A refused caller costs no body, one function of `worker-host` does the permission step, and the small README blocks compile. Each correction of code has a test that fails without it. Open: no second review, and nothing ran on a deployed Worker.
 - Review 31 of the command line side (tickets 26 and 27, with `client_request`) by a fresh agent: no Critical or High, 5 Medium, 9 Low, 5 Notes. Nothing is corrected yet. The simplest correction of S2 of the server side would break `agent-cli` (C15). Ticket 31 stays open.
