@@ -12,6 +12,7 @@ description: Give your users API keys, stored safely. Each key has a readable pr
 <li><strong>One token per request.</strong> The crate reads <code>Authorization: Bearer</code> and <code>X-API-Key</code>. It refuses two different tokens in one request.</li>
 <li><strong>Shown once.</strong> <code>NewToken</code> has no <code>Debug</code>, <code>Display</code>, <code>Clone</code> or serialization. Only <code>reveal</code> gives the text. No error contains a token, a digest, a user id or a SQL value.</li>
 <li><strong>Limits that hold under load.</strong> The insert itself counts the active tokens against the limit. <code>Replace</code> adds the new token and revokes the older ones in one batch. It does this only if the newest active token is still the one that the owner saw.</li>
+<li><strong>Permissions.</strong> You choose the names, for example <code>read</code> and <code>publish</code>. A token holds a set of them, and <code>ActiveToken::allows("publish")</code> reads it. <code>write</code> does not include <code>read</code>.</li>
 <li><strong>Revoke needs the id and the user.</strong> A revoked token is never found again.</li>
 <li><strong>"Last used"</strong> costs at most one write an hour (<code>TouchInterval</code>).</li>
 <li><strong>Import</strong> digests from another system that uses the same rule (<code>TokenDigest::from_hex</code>). A second run changes nothing.</li>
@@ -19,12 +20,12 @@ description: Give your users API keys, stored safely. Each key has a readable pr
 <p>The crate does not call the network or the database. It builds for <code>wasm32-unknown-unknown</code>, with RustCrypto (<code>sha2</code>, <code>subtle</code>) and <code>getrandom</code>.</p>
 <!-- install -->
 <h2 id="use"><a href="#use">3. Use it</a></h2>
-<p>D1 has no interactive transaction. Each statement or <code>batch</code> runs as one unit. The <code>sql</code> module has each statement as a constant, and a builder that returns it with its values. On D1, use the same function as for <a href="/crates/passwordless-auth/">passwordless-auth</a>. The steps of the README, in short:</p>
+<p>D1 has no interactive transaction. Each statement or <code>batch</code> runs as one unit. The <code>sql</code> module has each statement as a constant, and a builder that returns it with its values. In a Cloudflare Worker, <a href="/crates/worker-host/">worker-host</a> runs them. The steps of the README, in short:</p>
 <ol class="d-steps">
 <li><strong>Schema.</strong> Put <code>sql::SCHEMA</code> in a D1 migration.</li>
 <li><strong>Format.</strong> Call <code>TokenFormat::new("app_live_")?</code> once per app. Never change the prefix.</li>
 <li><strong>Time.</strong> Give every <code>now</code> in Unix seconds. A time in milliseconds is refused.</li>
-<li><strong>Create.</strong> Call <code>format.generate()?</code>, then run <code>sql::create(..)</code> as one batch. Show <code>token.reveal()</code> once, with <code>Cache-Control: no-store</code>. If you do not know whether the batch succeeded, never show the token and never try again with a new one.</li>
+<li><strong>Create.</strong> Call <code>format.generate()?</code>, then run <code>sql::create(..)</code>, with the permissions, as one batch. Show <code>token.reveal()</code> once, with <code>Cache-Control: no-store</code>. If you do not know whether the batch succeeded, never show the token and never try again with a new one.</li>
 <li><strong>Check a request.</strong> Call <code>format.from_headers(authorization, x_api_key)?</code>, run <code>sql::find_active</code> as one statement, then call <code>find.accepted(row)?</code>.</li>
 <li><strong>Update "last used"</strong> after the reply, with <code>ctx.wait_until</code>.</li>
 <li><strong>List</strong> the tokens with their hint. Never show a digest.</li>
@@ -40,6 +41,7 @@ description: Give your users API keys, stored safely. Each key has a readable pr
 <span class="k">let</span> active = find.accepted(row)?;
 <span class="c">// act for active.principal()</span></code></pre>
 </figure>
+<div class="callout"><strong>Update from 0.6.0: migrate the database first.</strong><p>Apply <code>sql::MIGRATION_0_7</code> before you deploy. Every older token has no permission. Do not run 0.6.0 again after the first limited token exists, because 0.6.0 does not know the permissions. The <a href="{{repo}}/blob/main/crates/api-tokens/CHANGELOG.md">CHANGELOG</a> has each step.</p></div>
 <div class="callout"><strong>One user id for each person.</strong><p>The crate compares the user id (the principal) byte for byte. Use the same value for a person in the session, the create, the list, the revoke and the import: an opaque user id, or the email address trimmed and in lower case.</p></div>
 <p>Answer every refusal with 401 and <code>WWW-Authenticate: Bearer error="invalid_token"</code>. With <a href="/crates/rate-limit/">rate-limit</a>, give the result of <code>from_headers</code> to <code>admit</code> as it is. The full steps are in the <a href="{{repo}}/blob/main/crates/api-tokens/README.md">README</a>.</p>
 

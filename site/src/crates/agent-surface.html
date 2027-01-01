@@ -19,6 +19,7 @@ description: Describe your tools once. AI agents use them through REST, OpenAPI 
 <p>The crate does not call the network or a database. It has no <code>worker</code> crate, no HTTP client, no clock, no token lookup and no counter. Your app copies its request into <code>Request</code>, decides if the caller may call (<code>Admission</code>), calls <code>Registry::handle</code>, sends the <code>Response</code> and writes the <code>Report</code> to its metrics. It builds for <code>wasm32-unknown-unknown</code>.</p>
 <ul class="d-list">
 <li><strong>A test that keeps the views the same.</strong> Put <code>testkit::check(&amp;REGISTRY)</code> in one test. It checks that all five views list the same tools in the same order, that every example parses as its input, and that the schemas, the UTCP arguments and the OpenAPI parameters agree.</li>
+<li><strong>A command line too.</strong> <a href="/crates/agent-cli/">agent-cli</a> makes one command from each tool of the same list.</li>
 <li><strong>Tools that need a token run only when your app allows the caller.</strong> No request runs such a tool without <code>Admission::Allowed</code>.</li>
 </ul>
 <!-- install -->
@@ -42,7 +43,7 @@ description: Describe your tools once. AI agents use them through REST, OpenAPI 
 <li><strong>Registry.</strong> Define the tools and the <code>REGISTRY</code> static in a crate without <code>worker</code> types.</li>
 <li><strong>Test.</strong> One test: <code>agent_surface::testkit::check(&amp;REGISTRY).unwrap();</code>.</li>
 <li><strong>Request.</strong> Refuse a body above 64 KiB before you read it. The origin is the public origin in your configuration, never a value from the request.</li>
-<li><strong>Caller.</strong> Limit the client with <a href="/crates/rate-limit/">rate-limit</a> and read its token with <a href="/crates/api-tokens/">api-tokens</a>. Turn the result into an <code>Admission</code>.</li>
+<li><strong>Caller.</strong> Limit the client with <a href="/crates/rate-limit/">rate-limit</a> and read its token with <a href="/crates/api-tokens/">api-tokens</a>. Turn the result into an <code>Admission</code>. In a Cloudflare Worker, <a href="/crates/worker-host/">worker-host</a> does steps 3, 4 and 6.</li>
 <li><strong>Backend.</strong> Make the backend for this request, over the <code>D1Database</code> binding.</li>
 <li><strong>Dispatch.</strong> Call <code>REGISTRY.handle(&amp;request, &amp;cx)</code>. <code>None</code> means it is not an agent route: answer it yourself.</li>
 <li><strong>Metrics.</strong> Write the report with <code>ctx.wait_until</code>. Its <code>client</code> is text from the caller: do not trust it.</li>

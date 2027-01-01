@@ -1,0 +1,64 @@
+<!-- title: worker-host: connect the crates to a Cloudflare Worker
+description: The connections of a Cloudflare Worker, written one time: D1 statements and batches, the rate-limit bindings, requests and callers of agent-surface, and email with a time limit. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Cloudflare</p>
+<h1>worker-host <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">Connect the other crates to a Cloudflare Worker. They give a statement, a limit or a request, and your Worker must run it. This crate is that part, so your app has no copy of it. It is a <strong>connection crate</strong>: it needs the <code>worker</code> crate (0.9), and no other crate of the kit depends on it.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<div class="table-wrap"><table class="data">
+<thead><tr><th scope="col">What it does</th><th scope="col">Module</th></tr></thead>
+<tbody>
+<tr><td>Runs a statement or a batch on D1: <code>rows</code>, <code>one</code>, <code>run</code>, <code>batch</code></td><td><code>d1</code></td></tr>
+<tr><td>Counts each level of <a href="/crates/rate-limit/">rate-limit</a> with the binding of its name</td><td><code>limits</code></td></tr>
+<tr><td>A Worker request as a request of <a href="/crates/agent-surface/">agent-surface</a>, and its response back</td><td><code>surface</code></td></tr>
+<tr><td>Who sends a request: the limits, the token and what it may do</td><td><code>caller</code></td></tr>
+<tr><td>Sends one email of <a href="/crates/mail-delivery/">mail-delivery</a>, with a time limit</td><td><code>mail</code></td></tr>
+</tbody></table></div>
+<p>Each module has its own feature, and none is on by default. Your Worker compiles only what it uses.</p>
+<ul class="d-list">
+<li><strong>A refused caller costs no body.</strong> The limits and the token come first, from the headers only. The 401 or 429 goes out at once.</li>
+<li><strong>A tool that nobody named is closed.</strong> <code>Caller::answer</code> runs a tool only for a token that has the permission in your list. The 403 names what is missing.</li>
+<li><strong>A body above 64 KiB never comes into memory as a whole.</strong></li>
+<li><strong>An integer is exact or refused.</strong> A JavaScript number is exact below 2^53. A larger one is an error before anything runs.</li>
+<li><strong>A limit that cannot count never says "within".</strong></li>
+<li><strong>Email ends after 10 seconds,</strong> for the request and the answer together. A redirect is not followed.</li>
+<li><strong>Errors and log lines name a step, never a value.</strong></li>
+</ul>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<p>Add the features that you need, for example <code>features = ["agent-surface", "api-tokens", "rate-limit"]</code>.</p>
+<figure class="code" aria-label="The handler of a Worker">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">src/lib.rs, abridged from the README</span></div>
+<pre><code><span class="c">// 1. The headers only: the limits and the token.</span>
+<span class="k">let</span> caller = caller(&amp;req, &amp;counter, &amp;db, &amp;ctx, &amp;rules).await?;
+<span class="c">// 2. The body, and none for a caller that is refused.</span>
+<span class="k">let</span> request = surface::request(&amp;<span class="k">mut</span> req, &amp;origin, &amp;caller.admission).await?;
+<span class="c">// 3. The permission of the token, then the tool.</span>
+<span class="k">let</span> answer = caller
+    .answer(&amp;REGISTRY, &amp;request, &amp;backend, &amp;[], permission_of)
+    .await;</code></pre>
+</figure>
+<ol class="d-steps">
+<li><strong>Levels.</strong> Write each <code>Level</code> with the same name, limit and period as its binding in <code>wrangler.jsonc</code>.</li>
+<li><strong>Permissions.</strong> Write <code>permission_of</code>: what each tool needs. No answer closes the tool.</li>
+<li><strong>Origin.</strong> Put the public origin in a variable. It never comes from the request.</li>
+<li><strong>Errors.</strong> Answer 503 for an error of <code>caller</code>. Never go on without a caller.</li>
+<li><strong>Statements.</strong> Give the statement of any crate to <code>d1::run</code>, <code>rows</code> or <code>batch</code>.</li>
+<li><strong>Email.</strong> Call <code>mail::send(&amp;prepared)</code> and look at the outcome.</li>
+</ol>
+<div class="callout"><strong>Run tools with <code>Caller::answer</code>, not with <code>Registry::handle</code>.</strong><p><code>Admission::Allowed</code> means that the token is active and within its limit, nothing more. In a route that is no tool, ask <code>ActiveToken::allows</code> yourself.</p></div>
+<p>The whole Worker is <a href="{{repo}}/tree/main/examples/agent-worker">examples/agent-worker</a>, and a test compares the README with it. The full steps are in the <a href="{{repo}}/blob/main/crates/worker-host/README.md">README</a>.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The end-to-end test runs 109 checks on the local Workers runtime, with D1 and the rate-limit bindings. The example Worker with its own adapters was 838 KB of Wasm, 298 KB gzip. With this crate it is 835 KB, 295 KB gzip (local machine, 2027-01-01). We have not measured the CPU time on a deployed Worker yet.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>The text of a database error is gone.</strong> You see "D1: the statement failed". Run the statement with <code>wrangler d1 execute</code> to see the reason.</li>
+<li><strong>"Last used" can be lost.</strong> It is written beside the reply. A failure is one log line.</li>
+<li><strong>Requests without <code>CF-Connecting-IP</code> share one limit.</strong> On Cloudflare, every request from outside has it.</li>
+<li><strong>The body limit counts after each piece.</strong> A little more than the limit can be in memory.</li>
+<li><strong>The rest of a refused body still travels.</strong> The Worker does not read it, but the client can go on to send it.</li>
+<li><strong>The limits of the bindings are approximate</strong>, and each location counts on its own.</li>
+<li><strong>An email with the outcome <code>Unknown</code> may have arrived.</strong> The crate never sends again.</li>
+</ol>

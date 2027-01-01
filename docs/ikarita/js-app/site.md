@@ -20,8 +20,11 @@ The `description` in `package.json`: Deploy tool for the static site in dist/ (b
 
 - Page `src/404.html` · [`site/src/404.html`](../../../site/src/404.html)
 - Page `src/crate-page.html` · [`site/src/crate-page.html`](../../../site/src/crate-page.html)
+- Page `src/crates/agent-activity.html` · [`site/src/crates/agent-activity.html`](../../../site/src/crates/agent-activity.html)
+- Page `src/crates/agent-cli.html` · [`site/src/crates/agent-cli.html`](../../../site/src/crates/agent-cli.html)
 - Page `src/crates/agent-surface.html` · [`site/src/crates/agent-surface.html`](../../../site/src/crates/agent-surface.html)
 - Page `src/crates/api-tokens.html` · [`site/src/crates/api-tokens.html`](../../../site/src/crates/api-tokens.html)
+- Page `src/crates/cli-base.html` · [`site/src/crates/cli-base.html`](../../../site/src/crates/cli-base.html)
 - Page `src/crates/forms.html` · [`site/src/crates/forms.html`](../../../site/src/crates/forms.html)
 - Page `src/crates/mail-delivery.html` · [`site/src/crates/mail-delivery.html`](../../../site/src/crates/mail-delivery.html)
 - Page `src/crates/newsletter.html` · [`site/src/crates/newsletter.html`](../../../site/src/crates/newsletter.html)
@@ -31,6 +34,7 @@ The `description` in `package.json`: Deploy tool for the static site in dist/ (b
 - Page `src/crates/stripe-protocol.html` · [`site/src/crates/stripe-protocol.html`](../../../site/src/crates/stripe-protocol.html)
 - Page `src/crates/subscription-payments.html` · [`site/src/crates/subscription-payments.html`](../../../site/src/crates/subscription-payments.html)
 - Page `src/crates/topup-payments.html` · [`site/src/crates/topup-payments.html`](../../../site/src/crates/topup-payments.html)
+- Page `src/crates/worker-host.html` · [`site/src/crates/worker-host.html`](../../../site/src/crates/worker-host.html)
 - Page `src/home.html` · [`site/src/home.html`](../../../site/src/home.html)
 - Page `src/layout.html` · [`site/src/layout.html`](../../../site/src/layout.html)
 

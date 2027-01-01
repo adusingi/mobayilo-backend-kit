@@ -1,0 +1,61 @@
+<!-- title: agent-activity: a record of what an agent did
+description: Keep a record of what an agent did for a person: when, with which token, which tool and with which outcome. The crate gives the SQL for Cloudflare D1 and SQLite, and your app shows the records to the owner. -->
+<p class="d-crumb"><a href="/#areas">Crates</a> › Agents</p>
+<h1>agent-activity <span class="badge badge-rel">{{tag}}</span></h1>
+<p class="d-lede">Keep a record of what an agent did, so that its owner can read it. One record says when, with which token, which tool, over which interface, with which outcome, and about what. The crate writes the SQL. Your app runs it and shows the page.</p>
+
+<h2 id="what"><a href="#what">1. What it does</a></h2>
+<ul class="d-list">
+<li><strong>No argument and no text of the caller.</strong> The only free texts are the name of the token, which the owner chose, and a short target, which your app gives.</li>
+<li><strong>A strange text never loses a record.</strong> A text that is too long is cut. A control character is replaced.</li>
+<li><strong>Who and when is never changed.</strong> A wrong user id, token id or time is an error.</li>
+<li><strong>One person never sees or removes the record of another.</strong> Each list needs the app and the user id.</li>
+<li><strong>A page does not move.</strong> The cursor is the id of the last row, so new records repeat nothing and hide nothing.</li>
+<li><strong>A page reads only its own rows.</strong> 20 rows cost 20 row reads on D1, also in a large table.</li>
+<li><strong>Old records go in small steps:</strong> at most 1,000 rows in one run.</li>
+</ul>
+<p>The crate does not call the network or the database, and it has no dependency. It builds for <code>wasm32-unknown-unknown</code>.</p>
+<!-- install -->
+<h2 id="use"><a href="#use">3. Use it</a></h2>
+<ol class="d-steps">
+<li><strong>Schema.</strong> Put <code>sql::SCHEMA</code> in a D1 migration.</li>
+<li><strong>Effect.</strong> Say what each tool does: <code>Read</code>, <code>Change</code> or <code>Publish</code>. Publish means that other people can see the result.</li>
+<li><strong>Record.</strong> Make an <code>Action</code> from the token of <a href="/crates/api-tokens/">api-tokens</a> and the report of <a href="/crates/agent-surface/">agent-surface</a>. Run <code>sql::insert</code> after the tool and before the reply.</li>
+<li><strong>Page.</strong> Show <code>sql::list</code> to the signed-in owner. Take the user id from the session, never from the request.</li>
+<li><strong>Clean.</strong> Run <code>sql::prune</code> from a cron trigger.</li>
+</ol>
+<figure class="code" aria-label="Keep a record">
+<div class="code-top" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="code-label">a record, abridged from the README</span></div>
+<pre><code><span class="k">let</span> action = Action {
+    app: <span class="s">"notes"</span>,
+    principal: token.principal(),
+    at: now,
+    token_id: token.id(),
+    token_name: token.name(),
+    tool: report.call,
+    interface: report.interface.as_str(),
+    outcome: report.outcome,
+    effect: Effect::Publish,
+    target: <span class="k">Some</span>(<span class="s">"note:12"</span>),
+};
+d1::run(&amp;db, &amp;sql::insert(&amp;action)?).await?; <span class="c">// worker-host</span></code></pre>
+</figure>
+<div class="callout"><strong>Never keep a call without an active token.</strong><p>Nobody owns such a record, and a stranger could fill your table.</p></div>
+<p>When a change must never be without its record, put both in one D1 batch. The full steps are in the <a href="{{repo}}/blob/main/crates/agent-activity/README.md">README</a>, and the whole Worker is <a href="{{repo}}/tree/main/examples/agent-worker">examples/agent-worker</a>.</p>
+
+<h2 id="measure"><a href="#measure">4. Measurements</a></h2>
+<p>The tests run each statement on SQLite and read its plan, with an empty table and with 200,000 rows. On the local Workers runtime with D1, a page of 20 rows reads 20 rows (2027-01-01). We have not measured the time on a deployed Worker yet.</p>
+
+<h2 id="risks"><a href="#risks">5. Risks you accept</a></h2>
+<ol class="d-steps d-risks">
+<li><strong>An action can have no record.</strong> The Worker can stop between the two. Use one batch when this is not acceptable.</li>
+<li><strong>The record is as true as your app.</strong> A tool that you call a change, and that publishes, is stored as a change.</li>
+<li><strong>It is not proof against the owner of the database.</strong></li>
+<li><strong>The holder of a token can fill the table</strong> up to its rate limit.</li>
+<li><strong>A refused call has no target,</strong> because the tool did not run.</li>
+<li><strong>A target that is cut is not the whole target.</strong> Do not make a link from it.</li>
+<li><strong>The time is the clock of the Worker.</strong> The order of a list is the order of the writes.</li>
+<li><strong><code>rest</code>, <code>utcp</code> and <code>cli</code> are the word of the client.</strong> <code>mcp</code> and <code>a2a</code> come from the path of the call.</li>
+<li><strong>A call that is too large has a record over REST only.</strong></li>
+<li><strong>Each record costs more than one written row on D1,</strong> because each of the three indexes counts too.</li>
+</ol>
