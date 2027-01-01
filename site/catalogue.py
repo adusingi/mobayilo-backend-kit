@@ -39,6 +39,8 @@ AREAS = [
          "line": "Describe your tools once. AI agents use them through REST, MCP, UTCP and Agent to Agent (A2A)."},
         {"name": "cli-base", "status": "progress",
          "line": "What every command line needs: output, errors, the token, login and status."},
+        {"name": "agent-cli", "status": "progress",
+         "line": "One command for each tool of agent-surface, with a dry run and tables."},
     ]},
     {"name": "Forms", "key": "[ ]", "crates": [
         {"name": "forms", "status": "released",

@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:54:14+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:13:03+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -159,6 +159,21 @@ and not changed.
   the token of the variable; the mask for a token in an error; no redirect, the size limit
   and the limit for the whole time; JSON with no dangerous character; tables with display
   width; `doctor`, `commands` and `completion`; the check of all commands.
+
+## agent-cli (ticket 27)
+
+Ticket: [27 — agent-cli](../docs/rust-crates/tickets/27-agent-cli.md). The crate is written
+new. It learned from the same two command lines as `cli-base`, which are not public. They were
+read and not changed, and no file was copied.
+
+- From the first one: a table with what a terminal needs besides the registry (words, positional
+  fields, other names, examples), the `--clear-<name>` flag, and a view that follows the shape of
+  the answer.
+- From the second one: the flags from the input schema, flags that repeat, and fixed choices.
+- New here: the request of `agent-surface` in the place of an own copy; defaults that are shown and
+  not sent; schemas behind `$ref` and `oneOf`; the exact command for the next page with each value
+  as one shell word; the names of the commands in the help; no command for a tool with a mistake;
+  the check of all of it.
 
 ## Not imported
 
