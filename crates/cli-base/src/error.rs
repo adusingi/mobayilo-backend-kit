@@ -162,6 +162,8 @@ impl CliError {
         self.code = plain::cut(safe(&self.code, prefix));
         self.message = plain::cut(safe(&self.message, prefix));
         self.hint = self.hint.map(|hint| safe(&hint, prefix));
+        // A hint is made from it later, and `doctor` prints a hint as data.
+        self.permission = self.permission.map(|name| safe(&name, prefix));
         self
     }
 }

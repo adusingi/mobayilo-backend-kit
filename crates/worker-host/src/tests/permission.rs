@@ -137,6 +137,22 @@ fn a_tool_with_no_answer_is_closed_for_every_token() {
     }
 }
 
+/// `caller` never gives this; a handler that took the token out does.
+#[test]
+fn without_its_token_an_allowed_caller_runs_no_tool() {
+    let caller = Caller {
+        admission: Admission::Allowed,
+        token: None,
+    };
+    let missing = Some("Bearer error=\"insufficient_scope\"".to_owned());
+    for request in calls("save") {
+        assert_eq!(send(&caller, &request), (403, missing.clone(), 0));
+    }
+    for request in calls("look") {
+        assert_eq!(send(&caller, &request), (200, None, 1));
+    }
+}
+
 #[test]
 fn a_public_tool_needs_no_permission_and_no_token() {
     let nobody = Caller {

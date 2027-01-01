@@ -56,6 +56,8 @@ impl Caller {
         let tool = tool.filter(|tool| tool.access != Access::Public);
         let refused = match (&self.token, tool) {
             (Some(token), Some(tool)) => refusal(token, permission_of(tool.name)),
+            // Nobody can say what this caller may do.
+            (None, Some(_)) if self.admission == Admission::Allowed => Some(MISSING.to_owned()),
             _ => None,
         };
         let admission = match refused {
@@ -76,9 +78,11 @@ impl Caller {
     }
 }
 
+/// The challenge of a 403 with no name of a permission.
+const MISSING: &str = "Bearer error=\"insufficient_scope\"";
+
 /// `None`: the token has the permission `needed`. Else the challenge.
 fn refusal(token: &ActiveToken, needed: Option<&str>) -> Option<String> {
-    const MISSING: &str = "Bearer error=\"insufficient_scope\"";
     match needed {
         Some(name) if token.allows(name) => None,
         Some(name) => Some(format!("{MISSING}, scope=\"{name}\"")),

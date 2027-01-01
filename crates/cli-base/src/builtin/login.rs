@@ -28,7 +28,8 @@ pub(super) fn login(app: &App) -> Entry {
                 .action(ArgAction::SetTrue)
                 .help("Read the token from the standard input"),
         )
-        .changes()
+        // It overwrites the token that was saved for this server.
+        .removes()
         .needs_token(false)
         .output(json!({ "type": "object", "properties": {
             "server": { "type": "string" },

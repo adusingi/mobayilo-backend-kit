@@ -48,7 +48,8 @@ pub(crate) fn explain(
     if error.kind() == ErrorKind::UnknownArgument {
         let line = corrected(app, root, args, error, |args, i| {
             let flag = args[i - 1];
-            let joined = flag.starts_with("--") && !flag.contains('=');
+            // `--` alone ends the flags.
+            let joined = flag.len() > 2 && flag.starts_with("--") && !flag.contains('=');
             joined.then(|| (i - 1..i + 1, format!("{flag}={}", args[i])))
         });
         if let Some(line) = line {
@@ -115,7 +116,7 @@ fn corrected(
         new.splice(place, [word]);
         is_better(root, &new, error).then_some(new)
     })?;
-    let words = args[1..].iter().map(|arg| shown(arg));
+    let words = args.windows(2).map(|pair| shown(&pair[0], &pair[1]));
     let words: Option<Vec<String>> = words.collect();
     Some(format!("{} {}", app.name, words?.join(" ")))
 }
@@ -140,11 +141,14 @@ fn is_better(root: &Command, args: &[String], old: &Error) -> bool {
     !bad_value && about(&new) != about(old)
 }
 
-/// An argument of the person as a part of a command to copy. `None`: it cannot
-/// be written, or it can hold a password. A token in it is masked with the
-/// whole error ([`Output::error`](crate::Output::error)).
-fn shown(arg: &str) -> Option<String> {
-    if plain::line(arg) != arg || (arg.contains("://") && arg.contains('@')) {
+/// An argument of the person, which comes after `before`, as a part of a
+/// command to copy. `None`: it cannot be written, or it can hold a password:
+/// an address with an `@`, and for `--server` also without `https://`. A token
+/// in it is masked with the whole error
+/// ([`Output::error`](crate::Output::error)).
+fn shown(before: &str, arg: &str) -> Option<String> {
+    let address = before == "--server" || arg.starts_with("--server=") || arg.contains("://");
+    if plain::line(arg) != arg || (address && arg.contains('@')) {
         return None;
     }
     match arg.split_once('=') {

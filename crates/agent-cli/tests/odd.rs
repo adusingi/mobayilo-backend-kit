@@ -34,8 +34,14 @@ fn a_tool_that_a_command_cannot_call_completely_has_no_command() {
     );
     let words: Vec<String> = program.entries().map(|e| e.words().join(" ")).collect();
     assert_eq!(
-        words[..4],
-        ["set-note", "replace-note", "give-note", "login"]
+        words[..5],
+        [
+            "set-note",
+            "replace-note",
+            "give-note",
+            "wipe-note",
+            "login"
+        ]
     );
 }
 
@@ -98,6 +104,9 @@ fn a_question_comes_after_the_check_of_the_token() {
     let start = "Replace x in (not given)? [y/N] ";
     assert!(result.stderr.starts_with(start), "{result:?}");
     assert_eq!(result.exit, 0);
+    // A public tool asks too, and needs no token.
+    let result = run(&Fake::new(), &program, "files wipe-note --name x --yes");
+    assert_eq!(result.exit, 0, "{result:?}");
 }
 
 #[test]

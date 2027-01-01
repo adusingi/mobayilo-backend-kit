@@ -59,6 +59,8 @@ fn a_server_that_fails_can_have_made_the_change() {
         (refusal(503, "busy", "Busy"), true),
         (refusal(408, "timeout", "Slow"), true),
         (answer(502, "<html>"), true),
+        (answer(303, ""), true),
+        (answer(308, ""), false),
         (answer(200, "<html>"), true),
         (good(&format!("\"{}\"", "x".repeat(2000))), true),
         (refusal(409, "conflict", "No"), false),

@@ -6,7 +6,7 @@ use cli_base::clap::parser::ValueSource;
 use serde_json::Value;
 
 use crate::field::Field;
-use crate::scan::exact;
+use crate::scan::{exact, is_same};
 use crate::schema::Kind;
 
 impl Field {
@@ -84,8 +84,14 @@ fn read(matches: &ArgMatches, id: &str, kind: &Kind) -> Vec<Value> {
     }
 }
 
-/// A number that JSON can hold: not `NaN` and not `inf`.
+/// A number that JSON can hold: not `NaN` and not `inf`, and no digit is lost.
 pub(crate) fn number(text: &str) -> Result<f64, String> {
     let number = text.parse::<f64>().ok().filter(|n| n.is_finite());
-    number.ok_or_else(|| "it is not a number".to_owned())
+    let number = number.ok_or_else(|| "it is not a number".to_owned())?;
+    let sent = Value::from(number).to_string();
+    if is_same(&sent, text.trim_start_matches('+')) {
+        Ok(number)
+    } else {
+        Err(format!("it would be sent as {sent}"))
+    }
 }
