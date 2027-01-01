@@ -3,7 +3,7 @@ type: Changelog
 title: worker-host changelog
 description: Changes of the worker-host crate, newest first.
 tags: [rust, cloudflare-workers, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:18:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:17:00+09:00" }
 ---
 
 # Changelog

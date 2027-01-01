@@ -237,7 +237,7 @@ forms and a newsletter.
 - `cargo test -p worker-host --all-features`: what needs no Worker (the values of each crate,
   the limit of a body, the origin, the order of the decision, the permission of a token over REST, MCP and A2A). The crate also compiles for
   the own computer, only for these checks.
-- `python3 examples/agent-worker/scripts/e2e.py`: 102 checks on the local Workers runtime with
+- `python3 examples/agent-worker/scripts/e2e.py`: 109 checks on the local Workers runtime with
   real D1 and real rate-limit bindings. REST, MCP and A2A each with no token, a bad token, a
   token without the permission, a good token, a limit that is reached, a binding that is
   missing, a large body with and without `Content-Length`, a refused caller whose body never

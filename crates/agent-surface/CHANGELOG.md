@@ -3,7 +3,7 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:13:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:17:00+09:00" }
 ---
 
 # Changelog
