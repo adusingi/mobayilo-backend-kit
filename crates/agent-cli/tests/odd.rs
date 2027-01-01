@@ -40,6 +40,17 @@ fn a_tool_that_a_command_cannot_call_completely_has_no_command() {
 }
 
 #[test]
+fn the_description_says_what_a_tool_does_to_the_data() {
+    let program = program("https://files.example.com", &[]);
+    let all = json(&run(&Fake::new(), &program, "files commands --json").stdout);
+    for (i, removes) in [(0, false), (1, true), (2, false)] {
+        let one = &all["commands"][i];
+        assert_eq!(one["changes"], true, "{one}");
+        assert_eq!(one["removes"], removes, "{one}");
+    }
+}
+
+#[test]
 fn a_required_field_that_can_be_null_can_get_null() {
     let server = Server::raw("null");
     let program = program(&server.address, &[]);

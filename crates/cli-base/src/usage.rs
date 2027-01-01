@@ -12,7 +12,6 @@ use crate::error::CliError;
 use crate::plain;
 use crate::program::Program;
 use crate::shell::shell_word;
-use crate::token::safe;
 
 /// The help or the version, which are data and not errors.
 pub(crate) fn is_help(error: &Error) -> bool {
@@ -116,7 +115,7 @@ fn corrected(
         new.splice(place, [word]);
         is_better(root, &new, error).then_some(new)
     })?;
-    let words = args[1..].iter().map(|arg| shown(app, arg));
+    let words = args[1..].iter().map(|arg| shown(arg));
     let words: Option<Vec<String>> = words.collect();
     Some(format!("{} {}", app.name, words?.join(" ")))
 }
@@ -141,18 +140,18 @@ fn is_better(root: &Command, args: &[String], old: &Error) -> bool {
     !bad_value && about(&new) != about(old)
 }
 
-/// An argument of the person as a part of a command to copy, with no token in
-/// it. `None`: it cannot be written, or it can hold a password.
-fn shown(app: &App, arg: &str) -> Option<String> {
+/// An argument of the person as a part of a command to copy. `None`: it cannot
+/// be written, or it can hold a password. A token in it is masked with the
+/// whole error ([`Output::error`](crate::Output::error)).
+fn shown(arg: &str) -> Option<String> {
     if plain::line(arg) != arg || (arg.contains("://") && arg.contains('@')) {
         return None;
     }
-    let arg = safe(arg, app.token_prefix);
     match arg.split_once('=') {
         Some((flag, value)) if flag.starts_with("--") => {
             Some(format!("{}={}", shell_word(flag)?, shell_word(value)?))
         }
-        _ => shell_word(&arg),
+        _ => shell_word(arg),
     }
 }
 
