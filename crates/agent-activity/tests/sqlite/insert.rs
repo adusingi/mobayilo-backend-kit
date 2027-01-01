@@ -28,7 +28,7 @@ async fn a_record_comes_back_whole() {
 }
 
 #[tokio::test]
-async fn each_effect_is_stored_and_no_other_text() {
+async fn each_effect_is_stored_and_the_table_refuses_another_text() {
     let pool = database().await;
     for (effect, text) in [
         (Effect::Read, "read"),
@@ -39,8 +39,11 @@ async fn each_effect_is_stored_and_no_other_text() {
         let newest = rows(&pool, &sql::list("notes", "ana", None, 1).unwrap()).await;
         assert_eq!(newest[0].get::<String, _>("effect"), text);
     }
-    let other = sqlx::query("UPDATE agent_activity SET effect = 'delete'");
-    assert!(other.execute(&pool).await.is_err());
+    for wrong in ["effect = 'delete'", "at = -1"] {
+        let update = format!("UPDATE agent_activity SET {wrong}");
+        let update = sqlx::query(AssertSqlSafe(update)).execute(&pool).await;
+        assert!(update.is_err(), "{wrong}");
+    }
 }
 
 #[tokio::test]

@@ -39,21 +39,22 @@ async fn new_records_do_not_move_the_pages() {
     mixed(&pool, 3).await;
     let (mut all, mut token) = (Vec::new(), Vec::new());
     let (mut before, mut before_token) = (None, None);
-    loop {
+    // Four pages are enough; a list without its cursor would never end.
+    for _ in 0..4 {
         let page = sql::list("notes", "ana", before, 2).unwrap();
         let page = ids(&pool, &page).await;
         let of_token = sql::list_for_token("notes", "ana", 7, before_token, 2).unwrap();
         let of_token = ids(&pool, &of_token).await;
+        assert!(
+            page.len() <= 2 && of_token.len() <= 2,
+            "{page:?} {of_token:?}"
+        );
         // The agent goes on while the owner reads, and its time can be equal.
         add(&pool, ACTION).await;
-        let last = page.len() < 2 && of_token.len() < 2;
         before = page.last().copied().or(before);
         before_token = of_token.last().copied().or(before_token);
         all.extend(page);
         token.extend(of_token);
-        if last {
-            break;
-        }
     }
     assert_eq!(all, [12, 11, 8, 7, 4, 3]);
     assert_eq!(token, [12, 8, 4]);

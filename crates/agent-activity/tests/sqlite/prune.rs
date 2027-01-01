@@ -32,6 +32,8 @@ async fn a_prune_of_a_principal_removes_nothing_of_another() {
     // An account that closes: every record, in steps.
     let all = sql::prune_principal("notes", "ana", LATEST_UNIX_SECONDS - 1, 3).unwrap();
     assert_eq!(run(&pool, &all).await, 3);
+    // The oldest ones go first.
+    assert_eq!(stored(&pool).await, [1, 2, 5, 6, 9, 10, 12]);
     assert_eq!(run(&pool, &all).await, 1);
     assert_eq!(stored(&pool).await, [1, 2, 5, 6, 9, 10]);
 }
