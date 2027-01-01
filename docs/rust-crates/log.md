@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Released: tag `v0.7.0` on `76590c7` with green CI, and the site for it deployed to `kit.mobayilo.com` from `0d421e8` (17 pages and `llms.txt` checked live, every external link answers). A new project that takes `agent-surface`, `agent-cli`, `cli-base`, `api-tokens` and `agent-activity` by the tag builds, passes the checks of both testkits and shows a dry run.
 - Version 0.7.0 prepared, with the yes of the owner to publish it: the crates `worker-host`, `cli-base`, `agent-cli` and `agent-activity`, and permissions on a token in `api-tokens`. The other crates have no code change, except `agent-surface`.
 - The nine findings of recheck 31 are corrected (R1 to R9), each one in code with a test. `doctor` masks a token in the name of a permission, and a number that would change is an error.
 - Recheck 31 of the corrections of review 31 by a fresh agent: every finding is closed, and C19 stays open by decision. No Critical, High or Medium. New: 4 Low and 5 Notes. One Low is worth a correction before the release: `doctor` of `cli-base` can show a whole token that a server sends back as the name of a permission. Nothing is corrected yet.
