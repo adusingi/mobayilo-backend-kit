@@ -34,6 +34,7 @@ Cloudflare D1 and SQLite. PostgreSQL is not supported.
 - [`rate-limit`](crates/rate-limit/README.md) — rate limits per caller, with the Cloudflare rate-limit binding as the counter.
 - [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service.
 - [`newsletter`](crates/newsletter/README.md) — a newsletter list: people subscribe, confirm by email, and unsubscribe.
+- [`agent-activity`](crates/agent-activity/README.md) — a record of what the agents of a person did, and when, for a page that the owner can read. Not in a release yet.
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, A2A (messages and card) and `llms.txt`.
 
 Connection crates:

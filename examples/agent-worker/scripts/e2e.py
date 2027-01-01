@@ -53,7 +53,7 @@ def callers():
 
 def records(query):
     """A page of the records of `ana`, newest first."""
-    return send("GET", f"/checks/activity?{query}").json
+    return send("GET", f"/checks/activity?{query}").json["rows"]
 
 
 def told(record):
@@ -106,6 +106,14 @@ def activity():
     check("a change and its record in one batch", [1, "D1: the statement failed"], together)
     after = records("limit=50")
     check("a failed change leaves no record", (before + 1, "note:900"), (len(after), after[0]["target"]))
+
+
+    fill = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) "
+    fill += "INSERT INTO agent_activity (app, principal, at, token_id, token_name, tool, interface, outcome, effect) "
+    sql(fill + "SELECT 'notes', CASE WHEN i % 2 THEN 'ana' ELSE 'ben' END, i, i % 5 + 1, 'CI', 'save_note', 'mcp', 'ok', 'change' FROM n")
+    for query in ("limit=20", "limit=20&before=3000", "limit=20&before=3000&token=2"):
+        page = send("GET", f"/checks/activity?{query}").json
+        check(f"a page reads only its own rows: {query}", (20, 20), (len(page["rows"]), page["rows_read"]))
 
 
 def bodies():

@@ -15,7 +15,7 @@ product has no copy of it:
 
 | Module | Feature | What it does |
 | --- | --- | --- |
-| `d1` | `passwordless-auth`, `api-tokens`, `forms`, `newsletter`, `stripe-protocol` (both payment crates), or `d1` for your own statements | Runs a statement or a batch on D1: `rows`, `one`, `run`, `batch`. |
+| `d1` | `passwordless-auth`, `api-tokens`, `agent-activity`, `forms`, `newsletter`, `stripe-protocol` (both payment crates), or `d1` for your own statements | Runs a statement or a batch on D1: `rows`, `one`, `run`, `batch`. |
 | `limits` | `rate-limit` | Counts each level with the rate-limit binding of its name. |
 | `surface` | `agent-surface` | A Worker request as a request of `agent-surface`, and its response back. |
 | `caller` | `agent-surface`, `api-tokens` and `rate-limit` together | Who sends a request: the limits, the token, "last used". |
@@ -65,7 +65,8 @@ the logic crates with the adapters that their READMEs describe.
 
 2. An agent surface with tokens is this handler. `tools` is your registry and its backend,
    and `access::answer` asks for the permission of the token (README of `api-tokens`,
-   "Permissions"). The whole Worker is
+   "Permissions"). `activity::keep` is the record of what an agent did (README of
+   `agent-activity`); leave step 4 out when you do not use it. The whole Worker is
    [`examples/agent-worker`](../../examples/agent-worker), and a test compares this text
    with it:
 
@@ -134,7 +135,8 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Respo
    let ids = batch.rows::<IdRow>(0)?;
    ```
 
-   For a statement of your own, implement `d1::Statement`: the SQL text and its `Param`s.
+   For a statement of your own, implement `d1::Statement`: the SQL text and its `Param`s. A
+   batch can hold statements of more than one type: `&[&change as &dyn Statement, &record]`.
 
 4. Mail: `mail::send(&transport.prepare(&message)?).await`. In `ctx.wait_until`, take care of
    the outcome there, as no person sees it.
@@ -175,10 +177,10 @@ forms and a newsletter.
 - `cargo test -p worker-host --all-features`: what needs no Worker (the values of each crate,
   the limit of a body, the origin, the order of the decision). The crate also compiles for
   the own computer, only for these checks.
-- `python3 examples/agent-worker/scripts/e2e.py`: 77 checks on the local Workers runtime with
+- `python3 examples/agent-worker/scripts/e2e.py`: NNN checks on the local Workers runtime with
   real D1 and real rate-limit bindings. REST, MCP and A2A each with no token, a bad token, a
   token without the permission, a good token, a limit that is reached, a binding that is
-  missing, and a large body with and without `Content-Length`. It needs `worker-build` and
+  missing, a large body with and without `Content-Length`, and the records of `agent-activity`. It needs `worker-build` and
   `npm ci` in `examples/worker-starter`, and no Cloudflare account.
 - Measured on 2027-01-01, local, `worker-build` 0.9.0: `examples/worker-starter` with its own
   adapters was 838,335 bytes of Wasm (297,728 with gzip -9). With this crate it is 835,325

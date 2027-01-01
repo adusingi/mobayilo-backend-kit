@@ -110,14 +110,14 @@ fn the_readme_of_agent_activity_shows_this_code() {
         let begin = format!("// README {name}: begin\n");
         let start = source.find(&begin).unwrap() + begin.len();
         let stop = source.find(&format!("// README {name}: end\n")).unwrap();
-        let code = source[start..stop].lines();
+        let code = source[start..stop].trim_end().lines();
         // The batch is inside a function: 4 spaces of indentation.
         let indent = if name == "batch" { "    " } else { "" };
         let code: String = code
             .map(|line| line.strip_prefix(indent).unwrap_or(line))
-            .map(|line| line.trim_end().to_owned() + "\n")
+            .map(|line| line.to_owned() + "\n")
             .collect();
-        let code = format!("```rust\n{}```\n", code.trim_end_matches("    "));
+        let code = format!("```rust\n{}```\n", code);
         assert!(readme.contains(&code), "the block {name} differs");
     }
 }

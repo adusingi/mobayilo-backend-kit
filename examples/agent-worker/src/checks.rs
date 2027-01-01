@@ -165,7 +165,7 @@ async fn batch(db: &D1Database) -> Result<Response> {
 }
 
 /// One page of the records of `ana`, as the page of the owner reads it:
-/// `?token=`, `?before=` and `?limit=`.
+/// `?token=`, `?before=` and `?limit=`. `rows_read` is the count of D1.
 async fn page(req: &Request, db: &D1Database) -> Result<Response> {
     #[derive(Deserialize)]
     struct Query {
@@ -183,7 +183,9 @@ async fn page(req: &Request, db: &D1Database) -> Result<Response> {
         None => sql::list("notes", "ana", before, limit),
     };
     let page = page.map_err(|error| error.to_string())?;
-    Response::from_json(&d1::rows::<Row>(db, &page).await?)
+    let result = d1::prepare(db, &page)?.all().await?;
+    let read = result.meta()?.and_then(|meta| meta.rows_read);
+    Response::from_json(&json!({ "rows": result.results::<Row>()?, "rows_read": read }))
 }
 
 /// A change and its record in one batch, two times with the same note: the
