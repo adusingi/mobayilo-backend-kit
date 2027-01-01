@@ -39,6 +39,7 @@ pub mod plain;
 mod program;
 mod server;
 mod session;
+mod shell;
 mod table;
 #[cfg(feature = "testkit")]
 pub mod testkit;
@@ -55,5 +56,6 @@ pub use machine::Machine;
 pub use output::{Layout, Output, View};
 pub use program::{GLOBAL_FLAGS, Program};
 pub use session::Session;
+pub use shell::shell_word;
 pub use table::Table;
 pub use token::{Source, Token};

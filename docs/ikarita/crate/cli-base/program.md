@@ -32,14 +32,14 @@ None.
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:15`](../../../../crates/cli-base/src/program.rs#L15)
 - [module `cli-base::usage`](usage.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:16`](../../../../crates/cli-base/src/program.rs#L16)
 
-Indirect: 6 more parts, through the parts above.
+Indirect: 7 more parts, through the parts above.
 
 ## Used by
 
 - [module `cli-base::builtin`](builtin.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:12`](../../../../crates/cli-base/src/builtin/commands.rs#L12)
 - [module `cli-base::help`](help.md) · approximate · `use` line · [`crates/cli-base/src/help.rs:4`](../../../../crates/cli-base/src/help.rs#L4)
 - [module `cli-base::testkit`](testkit.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/testkit/check.rs:7`](../../../../crates/cli-base/src/testkit/check.rs#L7)
-- [module `cli-base::usage`](usage.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:10`](../../../../crates/cli-base/src/usage.rs#L10)
+- [module `cli-base::usage`](usage.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:13`](../../../../crates/cli-base/src/usage.rs#L13)
 
 Indirect: 1 more part, through the parts above.
 

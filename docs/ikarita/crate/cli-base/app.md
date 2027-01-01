@@ -32,8 +32,9 @@ None.
 - [module `cli-base::program`](program.md) · approximate · `use` line · [`crates/cli-base/src/program.rs:9`](../../../../crates/cli-base/src/program.rs#L9)
 - [module `cli-base::server`](server.md) · approximate · `use` line · [`crates/cli-base/src/server.rs:5`](../../../../crates/cli-base/src/server.rs#L5)
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:8`](../../../../crates/cli-base/src/session.rs#L8)
+- [module `cli-base::usage`](usage.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:10`](../../../../crates/cli-base/src/usage.rs#L10)
 
-Indirect: 7 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Neighbours
 

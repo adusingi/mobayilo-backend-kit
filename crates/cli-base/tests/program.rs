@@ -67,12 +67,12 @@ fn an_error_of_use_has_the_next_command() {
         (
             "files rename 1 --titel x",
             "Unexpected argument '--titel' found",
-            "Did you mean: files rename --title",
+            "Did you mean: files rename 1 --title x",
         ),
         (
             "files completion fihs",
             "Invalid value 'fihs' for '<shell>'",
-            "Did you mean: fish",
+            "Did you mean: files completion fish",
         ),
         (
             "files list more",
@@ -96,10 +96,14 @@ fn an_error_of_use_has_the_next_command() {
         let result = run(&Fake::new(), SERVER, &format!("{line} --json"));
         assert_eq!((result.exit, result.stdout.as_str()), (2, ""));
         let error = &json(&result.stderr)["error"];
-        assert_eq!(
-            (&error["code"], &error["hint"]),
-            (&"usage_error".into(), &hint.into())
-        );
+        assert_eq!(error["code"], "usage_error");
+        // The command is the one of the person, so it keeps the flag.
+        let more = if hint.starts_with("Did") {
+            " --json"
+        } else {
+            ""
+        };
+        assert_eq!(error["hint"], format!("{hint}{more}"));
     }
 }
 

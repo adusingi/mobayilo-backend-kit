@@ -40,7 +40,7 @@ None.
 - [module `cli-base::server`](server.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/server.rs:6`](../../../../crates/cli-base/src/server.rs#L6)
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:10`](../../../../crates/cli-base/src/session.rs#L10)
 - [module `cli-base::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/fake.rs:11`](../../../../crates/cli-base/src/testkit/fake.rs#L11)
-- [module `cli-base::usage`](usage.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/usage.rs:9`](../../../../crates/cli-base/src/usage.rs#L9)
+- [module `cli-base::usage`](usage.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/usage.rs:11`](../../../../crates/cli-base/src/usage.rs#L11)
 
 Indirect: 2 more parts, through the parts above.
 

@@ -23,7 +23,7 @@ None.
 
 ## Uses
 
-- [crate `cli-base`](../cli-base.md) · approximate · 1 relation of a part inside · [`crates/agent-cli/src/line.rs:4`](../../../../crates/agent-cli/src/line.rs#L4)
+- [crate `cli-base`](../cli-base.md) · approximate · `use` line · [`crates/agent-cli/src/line.rs:4`](../../../../crates/agent-cli/src/line.rs#L4)
 - [module `agent-cli::field`](field.md) · approximate · `use` line · [`crates/agent-cli/src/line.rs:7`](../../../../crates/agent-cli/src/line.rs#L7)
 - [module `agent-cli::schema`](schema.md) · approximate · `use` line, path in the code · [`crates/agent-cli/src/line.rs:8`](../../../../crates/agent-cli/src/line.rs#L8)
 

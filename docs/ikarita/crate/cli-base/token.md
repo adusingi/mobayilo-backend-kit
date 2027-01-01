@@ -32,8 +32,9 @@ None.
 - [module `cli-base::error`](error.md) · approximate · `use` line · [`crates/cli-base/src/error.rs:6`](../../../../crates/cli-base/src/error.rs#L6)
 - [module `cli-base::output`](output.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/output.rs:13`](../../../../crates/cli-base/src/output.rs#L13)
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:14`](../../../../crates/cli-base/src/session.rs#L14)
+- [module `cli-base::usage`](usage.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:15`](../../../../crates/cli-base/src/usage.rs#L15)
 
-Indirect: 11 more parts, through the parts above.
+Indirect: 10 more parts, through the parts above.
 
 ## Neighbours
 

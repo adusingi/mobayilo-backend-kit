@@ -2,12 +2,17 @@
 //! that the person or the agent can use at once.
 
 use std::ffi::OsString;
+use std::ops::Range;
 
 use clap::Command;
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 
+use crate::app::App;
 use crate::error::CliError;
+use crate::plain;
 use crate::program::Program;
+use crate::shell::shell_word;
+use crate::token::safe;
 
 /// The help or the version, which are data and not errors.
 pub(crate) fn is_help(error: &Error) -> bool {
@@ -19,39 +24,135 @@ pub(crate) fn is_help(error: &Error) -> bool {
     )
 }
 
-/// `error` as a [`CliError`]. The suggestion of `clap` is the hint; a missing
-/// argument shows the first example of the command.
+/// `error` as a [`CliError`]. The hint is the whole command with the one word
+/// corrected; a missing argument shows the first example of the command.
 pub(crate) fn explain(
     program: &Program,
     root: &Command,
     args: &[OsString],
     error: &Error,
 ) -> CliError {
+    let app = program.app();
     let words = words(root, args);
-    let mut command = program.app().name.to_owned();
-    for word in &words {
-        command.push(' ');
-        command.push_str(word);
+    let command = [&[app.name.to_owned()], &words[..]].concat().join(" ");
+    let result = CliError::usage(message(error));
+    if let Some((wrong, right)) = suggestion(error) {
+        let line = corrected(app, root, args, error, |args, i| {
+            replaced(args[i], &wrong, &right).map(|word| (i..i + 1, word))
+        });
+        return result.hint(match (line, error.kind()) {
+            (Some(line), _) => format!("Did you mean: {line}"),
+            (None, ErrorKind::InvalidValue) => format!("Did you mean: {right}"),
+            (None, _) => format!("Did you mean: {command} {right}"),
+        });
     }
-    let suggestion = |kind| context(error, kind).into_iter().next();
-    let example = program
-        .entries()
-        .find(|entry| entry.words() == words)
-        .and_then(|entry| entry.examples().first());
-
-    if let Some(word) = suggestion(ContextKind::SuggestedSubcommand)
-        .or_else(|| suggestion(ContextKind::SuggestedArg))
-    {
-        return CliError::usage(message(error)).hint(format!("Did you mean: {command} {word}"));
+    if error.kind() == ErrorKind::UnknownArgument {
+        let line = corrected(app, root, args, error, |args, i| {
+            let flag = args[i - 1];
+            let joined = flag.starts_with("--") && !flag.contains('=');
+            joined.then(|| (i - 1..i + 1, format!("{flag}={}", args[i])))
+        });
+        if let Some(line) = line {
+            return result.hint(format!("Use = before this value: {line}"));
+        }
     }
-    if let Some(value) = suggestion(ContextKind::SuggestedValue) {
-        return CliError::usage(message(error)).hint(format!("Did you mean: {value}"));
-    }
+    let entry = program.entries().find(|entry| entry.words() == words);
+    let example = entry.and_then(|entry| entry.examples().first());
     match (error.kind(), example) {
         (ErrorKind::MissingRequiredArgument, Some(example)) => {
-            CliError::usage(message(error)).hint(format!("Example: {example}"))
+            result.hint(format!("Example: {example}"))
         }
-        _ => CliError::usage(message(error)).hint(format!("See: {command} --help")),
+        _ => result.hint(format!("See: {command} --help")),
+    }
+}
+
+/// The wrong word and the one that `clap` suggests.
+fn suggestion(error: &Error) -> Option<(String, String)> {
+    let pairs = [
+        (
+            ContextKind::InvalidSubcommand,
+            ContextKind::SuggestedSubcommand,
+        ),
+        (ContextKind::InvalidArg, ContextKind::SuggestedArg),
+        (ContextKind::InvalidValue, ContextKind::SuggestedValue),
+    ];
+    let first = |kind| context(error, kind).into_iter().next();
+    pairs
+        .into_iter()
+        .find_map(|(wrong, right)| Some((first(wrong)?, first(right)?)))
+}
+
+/// `arg` with `right` in the place of `wrong`: the whole argument, or one side
+/// of `--flag=value`.
+fn replaced(arg: &str, wrong: &str, right: &str) -> Option<String> {
+    if arg == wrong {
+        return Some(right.to_owned());
+    }
+    match arg.split_once('=')? {
+        (flag, value) if flag == wrong => Some(format!("{right}={value}")),
+        (flag, value) if value == wrong && flag.starts_with("--") => {
+            Some(format!("{flag}={right}"))
+        }
+        _ => None,
+    }
+}
+
+/// The command line of the person with one change. `change` gives the
+/// arguments to take away and the new one, for the argument at a place. The
+/// first change that the parser agrees with counts: the wrong word can also be
+/// the value of another flag.
+fn corrected(
+    app: &App,
+    root: &Command,
+    args: &[OsString],
+    error: &Error,
+    change: impl Fn(&[&str], usize) -> Option<(Range<usize>, String)>,
+) -> Option<String> {
+    let args: Option<Vec<&str>> = args.iter().map(|arg| arg.to_str()).collect();
+    let args = args?;
+    let args = (1..args.len()).find_map(|i| {
+        let (place, word) = change(&args, i)?;
+        let mut new: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        new.splice(place, [word]);
+        is_better(root, &new, error).then_some(new)
+    })?;
+    let words = args[1..].iter().map(|arg| shown(app, arg));
+    let words: Option<Vec<String>> = words.collect();
+    Some(format!("{} {}", app.name, words?.join(" ")))
+}
+
+/// The parser takes `args`, or has another problem, and not with a value.
+fn is_better(root: &Command, args: &[String], old: &Error) -> bool {
+    let Err(new) = root.clone().try_get_matches_from(args) else {
+        return true;
+    };
+    let about = |error: &Error| {
+        let kinds = [
+            ContextKind::InvalidArg,
+            ContextKind::InvalidSubcommand,
+            ContextKind::InvalidValue,
+        ];
+        kinds.map(|kind| context(error, kind))
+    };
+    let bad_value = matches!(
+        new.kind(),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation | ErrorKind::TooManyValues
+    );
+    !bad_value && about(&new) != about(old)
+}
+
+/// An argument of the person as a part of a command to copy, with no token in
+/// it. `None`: it cannot be written, or it can hold a password.
+fn shown(app: &App, arg: &str) -> Option<String> {
+    if plain::line(arg) != arg || (arg.contains("://") && arg.contains('@')) {
+        return None;
+    }
+    let arg = safe(arg, app.token_prefix);
+    match arg.split_once('=') {
+        Some((flag, value)) if flag.starts_with("--") => {
+            Some(format!("{}={}", shell_word(flag)?, shell_word(value)?))
+        }
+        _ => shell_word(&arg),
     }
 }
 
@@ -87,14 +188,20 @@ fn context(error: &Error, kind: ContextKind) -> Vec<String> {
     }
 }
 
-/// The words of the command in `args`, as far as they are correct.
+/// The words of the command in `args`, as far as they are correct. A flag, and
+/// the value of `--server`, can stand before a word.
 fn words(root: &Command, args: &[OsString]) -> Vec<String> {
     let mut words = Vec::new();
     let mut command = root;
-    for arg in args.iter().skip(1).filter_map(|arg| arg.to_str()) {
-        if let Some(inside) = command.find_subcommand(arg) {
+    let mut args = args.iter().skip(1).filter_map(|arg| arg.to_str());
+    while let Some(arg) = args.next() {
+        if arg == "--server" {
+            args.next();
+        } else if let Some(inside) = command.find_subcommand(arg) {
             words.push(arg.to_owned());
             command = inside;
+        } else if !arg.starts_with('-') {
+            break;
         }
     }
     words

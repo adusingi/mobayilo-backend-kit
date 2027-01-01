@@ -68,7 +68,7 @@ flowchart TB
 
 ## Inside
 
-This part has 19 parts inside, 1 related part outside and 65 relations.
+This part has 20 parts inside, 1 related part outside and 69 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -103,10 +103,11 @@ The rows are the rows of the interactive page. A part is above the parts that it
 - [module `cli-base::help`](cli-base/help.md) · The text after the list of commands in the help of the program. · uses 2, used by 1
 - [module `cli-base::keychain`](cli-base/keychain.md) · The keychain of the operating system: macOS Keychain, Windows Credential Manager, and the Secret Service on Linux. · uses 2, used by 1
 - [module `cli-base::server`](cli-base/server.md) · Which server the program calls: the flag, the variable or the default. · uses 2, used by 2
-- [module `cli-base::usage`](cli-base/usage.md) · Errors of the command line: the message of `clap` in our form, with a hint that the person or the agent can use at once. · uses 2, used by 1
+- [module `cli-base::usage`](cli-base/usage.md) · Errors of the command line: the message of `clap` in our form, with a hint that the person or the agent can use at once. · uses 6, used by 1
 
 ### Row 6
 
-- [module `cli-base::app`](cli-base/app.md) · The plain data of a program. · uses 0, used by 6
-- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character, no direction mark and no invisible character, and one line stays one line. · uses 0, used by 8
-- [module `cli-base::token`](cli-base/token.md) · A token: its shape, and the one way to show it. · uses 1, used by 6
+- [module `cli-base::app`](cli-base/app.md) · The plain data of a program. · uses 0, used by 7
+- [module `cli-base::plain`](cli-base/plain.md) · Text of other people as plain text for a terminal: no control character, no direction mark and no invisible character, and one line stays one line. · uses 0, used by 9
+- [module `cli-base::shell`](cli-base/shell.md) · A value as one word of a command line that a person can copy. · uses 1, used by 1
+- [module `cli-base::token`](cli-base/token.md) · A token: its shape, and the one way to show it. · uses 1, used by 7
