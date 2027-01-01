@@ -32,7 +32,7 @@ None.
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:15`](../../../../crates/cli-base/src/program.rs#L15)
 - [module `cli-base::usage`](usage.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:16`](../../../../crates/cli-base/src/program.rs#L16)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Used by
 

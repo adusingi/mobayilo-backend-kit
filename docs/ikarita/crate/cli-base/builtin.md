@@ -32,7 +32,7 @@ None.
 - [module `cli-base::session`](session.md) · approximate · 4 relations of parts inside · [`crates/cli-base/src/builtin/doctor.rs:9`](../../../../crates/cli-base/src/builtin/doctor.rs#L9)
 - [module `cli-base::token`](token.md) · approximate · 4 relations of parts inside · [`crates/cli-base/src/builtin/doctor.rs:10`](../../../../crates/cli-base/src/builtin/doctor.rs#L10)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Used by
 

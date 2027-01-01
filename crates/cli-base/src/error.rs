@@ -96,6 +96,10 @@ pub struct CliError {
     /// The exit code of the program.
     #[serde(skip)]
     pub exit: Exit,
+    /// The token is good, and it does not have this permission. Empty: the
+    /// server gave no name.
+    #[serde(skip)]
+    pub(crate) permission: Option<String>,
 }
 
 impl CliError {
@@ -107,6 +111,7 @@ impl CliError {
             hint: None,
             status: None,
             exit,
+            permission: None,
         }
     }
 

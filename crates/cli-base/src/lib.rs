@@ -24,9 +24,11 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+mod answer;
 mod app;
 mod builtin;
 mod client;
+mod credentials;
 mod entry;
 mod error;
 mod help;

@@ -25,7 +25,7 @@ None.
 - [module `cli-base::error`](error.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:5`](../../../../crates/cli-base/src/entry.rs#L5)
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
 
-Indirect: 8 more parts, through the parts above.
+Indirect: 9 more parts, through the parts above.
 
 ## Used by
 

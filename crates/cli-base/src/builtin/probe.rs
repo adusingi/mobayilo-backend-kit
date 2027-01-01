@@ -40,13 +40,15 @@ impl Probe {
         }
     }
 
-    /// `none`, `accepted`, `refused`, `not valid` (not the shape of a token) or
+    /// `none`, `accepted`, `refused`, `no permission` (the token is good, and
+    /// may not read this route), `not valid` (not the shape of a token) or
     /// `not checked`.
     pub(super) fn token_state(&self) -> &'static str {
         match (&self.token, &self.info) {
             (Ok(None), _) => "none",
             (Err(e), _) if e.exit == Exit::Token => "not valid",
             (_, Some(Ok(_))) => "accepted",
+            (_, Some(Err(e))) if e.permission.is_some() => "no permission",
             (_, Some(Err(e))) if e.exit == Exit::Token => "refused",
             _ => "not checked",
         }

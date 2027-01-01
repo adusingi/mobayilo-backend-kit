@@ -27,29 +27,14 @@ None.
 ## Used by
 
 - [module `cli-base::builtin`](builtin.md) · approximate · 4 relations of parts inside · [`crates/cli-base/src/builtin/doctor.rs:10`](../../../../crates/cli-base/src/builtin/doctor.rs#L10)
-- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:17`](../../../../crates/cli-base/src/client.rs#L17)
+- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:16`](../../../../crates/cli-base/src/client.rs#L16)
+- [module `cli-base::credentials`](credentials.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/credentials.rs:5`](../../../../crates/cli-base/src/credentials.rs#L5)
 - [module `cli-base::error`](error.md) · approximate · `use` line · [`crates/cli-base/src/error.rs:6`](../../../../crates/cli-base/src/error.rs#L6)
 - [module `cli-base::output`](output.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/output.rs:13`](../../../../crates/cli-base/src/output.rs#L13)
 - [module `cli-base::session`](session.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:14`](../../../../crates/cli-base/src/session.rs#L14)
 
-Indirect: 10 more parts, through the parts above.
+Indirect: 11 more parts, through the parts above.
 
 ## Neighbours
 
-```mermaid
-flowchart TB
-  crate__cli_base__builtin["module builtin"]
-  crate__cli_base__client["module client"]
-  crate__cli_base__error["module error"]
-  crate__cli_base__output["module output"]
-  crate__cli_base__plain["module plain"]
-  crate__cli_base__session["module session"]
-  crate__cli_base__token["module token"]:::this
-  crate__cli_base__builtin -.-> crate__cli_base__token
-  crate__cli_base__client -.-> crate__cli_base__token
-  crate__cli_base__error -.-> crate__cli_base__token
-  crate__cli_base__output -.-> crate__cli_base__token
-  crate__cli_base__session -.-> crate__cli_base__token
-  crate__cli_base__token -.-> crate__cli_base__plain
-  classDef this stroke-width:3px
-```
+This part has too many neighbours for a picture on this page. Run `ikarita open` to see them in the interactive page.

@@ -151,6 +151,7 @@ pub fn with_app(app: App) -> Program {
                     method: "PATCH",
                     target: "/api/v1/files/1".to_owned(),
                     body: Some(serde_json::json!({ "title": title }).to_string()),
+                    repeatable: false,
                 };
                 if args.get_flag("dry-run") {
                     return session.dry_run(&call, true);
@@ -170,6 +171,7 @@ pub fn with_app(app: App) -> Program {
                     method: "DELETE",
                     target: "/api/v1/sites/blog".to_owned(),
                     body: None,
+                    repeatable: false,
                 };
                 let data = session.call(&call, true)?;
                 session.output().print(&data, |_, _| View::new("Deleted"))

@@ -26,7 +26,7 @@ None.
 - [module `cli-base::error`](error.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/usage.rs:9`](../../../../crates/cli-base/src/usage.rs#L9)
 - [module `cli-base::program`](program.md) · approximate · `use` line · [`crates/cli-base/src/usage.rs:10`](../../../../crates/cli-base/src/usage.rs#L10)
 
-Indirect: 12 more parts, through the parts above.
+Indirect: 13 more parts, through the parts above.
 
 ## Used by
 

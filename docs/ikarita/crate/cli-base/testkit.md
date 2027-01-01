@@ -41,7 +41,7 @@ None.
 - [module `cli-base::program`](program.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/testkit/check.rs:7`](../../../../crates/cli-base/src/testkit/check.rs#L7)
 - [module `cli-base::server`](server.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/check.rs:83`](../../../../crates/cli-base/src/testkit/check.rs#L83)
 
-Indirect: 11 more parts, through the parts above.
+Indirect: 12 more parts, through the parts above.
 
 ## Used by
 

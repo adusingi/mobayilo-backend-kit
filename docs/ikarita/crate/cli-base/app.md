@@ -27,13 +27,13 @@ None.
 ## Used by
 
 - [module `cli-base::builtin`](builtin.md) · approximate · `use` line, and 5 relations of parts inside · [`crates/cli-base/src/builtin/mod.rs:10`](../../../../crates/cli-base/src/builtin/mod.rs#L10)
-- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:13`](../../../../crates/cli-base/src/client.rs#L13)
+- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:12`](../../../../crates/cli-base/src/client.rs#L12)
 - [module `cli-base::output`](output.md) · approximate · `use` line · [`crates/cli-base/src/output.rs:10`](../../../../crates/cli-base/src/output.rs#L10)
 - [module `cli-base::program`](program.md) · approximate · `use` line · [`crates/cli-base/src/program.rs:9`](../../../../crates/cli-base/src/program.rs#L9)
 - [module `cli-base::server`](server.md) · approximate · `use` line · [`crates/cli-base/src/server.rs:5`](../../../../crates/cli-base/src/server.rs#L5)
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:8`](../../../../crates/cli-base/src/session.rs#L8)
 
-Indirect: 6 more parts, through the parts above.
+Indirect: 7 more parts, through the parts above.
 
 ## Neighbours
 

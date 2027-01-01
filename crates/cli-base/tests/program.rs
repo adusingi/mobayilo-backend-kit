@@ -173,7 +173,10 @@ fn a_refused_token_is_exit_3_in_status_and_doctor() {
         let result = run(&fake, &server.address, &format!("files {command}"));
         assert_eq!(result.exit, 3, "{result:?}");
         assert!(result.stdout.contains("refused") || command == "doctor");
-        assert!(result.stderr.ends_with("then run: files login\n"));
+        assert!(
+            result.stderr.ends_with("then run: files login\n"),
+            "{result:?}"
+        );
     }
 }
 
