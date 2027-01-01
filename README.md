@@ -52,8 +52,8 @@ Add the crate from this repository by tag:
 passwordless-auth = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "v0.7.0" }
 ```
 
-Then follow the numbered steps in the README of the crate. Working examples are in
-[`examples/`](examples/).
+Then follow the numbered steps in the README of the crate. [The page of the
+examples](examples/README.md) says which one to copy.
 
 ## Upgrade from 0.6.0
 
