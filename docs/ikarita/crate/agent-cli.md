@@ -50,7 +50,7 @@ None.
 ## Uses
 
 - [crate `agent-surface`](agent-surface.md) · exact · Cargo dependency, `use` line, and 5 relations of parts inside · [`crates/agent-cli/Cargo.toml:14`](../../../crates/agent-cli/Cargo.toml#L14)
-- [crate `cli-base`](cli-base.md) · exact · Cargo dependency, `use` line, and 9 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
+- [crate `cli-base`](cli-base.md) · exact · Cargo dependency, `use` line, and 12 relations of parts inside · [`crates/agent-cli/Cargo.toml:15`](../../../crates/agent-cli/Cargo.toml#L15)
 
 ## Used by
 
@@ -70,7 +70,7 @@ flowchart TB
 
 ## Inside
 
-This part has 10 parts inside, 2 related parts outside and 34 relations.
+This part has 12 parts inside, 2 related parts outside and 42 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -82,18 +82,20 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 2
 
-- [module `agent-cli::mistakes`](agent-cli/mistakes.md) · Mistakes in the data of the product. · uses 5, used by 1
+- [module `agent-cli::mistakes`](agent-cli/mistakes.md) · Mistakes in the data of the product, and tools that a command line cannot call completely. · uses 5, used by 1
+- [module `agent-cli::prepared`](agent-cli/prepared.md) · One tool with its command: from the arguments to the answer. · uses 8, used by 2
 
 ### Row 3
 
-- [module `agent-cli::field`](agent-cli/field.md) · The input fields of a tool as arguments of a command, and back. · uses 6, used by 3
-- [module `agent-cli::prepared`](agent-cli/prepared.md) · One tool with its command: from the arguments to the answer. · uses 8, used by 2
-- [module `agent-cli::view`](agent-cli/view.md) · The text for people when a tool has no view of its own. · uses 3, used by 1
+- [module `agent-cli::field`](agent-cli/field.md) · The input fields of a tool as arguments of a command, and back. · uses 8, used by 4
+- [module `agent-cli::line`](agent-cli/line.md) · A tool input as the command line that gives it: for the next page, for the example in the help, and for the question before a dangerous call. · uses 3, used by 3
+- [module `agent-cli::value`](agent-cli/value.md) · From the arguments that a person gave to the value of an input field. · uses 4, used by 1
+- [module `agent-cli::view`](agent-cli/view.md) · The text for people when a tool has no view of its own. · uses 4, used by 1
 
 ### Row 4
 
 - [module `agent-cli::command`](agent-cli/command.md) · What a product can say about the command of one tool. · uses 1, used by 4
-- [module `agent-cli::line`](agent-cli/line.md) · A tool input as the command line that gives it: for the next page, for the example in the help, and for the question before a dangerous call. · uses 3, used by 3
 - [module `agent-cli::names`](agent-cli/names.md) · Names: of a field on the command line, and of a command in the help. · uses 0, used by 3
 - [module `agent-cli::request`](agent-cli/request.md) · From a tool input to one call of the server. · uses 2, used by 1
-- [module `agent-cli::schema`](agent-cli/schema.md) · What a JSON Schema says about one value of the command line. · uses 0, used by 4
+- [module `agent-cli::scan`](agent-cli/scan.md) · What a JSON parser does not tell: the order of the names in an object, and the numbers as they were written. · uses 1, used by 3
+- [module `agent-cli::schema`](agent-cli/schema.md) · What a JSON Schema says about one value of the command line. · uses 0, used by 5

@@ -73,11 +73,12 @@ impl<B: ?Sized> Prepared<B> {
                 .action(ArgAction::SetTrue)
                 .help(help)
         };
+        let effects = self.tool.effects;
         let mut args: Vec<Arg> = self.fields.iter().flat_map(Field::args).collect();
-        if !self.tool.effects.read_only {
+        if !effects.read_only {
             args.push(switch("dry-run", "Show the request and send nothing"));
         }
-        if self.tool.effects.destructive {
+        if effects.destructive {
             args.push(switch("yes", "Answer yes to the question"));
         }
         let (words, about) = (self.words.clone(), self.about.clone());
@@ -86,8 +87,15 @@ impl<B: ?Sized> Prepared<B> {
             [] => vec![self.example.clone()],
             lines => lines.iter().map(|line| (*line).to_owned()).collect(),
         };
+        let (output, token) = (self.tool.output_schema().to_value(), needs_token(self.tool));
         let run = move |session: &Session, matches: &ArgMatches| self.run(session, matches);
         let entry = Entry::new(words, about, run).details(details);
+        let entry = entry.needs_token(token).output(output);
+        let entry = match (effects.read_only, effects.destructive) {
+            (_, true) => entry.removes(),
+            (true, false) => entry.reads(),
+            (false, false) => entry.changes(),
+        };
         let entry = args.into_iter().fold(entry, Entry::arg);
         examples.into_iter().fold(entry, Entry::example)
     }
@@ -95,8 +103,8 @@ impl<B: ?Sized> Prepared<B> {
     fn run(&self, session: &Session, matches: &ArgMatches) -> Result<(), CliError> {
         let mut input = Map::new();
         for field in &self.fields {
-            if let (Some(value), Some(key)) = (field.given(matches)?, field.keys.first()) {
-                input.insert(key.clone(), value);
+            if let Some((key, value)) = field.given(matches)? {
+                input.insert(key.to_owned(), value);
             }
         }
         let input = Value::Object(input);
@@ -107,6 +115,9 @@ impl<B: ?Sized> Prepared<B> {
             return session.dry_run(&call, token);
         }
         if effects.destructive {
+            if token {
+                session.require_token()?;
+            }
             session.confirm(&self.question(&input), matches.get_flag("yes"))?;
         }
         let data = session.call(&call, token)?;

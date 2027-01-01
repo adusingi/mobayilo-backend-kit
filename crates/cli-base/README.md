@@ -22,16 +22,27 @@ only (macOS, Linux, Windows), and no logic crate of this repository depends on i
 
 - **Data goes to standard output, all the rest to standard error.** With `--json`, the data
   is the text of the server as it came, and each error is one line of JSON.
-- **No control character and no direction mark of other people reaches a terminal.** For
-  people they are removed. In JSON they are written as `\uXXXX`, which is the same value.
+- **No control character, direction mark or invisible character of other people reaches a
+  terminal.** For people they are removed. In the JSON data they are written as `\uXXXX`,
+  which is the same value. U+200D and U+FE0F stay, because emoji need them.
 - **Text is cut only in a terminal, and a link is never cut.** Widths are display widths: a
-  Japanese letter is two columns.
+  Japanese letter is two columns. Without a terminal a column has at most 40 columns, and a
+  longer text moves only the rest of its own line.
+- **The text of an error is plain and short**, with `--json` too: a code and a message have
+  at most 500 characters.
 - **Each error has a code, a message and a hint.** A missing argument shows an example of
-  that command. A typing error shows the nearest word and does not run it.
+  that command. A typing error shows the whole command with the word corrected, and does not
+  run it.
+- **A hint never makes a change happen two times.** When the request went out and no good
+  answer came back, the error is `answer_lost` (exit 7), and the hint says to look first. Only
+  a call that is `repeatable`, or that was never sent, gets "try again".
+- **The repair for a refused token is for the place of the token:** the variable or the
+  keychain. When a good token does not have a permission, the hint gives the name of the
+  permission from `WWW-Authenticate`.
 - **One list of exit codes:** 0 success, 1 this computer, 2 usage, 3 token, 4 not found,
   5 refused input, 6 rate limit, 7 network or server.
 - **A token is never a flag.** `login` asks with hidden input, or reads the standard input
-  with `--with-token`.
+  with `--with-token`. In a terminal it always asks.
 - **The token of the variable goes only to the default server, or to the server of the
   server variable.** A `--server` flag with another address never gets it, because an agent
   can be told to add a flag. The keychain has one token for each server.
@@ -39,6 +50,8 @@ only (macOS, Linux, Windows), and no logic crate of this repository depends on i
   a person types a token in the wrong place or a server sends it back in an error.
 - **A call has limits:** 10 seconds to connect, 90 seconds in total, 32 MiB for the answer.
   No redirect is followed. Plain `http` works only for the own computer.
+- **`commands --json` describes the whole program.** For each command: its form with the types,
+  if it changes or removes something, if it needs a token, and the JSON Schema of its output.
 - **A question is never the only way.** Without a terminal, or with `--no-input`, a question
   is a usage error that names `--yes`.
 
@@ -49,6 +62,7 @@ only (macOS, Linux, Windows), and no logic crate of this repository depends on i
    ```toml
    [dependencies]
    cli-base = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<release>" }
+   serde_json = "1"
 
    [dev-dependencies]
    cli-base = { git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<release>", features = ["testkit"] }
@@ -60,6 +74,7 @@ only (macOS, Linux, Windows), and no logic crate of this repository depends on i
 ```rust
 use cli_base::clap::{Arg, value_parser};
 use cli_base::{ApiCall, App, Entry, Program, Table, View};
+use serde_json::json;
 
 const APP: App = App {
     name: "files",
@@ -103,6 +118,12 @@ fn list() -> Entry {
             })
         },
     )
+    .reads()
+    .needs_token(true)
+    .output(json!({ "type": "object", "properties": {
+        "files": { "type": "array" },
+        "total": { "type": "integer" },
+    } }))
     .arg(limit)
     .example("files list")
     .example("files list --limit 5 --json")
@@ -131,7 +152,11 @@ fn main() -> std::process::ExitCode {
    ```
 
    `check` finds a command with no example, an example that does not parse as its own
-   command, two commands with the same words, and an argument that takes a secret.
+   command, two commands with the same words, an argument that takes a secret, and a command
+   that does not say what it changes, if it needs a token and what it prints.
+
+   `Fake::terminal` makes the input and both outputs a terminal. `stdin_terminal`,
+   `stdout_terminal` and `stderr_terminal` set one of them, for example for `files list | other`.
 
 ## The parts
 
@@ -139,13 +164,15 @@ fn main() -> std::process::ExitCode {
 | --- | --- |
 | `App` | The plain data of the program |
 | `Program` | `group`, `command`, `run` for tests, `main` for the process |
-| `Entry` | One command: words, help, `clap` arguments, examples, function |
-| `Session` | `call`, `dry_run`, `confirm`, `token`, `command` (a command for a hint), `output` |
+| `Entry` | One command: words, help, `clap` arguments, examples, function; `reads`, `changes` or `removes`; `needs_token`; `output` |
+| `ApiCall` | One call: method, path, body, and `repeatable` |
+| `Session` | `call`, `dry_run`, `confirm`, `token`, `require_token`, `command` (a command for a hint), `output` |
 | `Output` | `print` for the data of the server, `value` for your own data, `note`, `error` |
 | `View`, `Layout`, `Table` | The text for people |
 | `CliError`, `Exit` | An error and its exit code |
 | `plain` | The plain text functions, for text that you print in another way |
-| `Machine`, `TokenStore` | The computer: real, or the `Fake` of the testkit |
+| `shell_word` | A value as one word of a command that a person can copy |
+| `Machine` | The computer: real, or the `Fake` of the testkit |
 
 The server must answer with the envelope of [`agent-surface`](../agent-surface/README.md):
 `{"success":true,"data":…}` or `{"success":false,"error":{"code","message"}}`. Each call has
@@ -156,13 +183,16 @@ the header `X-Agent-Surface: cli`.
 - **Print only through `Output`.** A `println!` of a text from the server has none of the
   guarantees above.
 - **Put a text of other people through `plain::line`** before you give it to
-  `Output::value` or write it into a hint. `Output::print` does it for you.
+  `Output::value` or write it into a hint. `Output::print` does it for you. In a note, use
+  `plain::short`, which also cuts a long text.
 - **Give a dangerous command a `--yes` flag and call `Session::confirm`.** The crate does
-  not know which command is dangerous.
+  not know which command is dangerous. Call `Session::require_token` before the question.
+- **Set `repeatable` only for a call that can run two times with no harm.** The hint after a
+  lost answer comes from it.
 - **Choose a token prefix that is not a normal word.** The crate finds a token in an error
   by its prefix.
 - **Give `token_route` if the server has one.** Without it, `login` saves a token that
-  nobody checked, and `status` says "not checked".
+  nobody checked, `status` says "not checked", and `doctor` says "unknown" (`"ok": null`).
 - **Run `testkit::check` in a test.** Two arguments with one name stop a debug build, and in
   a release build they give a wrong result.
 - **Do not call `Program::run` inside an async runtime.** The HTTP client blocks.
@@ -182,7 +212,10 @@ the header `X-Agent-Surface: cli`.
    hosts in `NO_PROXY`. It sees the name of the server and not the content.
 6. **Certificates of the operating system are not used.** The crate has the list of Mozilla
    (`webpki-roots`), so a company proxy with its own certificate does not work.
-7. **The data of a command can hold a token.** When a route of your product gives a new
+7. **Some signs lose a part.** A flag of a region (such as Scotland) uses invisible characters
+   and becomes a black flag. The joiner U+200C of Persian and the variants of some Japanese
+   letters are removed too. `--json` has them all.
+8. **The data of a command can hold a token.** When a route of your product gives a new
    token, `Output::print` shows it, because that is the answer.
 
 ## Build and test

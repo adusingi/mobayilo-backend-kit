@@ -1,6 +1,7 @@
 //! One command: its words, its help, its arguments and its function.
 
 use clap::{Arg, ArgMatches, Command};
+use serde_json::Value;
 
 use crate::error::CliError;
 use crate::session::Session;
@@ -18,6 +19,15 @@ pub(crate) enum Action {
     Complete,
 }
 
+/// What an agent must know before it runs a command. `None`: nobody said it.
+#[derive(Default)]
+pub(crate) struct Facts {
+    pub changes: Option<bool>,
+    pub removes: Option<bool>,
+    pub needs_token: Option<bool>,
+    pub output: Option<Value>,
+}
+
 /// One command of a [`Program`](crate::Program).
 pub struct Entry {
     words: Vec<String>,
@@ -25,6 +35,7 @@ pub struct Entry {
     details: String,
     args: Vec<Arg>,
     examples: Vec<String>,
+    facts: Facts,
     action: Action,
 }
 
@@ -47,6 +58,7 @@ impl Entry {
             details: String::new(),
             args: Vec::new(),
             examples: Vec::new(),
+            facts: Facts::default(),
             action,
         }
     }
@@ -75,6 +87,45 @@ impl Entry {
         self
     }
 
+    /// The command only reads: it changes nothing, on the server and on this
+    /// computer.
+    #[must_use]
+    pub const fn reads(self) -> Self {
+        self.effects(false, false)
+    }
+
+    /// The command changes something, and removes or overwrites nothing.
+    #[must_use]
+    pub const fn changes(self) -> Self {
+        self.effects(true, false)
+    }
+
+    /// The command can remove or overwrite something.
+    #[must_use]
+    pub const fn removes(self) -> Self {
+        self.effects(true, true)
+    }
+
+    const fn effects(mut self, changes: bool, removes: bool) -> Self {
+        self.facts.changes = Some(changes);
+        self.facts.removes = Some(removes);
+        self
+    }
+
+    /// The command works only with a token, or also without one.
+    #[must_use]
+    pub const fn needs_token(mut self, needs_token: bool) -> Self {
+        self.facts.needs_token = Some(needs_token);
+        self
+    }
+
+    /// The JSON Schema of the data that the command prints with `--json`.
+    #[must_use]
+    pub fn output(mut self, schema: Value) -> Self {
+        self.facts.output = Some(schema);
+        self
+    }
+
     /// The words of the command.
     #[must_use]
     pub fn words(&self) -> &[String] {
@@ -85,6 +136,10 @@ impl Entry {
     #[must_use]
     pub fn examples(&self) -> &[String] {
         &self.examples
+    }
+
+    pub(crate) const fn facts(&self) -> &Facts {
+        &self.facts
     }
 
     pub(crate) fn about(&self) -> &str {

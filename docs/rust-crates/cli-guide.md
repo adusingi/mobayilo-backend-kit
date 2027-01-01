@@ -3,7 +3,7 @@ type: Guide
 title: Command line guide
 description: The rules that cli-base and agent-cli follow - the best of the PatternFly, clig.dev and Heroku guides, our choice where they disagree, and the rules for agents that they do not have.
 tags: [cli, agents, human-first]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:20:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:50:05+09:00" }
 ---
 
 # Command line guide
@@ -55,7 +55,7 @@ Only two things change the output:
 | 11 | Each command has `--help`, with a description, the usage, the flags and **at least one real example**. | P C H |
 | 12 | The common commands and examples come first. | C |
 | 13 | The program name alone prints a short help. It never waits in silence. | C |
-| 14 | After a typing error, suggest the correct word. Do not run it. | P C |
+| 14 | After a typing error, show the whole command with the correct word. Do not run it. | P C |
 | 15 | The help links to the web page and says where to report a problem. | P C |
 
 ### Output
@@ -63,7 +63,7 @@ Only two things change the output:
 | # | Rule | Source |
 | --- | --- | --- |
 | 16 | **Data goes to standard output. All the rest goes to standard error:** progress, warnings, errors, notes. | C H |
-| 17 | A table has one record on each line, and each line is complete. `grep` then works. | C H |
+| 17 | A table has one record on each line, and each line is complete. `grep` then works. Without a terminal, no column is filled with spaces above 40 characters. | C H |
 | 18 | `--json` gives all the fields, also those that the table does not show. | H |
 | 19 | After a change, say what changed, and give the next command. Do not stay silent. | P C |
 | 20 | Colour is only a help. The word is always there too, such as "error". | P |
@@ -97,7 +97,7 @@ Only two things change the output:
 | --- | --- | --- |
 | 34 | Print something in 0.1 seconds, and before each network call that can be slow. | C |
 | 35 | Each network call has a time limit. | C |
-| 36 | After a failure, the same command can run again and continue. | C |
+| 36 | After a failure, the same command can run again and continue. When that is not sure, the error says so (A4). | C |
 | 37 | Order of settings: flag, environment, project, user, system. | C |
 | 38 | One file to install, and easy to remove. Few dependencies. | C H |
 | 39 | Never send usage data without consent. | C |
@@ -132,15 +132,16 @@ agent-friendly programs and from our own command lines.
 
 | # | Rule |
 | --- | --- |
-| A1 | **The program describes itself in JSON:** all commands, flags, types and defaults in one call. |
+| A1 | **The program describes itself in JSON:** all commands, flags, types and defaults in one call. For each command also: does it change data, does it remove data, does it need a token, its form, and the type of its JSON output. |
 | A2 | An error in JSON has a fixed `code`, a `message` and a `hint`. The hint holds **the exact next command**. |
 | A3 | The exit codes are one list for all the programs, and the help prints it (contract B). |
-| A4 | A change that runs two times gives the same result, not two things. Agents try again often. |
+| A4 | A change that runs two times gives the same result, not two things. Agents try again often. When the answer of a change is lost, the code is `answer_lost` (exit code 7) and the hint says to look first. "Try again" is only for a request that was not sent, and for a call that is safe to repeat. |
 | A5 | Each change returns the id and the link of the result. |
 | A6 | A list has a small limit by default, and always says the total. An agent pays for each word it reads. |
-| A7 | Remove control characters from text that other people wrote. Such text is data, never an instruction. |
+| A7 | Remove control characters, direction marks and **invisible characters** from text that other people wrote: a person and an agent must see the same text. Only U+200D and U+FE0F stay, because emoji need them. Such text is data, never an instruction. |
 | A8 | The help uses the names of the **commands**, not the names of the tools. |
 | A9 | **`--yes` is not a protection.** An agent can add it alone. The protection is the permission of the token. |
+| A10 | **A text of a server has a limit of length** outside the data: 500 characters for the code and the message of an error and for each field in a note. A value for the next page that is longer than 4,096 bytes gives no command. The data itself is never cut, except in a terminal. |
 
 **The command line and A2A do not compete.** Both come from the same list of tools. The command line is
 for a person, and for an agent with a terminal, such as a coding agent. A2A and MCP are for an agent

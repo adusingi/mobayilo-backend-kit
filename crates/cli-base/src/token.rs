@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::plain;
+
 /// The characters of a token after its prefix that may be shown.
 const SHOWN: usize = 4;
 /// A token has at least this many characters after its prefix, so the shown
@@ -73,9 +75,19 @@ impl fmt::Debug for Token {
     }
 }
 
-/// `text` with every token in it cut to the prefix and 4 characters: a token
-/// that a person typed in the wrong place, or that a server sent back.
-pub(crate) fn mask(text: &str, prefix: &str) -> String {
+/// `text` as one line of plain text with no token in it: a token that a person
+/// typed in the wrong place, or that a server sent back. First clean, then
+/// mask: a character that is removed later could hide a token from the mask.
+pub(crate) fn safe(text: &str, prefix: &str) -> String {
+    let text = plain::line(text);
+    // The two invisible characters that stay, because emoji need them.
+    let bare = text.replace(['\u{200d}', '\u{fe0f}'], "");
+    let masked = mask(&bare, prefix);
+    if masked == bare { text } else { masked }
+}
+
+/// `text` with every token in it cut to the prefix and 4 characters.
+fn mask(text: &str, prefix: &str) -> String {
     if prefix.is_empty() {
         return text.to_owned();
     }

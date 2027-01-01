@@ -28,7 +28,7 @@ None.
 - [module `cli-base::output`](../output.md) · approximate · `use` line · [`crates/cli-base/src/builtin/completion.rs:10`](../../../../../crates/cli-base/src/builtin/completion.rs#L10)
 - [module `cli-base::program`](../program.md) · approximate · `use` line · [`crates/cli-base/src/builtin/completion.rs:11`](../../../../../crates/cli-base/src/builtin/completion.rs#L11)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Used by
 

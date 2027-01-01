@@ -31,9 +31,11 @@ mod mistakes;
 mod names;
 mod prepared;
 mod request;
+mod scan;
 mod schema;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+mod value;
 mod view;
 
 use agent_surface::Registry;

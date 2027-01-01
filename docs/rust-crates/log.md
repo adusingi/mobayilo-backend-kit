@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- The findings of review 31 of the command line side are corrected, with S2 of the server side: C1 to C18. C19, a second name for a command, waits until a product needs it. A lost answer never leads to a second change, a tool that a command cannot call completely has no command, and `commands --json` says what each command changes. Each correction of code has a test that fails without it. Open: no second review.
 - The findings of review 31 of the server side are corrected, except S2, which comes with the command line side. A refused caller costs no body, one function of `worker-host` does the permission step, and the small README blocks compile. Each correction of code has a test that fails without it. Open: no second review, and nothing ran on a deployed Worker.
 - Review 31 of the command line side (tickets 26 and 27, with `client_request`) by a fresh agent: no Critical or High, 5 Medium, 9 Low, 5 Notes. Nothing is corrected yet. The simplest correction of S2 of the server side would break `agent-cli` (C15). Ticket 31 stays open.
 - Review 31 of the server side (tickets 28, 29, 30 and the changes of `agent-surface`) by a fresh agent: no Critical or High, 2 Medium, 9 Low, 4 Notes. Nothing is corrected yet. Ticket 31 stays open.

@@ -67,12 +67,12 @@ fn an_error_of_use_has_the_next_command() {
         (
             "files rename 1 --titel x",
             "Unexpected argument '--titel' found",
-            "Did you mean: files rename --title",
+            "Did you mean: files rename 1 --title x",
         ),
         (
             "files completion fihs",
             "Invalid value 'fihs' for '<shell>'",
-            "Did you mean: fish",
+            "Did you mean: files completion fish",
         ),
         (
             "files list more",
@@ -96,10 +96,14 @@ fn an_error_of_use_has_the_next_command() {
         let result = run(&Fake::new(), SERVER, &format!("{line} --json"));
         assert_eq!((result.exit, result.stdout.as_str()), (2, ""));
         let error = &json(&result.stderr)["error"];
-        assert_eq!(
-            (&error["code"], &error["hint"]),
-            (&"usage_error".into(), &hint.into())
-        );
+        assert_eq!(error["code"], "usage_error");
+        // The command is the one of the person, so it keeps the flag.
+        let more = if hint.starts_with("Did") {
+            " --json"
+        } else {
+            ""
+        };
+        assert_eq!(error["hint"], format!("{hint}{more}"));
     }
 }
 
@@ -173,7 +177,10 @@ fn a_refused_token_is_exit_3_in_status_and_doctor() {
         let result = run(&fake, &server.address, &format!("files {command}"));
         assert_eq!(result.exit, 3, "{result:?}");
         assert!(result.stdout.contains("refused") || command == "doctor");
-        assert!(result.stderr.ends_with("then run: files login\n"));
+        assert!(
+            result.stderr.ends_with("then run: files login\n"),
+            "{result:?}"
+        );
     }
 }
 
@@ -239,6 +246,22 @@ fn commands_describes_the_whole_program() {
         (&"--title".into(), &true.into())
     );
     assert_eq!(args[2]["type"], "switch");
+    let form = "files rename <id:string> --title <string> [--dry-run]";
+    assert_eq!(commands[1]["form"], form);
+    for (name, changes, removes, token) in [
+        ("list", false, false, false),
+        ("rename", true, false, true),
+        ("sites delete", true, true, true),
+        ("login", true, false, false),
+        ("logout", true, true, false),
+        ("doctor", false, false, false),
+    ] {
+        let one = commands.iter().find(|c| c["command"] == name).unwrap();
+        assert_eq!(one["changes"], changes, "{name}");
+        assert_eq!(one["removes"], removes, "{name}");
+        assert_eq!(one["needs_token"], token, "{name}");
+        assert!(one["output"].is_object(), "{name}");
+    }
     assert_eq!(args.as_array().unwrap().len(), 3, "{args}");
     assert!(
         commands

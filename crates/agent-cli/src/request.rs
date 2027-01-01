@@ -13,6 +13,7 @@ pub(crate) fn request<B: ?Sized>(tool: &ToolDef<B>, input: &Value) -> Result<Api
         method: tool.rest.method.as_str(),
         target: request.target(),
         body: request.body.map(|body| body.to_string()),
+        repeatable: tool.effects.read_only || tool.effects.idempotent,
     })
 }
 

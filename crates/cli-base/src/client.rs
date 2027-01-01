@@ -1,17 +1,16 @@
-//! One HTTP call: a time limit, a size limit, no redirect, and the
-//! `success` envelope of the server read.
+//! One HTTP call: a time limit, a size limit and no redirect.
 
 use std::io::Read;
 use std::time::Instant;
 
 use reqwest::blocking::{Client as Http, ClientBuilder, Response};
-use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION, RETRY_AFTER};
+use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION, RETRY_AFTER, WWW_AUTHENTICATE};
 use reqwest::{Method, NoProxy, Proxy, Url, redirect};
-use serde::Deserialize;
 use serde_json::value::RawValue;
 
+use crate::answer::{Answer, missing_permission};
 use crate::app::App;
-use crate::error::CliError;
+use crate::error::{CliError, Exit};
 use crate::machine::{Limits, Machine};
 use crate::output::Output;
 use crate::token::Token;
@@ -28,6 +27,10 @@ pub struct ApiCall {
     pub target: String,
     /// The JSON body.
     pub body: Option<String>,
+    /// The same call can run two times with no harm: it only reads, or the
+    /// second one changes nothing more. Only then does a hint say "try again"
+    /// after an answer that was lost.
+    pub repeatable: bool,
 }
 
 impl ApiCall {
@@ -37,27 +40,9 @@ impl ApiCall {
             method: "GET",
             target: target.into(),
             body: None,
+            repeatable: true,
         }
     }
-}
-
-/// The success envelope. `data` is not an `Option`: `null` is data too.
-#[derive(Deserialize)]
-struct Success {
-    success: bool,
-    data: Box<RawValue>,
-}
-
-/// The error envelope.
-#[derive(Deserialize)]
-struct Failure {
-    error: Refusal,
-}
-
-#[derive(Deserialize)]
-struct Refusal {
-    code: String,
-    message: String,
 }
 
 /// The client for one server.
@@ -65,6 +50,8 @@ pub(crate) struct Client {
     http: Http,
     server: String,
     limits: Limits,
+    /// The command that lists all commands.
+    commands: String,
 }
 
 impl Client {
@@ -83,6 +70,7 @@ impl Client {
             http,
             server: server.to_owned(),
             limits,
+            commands: format!("{} commands", app.name),
         })
     }
 
@@ -112,7 +100,7 @@ impl Client {
         let started = Instant::now();
         let result = self
             .send(call, url, token)
-            .and_then(|response| self.read(response, started));
+            .and_then(|response| self.read(call, response, started));
         drop(working);
         let time = started.elapsed().as_millis();
         let auth = token.map_or_else(|| "no token".to_owned(), |t| format!("token {t}"));
@@ -131,7 +119,13 @@ impl Client {
         if let Some(location) = &answer.location {
             output.debug(&format!("redirect to {location}, not followed"));
         }
-        answer.data(&self.server)
+        answer.data(&self.server).map_err(|e| {
+            if answer.can_be_done() && !call.repeatable {
+                self.unsure(e)
+            } else {
+                e
+            }
+        })
     }
 
     fn send(&self, call: &ApiCall, url: Url, token: Option<&Token>) -> Result<Response, CliError> {
@@ -151,12 +145,24 @@ impl Client {
                 .header(CONTENT_TYPE, "application/json")
                 .body(body.clone());
         }
-        request.send().map_err(|e| self.unreachable(&reason(&e)))
+        request.send().map_err(|e| {
+            // With no connection, the server got nothing.
+            if e.is_connect() {
+                self.unreachable(&reason(&e))
+            } else {
+                self.lost(call, &reason(&e))
+            }
+        })
     }
 
     /// Reads the answer. The client gives each read its own time, so a server
     /// that sends one byte at a time needs the check of the whole time here.
-    fn read(&self, mut response: Response, started: Instant) -> Result<Answer, CliError> {
+    fn read(
+        &self,
+        call: &ApiCall,
+        mut response: Response,
+        started: Instant,
+    ) -> Result<Answer, CliError> {
         let header = |name| {
             let value = response.headers().get(name)?;
             Some(value.to_str().ok()?.to_owned())
@@ -165,13 +171,14 @@ impl Client {
             status: response.status().as_u16(),
             retry_after: header(RETRY_AFTER).and_then(|v| v.parse().ok()),
             location: header(LOCATION),
+            permission: header(WWW_AUTHENTICATE).and_then(|v| missing_permission(&v)),
             body: Vec::new(),
         };
         let mut part = [0; 16 * 1024];
         loop {
             let size = response
                 .read(&mut part)
-                .map_err(|e| self.unreachable(&format!("the answer stopped: {e}")))?;
+                .map_err(|e| self.lost(call, &format!("the answer stopped: {e}")))?;
             if size == 0 {
                 return Ok(answer);
             }
@@ -184,10 +191,15 @@ impl Client {
                 ));
                 error.code = "answer_too_large".to_owned();
                 error.status = Some(answer.status);
-                return Err(error.hint("Ask for less, for example with a limit or a filter"));
+                let error = error.hint("Ask for less, for example with a limit or a filter");
+                return Err(if answer.can_be_done() && !call.repeatable {
+                    self.unsure(error)
+                } else {
+                    error
+                });
             }
             if started.elapsed() > self.limits.total {
-                return Err(self.unreachable("the answer took too long"));
+                return Err(self.lost(call, "the answer took too long"));
             }
         }
     }
@@ -196,48 +208,24 @@ impl Client {
         CliError::network(format!("Cannot reach {}: {reason}", self.server))
             .hint("Check the connection and the address of the server, then try again")
     }
-}
 
-/// An answer, before the envelope is read.
-struct Answer {
-    status: u16,
-    retry_after: Option<u64>,
-    location: Option<String>,
-    body: Vec<u8>,
-}
+    /// The request went out and no whole answer came back. A change can be
+    /// done, so it has an error of its own: `answer_lost`.
+    fn lost(&self, call: &ApiCall, reason: &str) -> CliError {
+        if call.repeatable {
+            return self.unreachable(reason);
+        }
+        let message = format!("The answer of {} was lost: {reason}", self.server);
+        self.unsure(CliError::new(Exit::Network, "answer_lost", message))
+    }
 
-impl Answer {
-    fn data(&self, server: &str) -> Result<Box<RawValue>, CliError> {
-        let good = (200..300).contains(&self.status);
-        if good
-            && let Ok(envelope) = serde_json::from_slice::<Success>(&self.body)
-            && envelope.success
-        {
-            return Ok(envelope.data);
-        }
-        if !good && let Ok(Failure { error }) = serde_json::from_slice(&self.body) {
-            let refusal = CliError::from_status(self.status, error.code, error.message);
-            return Err(match (self.status, self.retry_after) {
-                (429, Some(1)) => refusal.hint("Wait 1 second, then try again"),
-                (429, Some(seconds)) => {
-                    refusal.hint(format!("Wait {seconds} seconds, then try again"))
-                }
-                (429, None) => refusal.hint("Wait a minute, then try again"),
-                (408 | 500.., _) => refusal.hint("The server failed. Try again later"),
-                _ => refusal,
-            });
-        }
-        // A page of a proxy or of another site: a problem of the server for
-        // every status, so the exit code is 7 and not 4 or 5.
-        let what = if (300..400).contains(&self.status) {
-            "a redirect, which is not followed"
-        } else {
-            "not an answer of this API"
-        };
-        let mut error = CliError::network(format!("{server} sent status {}: {what}", self.status));
-        error.code = "unexpected_answer".to_owned();
-        error.status = Some(self.status);
-        Err(error.hint("Check the address of the server"))
+    /// `error` with a hint that does not say "try again".
+    fn unsure(&self, error: CliError) -> CliError {
+        error.hint(format!(
+            "The change may have happened. Look if it is there before you run this command \
+             again. All commands: {}",
+            self.commands
+        ))
     }
 }
 

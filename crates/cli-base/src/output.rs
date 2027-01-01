@@ -86,7 +86,9 @@ impl Output {
     ///
     /// # Errors
     /// `output_error` when the output cannot be written, for example on a
-    /// full disk. A closed pipe is not an error.
+    /// full disk. A closed pipe is not an error. `unreadable_answer` when the
+    /// data has a number or a depth that only `--json` can print. Both are
+    /// exit 1: the call itself was good.
     pub fn print(
         &self,
         raw: &RawValue,
@@ -96,7 +98,11 @@ impl Output {
             return self.data(&plain::json(raw.get()));
         }
         let value: Value = serde_json::from_str(raw.get()).map_err(|e| {
-            CliError::network(format!("The answer of the server cannot be read: {e}"))
+            let message = format!("The call is done, but its answer cannot be shown: {e}");
+            CliError::local("unreadable_answer", message).hint(
+                "If this command changes something, do not run it again. If it only reads, add \
+                 --json",
+            )
         })?;
         let layout = Layout {
             width: self.machine.stdout.width,
@@ -132,9 +138,10 @@ impl Output {
     }
 
     /// Prints an error on standard error: two lines, the hint last, or one
-    /// line of JSON with `--json`. A token in it is masked.
+    /// line of JSON with `--json`. Its texts are plain in both forms, a long
+    /// one is cut, and a token in them is masked.
     pub fn error(&self, error: &CliError) {
-        let error = error.clone().masked(self.prefix);
+        let error = error.clone().safe(self.prefix);
         if self.style.json {
             self.message(&plain::json(&json!({ "error": error }).to_string()));
             return;
@@ -144,9 +151,9 @@ impl Output {
         } else {
             "error:"
         };
-        self.message(&format!("{word} {}", plain::line(&error.to_string())));
+        self.message(&format!("{word} {}", error));
         if let Some(hint) = &error.hint {
-            self.message(&plain::line(hint));
+            self.message(hint);
         }
     }
 
@@ -155,7 +162,7 @@ impl Output {
         if !self.style.debug {
             return;
         }
-        let text = token::mask(&plain::line(text), self.prefix);
+        let text = token::safe(text, self.prefix);
         if self.style.json {
             self.message(&plain::json(&json!({ "debug": text }).to_string()));
         } else {

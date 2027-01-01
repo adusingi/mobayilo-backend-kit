@@ -89,7 +89,11 @@ fn a_clash_of_words_is_found() {
     );
     mistake(&[tool("get_note").words("")], "get_note: `` is not a word");
     // A command by hand with the same words is found by the check of cli-base.
-    let hand = Entry::new("get-note", "Get it", |_, _| Ok(())).example("files get-note");
+    let hand = Entry::new("get-note", "Get it", |_, _| Ok(()))
+        .reads()
+        .needs_token(false)
+        .output(serde_json::json!({}))
+        .example("files get-note");
     let problems = check(&notes(SERVER, &[]).command(hand), &REGISTRY, &[]).unwrap_err();
     assert!(
         problems.contains("two commands have these words"),

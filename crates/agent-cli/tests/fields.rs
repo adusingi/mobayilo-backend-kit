@@ -132,6 +132,26 @@ fn a_default_is_shown_and_not_sent() {
     assert_eq!(arg("--weight")["type"], "number");
     assert_eq!(arg("--tags")["repeats"], true);
     assert_eq!(arg("--tags")["required"], true);
+    assert_eq!(arg("--tags")["instead"], json!(["--clear-tags"]));
+    assert_eq!(arg("--more")["type"], "json");
+    for (name, form) in [
+        ("--pinned", "--pinned[=true|false]"),
+        ("--level", "--level <low|high>"),
+        ("--tags", "--tags <string> [--tags <string>]..."),
+        ("--more", "--more <json>"),
+    ] {
+        assert_eq!(arg(name)["form"], form);
+    }
+    let form = write["form"].as_str().unwrap();
+    let start = "files write-note --title <string> (--tags <string> [--tags <string>]... | \
+                 --clear-tags) [--level <low|high>] ";
+    assert!(form.starts_with(start), "{form}");
+    assert!(form.ends_with(" [--dry-run]"), "{form}");
+    assert_eq!(write["needs_token"], true);
+    assert_eq!(write["changes"], true);
+    assert_eq!(write["output"]["properties"]["title"]["type"], "string");
+    let list = commands.iter().find(|c| c["command"] == "list-notes");
+    assert_eq!(list.unwrap()["changes"], false);
 
     // The default of the server can change, so it is not in the request.
     run(&Fake::new(), &program, "files list-notes");

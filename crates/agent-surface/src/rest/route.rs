@@ -70,7 +70,13 @@ fn match_path(
     Some(values)
 }
 
-fn insert(input: &mut Map<String, Value>, param: &Param, raw: &str) -> Result<(), ToolError> {
+/// Puts the text `raw` of `param` in `input`, as the field and the type that
+/// the tool gets.
+pub(super) fn insert(
+    input: &mut Map<String, Value>,
+    param: &Param,
+    raw: &str,
+) -> Result<(), ToolError> {
     let (key, value) = match param.kind {
         ParamKind::Text => (param.name, Value::String(raw.to_owned())),
         ParamKind::Integer => {

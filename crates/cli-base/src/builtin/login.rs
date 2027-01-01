@@ -16,7 +16,7 @@ pub(super) fn login(app: &App) -> Entry {
     Entry::new("login", "Save a token in the keychain", run_login)
         .details(format!(
             "Make the token at {}{}. The command asks for it and does not show it, or reads it \
-             from the standard input with --with-token. A token is never a flag: other programs \
+             from the standard input with --with-token (in a terminal it asks). A token is never a flag: other programs \
              can see flags, and the shell keeps them.\n\n\
              The keychain keeps one token for each server.",
             app.server.trim_end_matches('/'),
@@ -28,6 +28,14 @@ pub(super) fn login(app: &App) -> Entry {
                 .action(ArgAction::SetTrue)
                 .help("Read the token from the standard input"),
         )
+        .changes()
+        .needs_token(false)
+        .output(json!({ "type": "object", "properties": {
+            "server": { "type": "string" },
+            "saved": { "type": "boolean" },
+            "token": { "type": "string" },
+            "info": {},
+        } }))
         .example(format!("{name} login"))
         .example(format!("{name} login --with-token < token.txt"))
 }
@@ -44,12 +52,20 @@ pub(super) fn logout(app: &App) -> Entry {
         app.server.trim_end_matches('/'),
         app.token_page
     ))
+    .removes()
+    .needs_token(false)
+    .output(json!({ "type": "object", "properties": {
+        "server": { "type": "string" },
+        "removed": { "type": "boolean" },
+    } }))
     .example(format!("{} logout", app.name))
 }
 
 fn run_login(session: &Session, matches: &ArgMatches) -> Result<(), CliError> {
     let app = session.app();
-    let text = if matches.get_flag("with-token") {
+    // A terminal would show the token and wait with no word, so there the
+    // question comes also with the flag.
+    let text = if matches.get_flag("with-token") && !session.machine().stdin_terminal {
         session.machine().read_line()?
     } else {
         ask(session)?

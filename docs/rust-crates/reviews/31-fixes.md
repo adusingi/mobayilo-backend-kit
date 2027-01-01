@@ -1,8 +1,8 @@
 ---
 type: Review
 title: "Fixes of review 31 (0.7.0)"
-description: What was corrected for each finding of review 31 before 0.7.0 — the server side, with the commit and the test that fails without the correction; the command line side follows in the same file.
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:17:00+09:00" }
+description: What was corrected for each finding of review 31 before 0.7.0 — the server side and the command line side — with the commit, the test that fails without the correction, and what stays open.
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:03:37+09:00" }
 ---
 
 # Fixes of review 31
@@ -10,7 +10,7 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:17:00+09:00" 
 ## Server side
 
 The findings are in [review 31, server side](31-server.md). The CTO session decided each correction.
-S2 is not in this table: it is corrected with the command line side. Every other finding was checked
+S2 is in the table of the command line side. Every other finding was checked
 in the code first, and each one was right. Each correction of code was undone one time, alone, in a
 copy of the repository: a test failed for 16 of 16, and none was a compile error.
 
@@ -51,4 +51,52 @@ and waits:
   deployed Worker.
 - `/mcp` and `/a2a` give a refused caller no message id when the host is `worker-host`. The official MCP
   and A2A client programs did not run against this.
+- No other agent has reviewed these corrections.
+
+## Command line side
+
+The findings are in [review 31, command line side](31-command-line.md), and S2 is in the server side. The
+CTO session decided each correction. Every finding was checked in the code first, and each one was right.
+Each correction of code was undone one time, alone, in a copy of the repository: a test failed for 64
+of 64, and none was a compile error. In the first run one of them had no test (`removes` for a dangerous
+tool); it has one now. A second mask in the hint of a typing error did nothing and was removed.
+
+| Finding | Correction | Commit | Test that fails without it |
+| --- | --- | --- | --- |
+| C1 — emoji stop a list | The cut counts the selector that makes a character wider, and the spaces can no longer go below zero. | `a88b2b5` | `a_cut_text_is_never_wider_than_its_column`, `a_title_with_emoji_does_not_stop_a_list` |
+| C2 — a change is sent again | `answer_lost` (exit 7) when the request went out and no good answer came back. The hint says that the change may have happened, and to look first. "Try again" is only for a request that was not sent and for a call that is `repeatable`; `agent-cli` sets it from `read_only` and `idempotent`. A 408, a 5xx, a page that is no answer of the API and an answer that is too large keep their code and get the same hint. | `77a238f` | the tests of `cli-base/tests/lost.rs`, `only_a_change_that_can_repeat_gets_try_again` |
+| C3 — one long text fills each row | Without a terminal a column is not filled above 40 columns. The text is not cut. | `a88b2b5` | `a_long_cell_does_not_make_the_other_rows_long` |
+| C4 — a command for a part of a tool | No command, and `testkit::check` names the tool and the reason: a choice between forms, fields with any name, or a field that no flag gives. Two more cases of the same kind: a required field that can be `null` has a `--clear-` flag, and a list with `null` in it is JSON text. | `2d0fe97` | `a_tool_that_a_command_cannot_call_completely_has_no_command`, `a_required_field_that_can_be_null_can_get_null` |
+| C5 — the wrong repair | The hint names the variable when the token comes from there, else `login`. For `insufficient_scope` it shows the name of the permission, as clean and short text, and does not say that the token is bad. `status` says "no permission" and not "refused". | `77a238f` | the tests of `cli-base/tests/repair.rs` |
+| C6 — `login --with-token` waits in silence | In a terminal it asks the hidden question. | `f421c00` | `login_never_waits_for_a_token_that_the_terminal_shows` |
+| C7 — a token passes the mask | One function, `token::safe`, cleans first and then masks. The client, the output, `--debug` and the description of a token use it. With `--json` the text of an error is the clean text. | `a88b2b5` | `a_token_with_invisible_characters_in_it_is_hidden` |
+| C8 — a password is shown | An address with an `@` is not repeated. | `a88b2b5` | `a_password_in_the_address_of_the_server_is_not_repeated` |
+| C9 — "Did you mean" does not run | The whole command with one word corrected, each value as one shell word. The parser must agree with the correction, so the same word as the value of another flag stays. A token is masked. With a password, or a value that a shell line cannot hold, the short form stays. | `e42232b` | `the_hint_is_the_whole_command`, `a_secret_in_the_command_is_not_repeated` |
+| C10 — a number changes | A cursor must be a text or a whole number that was kept. JSON text with a number that would change, or with one name two times in an object, is an error. A view that fails is `unreadable_answer` (exit 1), and says that the call is done. | `2d0fe97` | `a_cursor_is_never_changed_and_never_very_long`, `json_text_arrives_as_it_was_written`, `a_view_that_fails_does_not_say_that_the_call_failed` |
+| C11 — the time grows with the square | The order of the keys is read one time. `names::place` is gone. | `2d0fe97` | `the_time_does_not_grow_with_the_square_of_the_fields` |
+| C12 — length and invisible characters | Every character that Unicode calls "default ignorable" is removed, except U+200D and U+FE0F; in JSON data they are `\uXXXX`. Code and message of an error, and each field in a note: 500 characters. A value for the next page: 4,096 bytes. All is in the guide (A7, A10). | `a88b2b5`, `2d0fe97` | `every_character_that_a_person_cannot_see_is_removed`, `a_long_message_of_the_server_is_cut`, `a_note_does_not_repeat_a_long_text`, `a_cursor_is_never_changed_and_never_very_long` |
+| C13 — `commands --json` leaves things out | For each command: `changes`, `removes`, `needs_token`, `form` and `output` (a JSON Schema). For each argument: `form`, the type `json`, and `instead`. `testkit::check` wants them from every command. | `e68c429` | `commands_describes_the_whole_program`, `a_default_is_shown_and_not_sent`, `a_command_says_what_an_agent_must_know`, `the_description_says_what_a_tool_does_to_the_data` |
+| C14 — ten guards without a test | `Fake` sets each of the three terminals alone. Each of the ten guards has a test, and the shell test also runs zsh. | `f421c00`, `e42232b`, `2d0fe97` | `cli-base/tests/terminal.rs`, `a_host_in_no_proxy_is_called_directly`, `the_limits_of_a_call`, `a_shell_reads_the_same_text_back`, `a_cursor_is_never_changed_and_never_very_long`, `a_question_comes_after_the_check_of_the_token` |
+| S2 and C15 — another record | `client_request` refuses `id` and `slug` together, a path or query value that the router would read as another one, and a field that a tool without a body does not have. In `agent-cli`, digits are the number `id` and all else is `slug`. `007` is an error that names the record 7. | `d92e14e` | `an_input_that_the_router_reads_as_another_one_is_refused`, `digits_are_an_id_and_all_else_is_a_slug` |
+| C16 — the question comes first | `Session::require_token` before the question. | `e68c429` | `a_question_comes_after_the_check_of_the_token` |
+| C17 — `doctor` says "ok" | "unknown", and `null` with `--json`, for a token that nobody checked and for the whole. The exit code stays 0. | `f421c00` | `doctor_does_not_say_ok_for_a_token_that_nobody_checked` |
+| C18 — a value with a dash | The hint is the command with `=`. It also helps for `--on false`. | `e42232b` | `a_value_that_needs_an_equals_sign_gets_it` |
+| C19 — no second name for a command | No change. It waits until a product needs it. It can come later without a break, because it only adds a name. | — | — |
+| "Simpler" | `TokenStore`, `CliError::from_status` and `plain::lines` are private. The other two points are C7 and C11. | `a88b2b5` | — (the compiler) |
+
+The documents (guide, READMEs, changelogs) are in `ee55a46`.
+
+### What the corrections cost
+
+- Invisible characters also have a good use. The flag of a region becomes a black flag, and U+200C of Persian
+  and the variants of some Japanese letters go away in the text for people. The JSON data keeps them.
+- With `client_request`, a program that gives the id as a text (`{"id":"7"}`) now gets an error.
+- A command by hand must say more: `repeatable` for its call, and what it changes, needs and prints.
+
+### What stays open on the command line side
+
+- C19, until a product needs it.
+- A tool whose input is one of several forms has no command. A flag for the whole input as JSON can come later.
+- The real keychain, fish, PowerShell, Windows, Linux and a real HTTPS server were not run.
+- After a lost answer the hint names the list of all commands, not the one command that shows the record.
 - No other agent has reviewed these corrections.

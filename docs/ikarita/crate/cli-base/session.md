@@ -27,16 +27,17 @@ None.
 - [module `cli-base::error`](error.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:10`](../../../../crates/cli-base/src/session.rs#L10)
 - [module `cli-base::machine`](machine.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:11`](../../../../crates/cli-base/src/session.rs#L11)
 - [module `cli-base::output`](output.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:12`](../../../../crates/cli-base/src/session.rs#L12)
-- [module `cli-base::plain`](plain.md) · approximate · path in the code · [`crates/cli-base/src/session.rs:247`](../../../../crates/cli-base/src/session.rs#L247)
+- [module `cli-base::plain`](plain.md) · approximate · path in the code · [`crates/cli-base/src/session.rs:170`](../../../../crates/cli-base/src/session.rs#L170)
 - [module `cli-base::server`](server.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:13`](../../../../crates/cli-base/src/session.rs#L13)
 - [module `cli-base::token`](token.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/session.rs:14`](../../../../crates/cli-base/src/session.rs#L14)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Used by
 
 - [module `cli-base::builtin`](builtin.md) · approximate · 4 relations of parts inside · [`crates/cli-base/src/builtin/doctor.rs:9`](../../../../crates/cli-base/src/builtin/doctor.rs#L9)
-- [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
+- [module `cli-base::credentials`](credentials.md) · approximate · `use` line · [`crates/cli-base/src/credentials.rs:4`](../../../../crates/cli-base/src/credentials.rs#L4)
+- [module `cli-base::entry`](entry.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:7`](../../../../crates/cli-base/src/entry.rs#L7)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:15`](../../../../crates/cli-base/src/program.rs#L15)
 
 Indirect: 4 more parts, through the parts above.

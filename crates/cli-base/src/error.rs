@@ -2,7 +2,8 @@
 
 use serde::Serialize;
 
-use crate::token::mask;
+use crate::plain;
+use crate::token::safe;
 
 /// The exit code of a program. The list is the same for every program and a
 /// part of its interface.
@@ -95,6 +96,10 @@ pub struct CliError {
     /// The exit code of the program.
     #[serde(skip)]
     pub exit: Exit,
+    /// The token is good, and it does not have this permission. Empty: the
+    /// server gave no name.
+    #[serde(skip)]
+    pub(crate) permission: Option<String>,
 }
 
 impl CliError {
@@ -106,6 +111,7 @@ impl CliError {
             hint: None,
             status: None,
             exit,
+            permission: None,
         }
     }
 
@@ -125,7 +131,11 @@ impl CliError {
     }
 
     /// The refusal of a server. The exit code follows the HTTP status.
-    pub fn from_status(status: u16, code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn from_status(
+        status: u16,
+        code: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
         let mut error = Self::new(Exit::of_status(status), code, message);
         error.status = Some(status);
         error
@@ -145,12 +155,13 @@ impl CliError {
         self
     }
 
-    /// The error with every token in its texts masked.
+    /// The error with plain and short texts that hold no token. The hint is not
+    /// cut: it can be a command.
     #[must_use]
-    pub(crate) fn masked(mut self, prefix: &str) -> Self {
-        self.code = mask(&self.code, prefix);
-        self.message = mask(&self.message, prefix);
-        self.hint = self.hint.map(|hint| mask(&hint, prefix));
+    pub(crate) fn safe(mut self, prefix: &str) -> Self {
+        self.code = plain::cut(safe(&self.code, prefix));
+        self.message = plain::cut(safe(&self.message, prefix));
+        self.hint = self.hint.map(|hint| safe(&hint, prefix));
         self
     }
 }

@@ -119,6 +119,36 @@ fn each_error_has_its_code_and_its_exit_code() {
 }
 
 #[test]
+fn digits_are_an_id_and_all_else_is_a_slug() {
+    let server = Server::items();
+    let program = items(&server.address, &[]);
+    for (given, target) in [
+        ("1", "/api/v1/items/1"),
+        ("saw", "/api/v1/items/saw"),
+        ("+1", "/api/v1/items/%2B1"),
+        (
+            "99999999999999999999999",
+            "/api/v1/items/99999999999999999999999",
+        ),
+    ] {
+        run(
+            &Fake::new(),
+            &program,
+            &format!("files get-item --id {given}"),
+        );
+        assert_eq!(server.last_target(), target);
+    }
+    let sent = server.requests().len();
+    let result = run(&Fake::new(), &program, "files get-item --id 007");
+    assert_eq!(result.exit, 2);
+    assert!(
+        result.stderr.ends_with("with the id 7, give 7\n"),
+        "{result:?}"
+    );
+    assert_eq!(server.requests().len(), sent, "nothing was sent");
+}
+
+#[test]
 fn a_missing_argument_shows_an_example() {
     let program = items("https://files.example.com", &[]);
     let result = run(&Fake::new(), &program, "files rename-item --id 1");

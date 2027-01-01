@@ -3,6 +3,7 @@
 pub(crate) mod commands;
 pub(crate) mod completion;
 mod doctor;
+mod form;
 mod login;
 mod probe;
 mod status;

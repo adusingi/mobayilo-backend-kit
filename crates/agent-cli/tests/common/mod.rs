@@ -3,6 +3,7 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
 pub mod notes;
+pub mod odd;
 /// The neutral registry of `agent-surface`: the same file, not a copy.
 #[path = "../../../agent-surface/tests/common/mod.rs"]
 pub mod surface;
@@ -12,7 +13,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 
 use agent_cli::{ToolCommand, add_tools};
-use agent_surface::{Admission, Answer, Context, Registry, Request};
+use agent_surface::{Admission, Answer, Context, Registry, Request, Response};
 use cli_base::testkit::{Fake, Run, example_args};
 use cli_base::{App, Program};
 use serde_json::Value;
@@ -51,6 +52,36 @@ impl Server {
                 answer(&notes::REGISTRY, &backend, request, admission)
             }
         })
+    }
+
+    /// Every answer has this JSON text as its data.
+    pub fn raw(data: &str) -> Self {
+        let body = format!("{{\"success\":true,\"data\":{data}}}");
+        Self::new(move || {
+            move |_: &Request, _: &Admission| Answer {
+                response: Response {
+                    status: 200,
+                    headers: Vec::new(),
+                    body: body.clone().into_bytes(),
+                },
+                report: None,
+            }
+        })
+    }
+
+    /// Reads each request and closes the connection without an answer.
+    pub fn closing() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                read(&mut stream.unwrap());
+            }
+        });
+        Self {
+            address,
+            requests: Arc::default(),
+        }
     }
 
     fn new<H>(make: impl FnOnce() -> H + Send + 'static) -> Self

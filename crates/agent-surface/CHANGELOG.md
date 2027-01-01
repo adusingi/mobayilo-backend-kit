@@ -3,7 +3,7 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:17:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:50:05+09:00" }
 ---
 
 # Changelog
@@ -29,6 +29,9 @@ Added (ticket 27):
   with an input, for a client that has the registry, such as a command line. A path value
   that is empty, `.` or `..` is refused, because an HTTP client would change the route.
   A `null` in a path or query field is no value, and is not sent as the text "null".
+  An input that the router would read as another one is refused (review 31): `id` and `slug`
+  together, the slug `42`, which is the id 42 in a path, and a field that a tool without a
+  body does not have.
 
 ## 0.6.0 — 2026-12-23
 

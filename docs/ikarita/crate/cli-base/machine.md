@@ -26,18 +26,18 @@ None.
 - [module `cli-base::error`](error.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/machine.rs:8`](../../../../crates/cli-base/src/machine.rs#L8)
 - [module `cli-base::keychain`](keychain.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/machine.rs:9`](../../../../crates/cli-base/src/machine.rs#L9)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Used by
 
-- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:15`](../../../../crates/cli-base/src/client.rs#L15)
+- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:14`](../../../../crates/cli-base/src/client.rs#L14)
 - [module `cli-base::keychain`](keychain.md) · approximate · `use` line · [`crates/cli-base/src/keychain.rs:7`](../../../../crates/cli-base/src/keychain.rs#L7)
 - [module `cli-base::output`](output.md) · approximate · `use` line · [`crates/cli-base/src/output.rs:12`](../../../../crates/cli-base/src/output.rs#L12)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:13`](../../../../crates/cli-base/src/program.rs#L13)
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:11`](../../../../crates/cli-base/src/session.rs#L11)
 - [module `cli-base::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/fake.rs:12`](../../../../crates/cli-base/src/testkit/fake.rs#L12)
 
-Indirect: 6 more parts, through the parts above.
+Indirect: 7 more parts, through the parts above.
 
 ## Neighbours
 

@@ -22,17 +22,18 @@ None.
 
 ## Uses
 
-- [module `cli-base::error`](error.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:5`](../../../../crates/cli-base/src/entry.rs#L5)
-- [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
+- [module `cli-base::error`](error.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:6`](../../../../crates/cli-base/src/entry.rs#L6)
+- [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/entry.rs:7`](../../../../crates/cli-base/src/entry.rs#L7)
 
-Indirect: 8 more parts, through the parts above.
+Indirect: 9 more parts, through the parts above.
 
 ## Used by
 
-- [module `cli-base::builtin`](builtin.md) · approximate · `use` line, and 5 relations of parts inside · [`crates/cli-base/src/builtin/mod.rs:11`](../../../../crates/cli-base/src/builtin/mod.rs#L11)
+- [module `cli-base::builtin`](builtin.md) · approximate · `use` line, and 5 relations of parts inside · [`crates/cli-base/src/builtin/mod.rs:12`](../../../../crates/cli-base/src/builtin/mod.rs#L12)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:11`](../../../../crates/cli-base/src/program.rs#L11)
+- [module `cli-base::testkit`](testkit.md) · approximate · 1 relation of a part inside · [`crates/cli-base/src/testkit/check.rs:7`](../../../../crates/cli-base/src/testkit/check.rs#L7)
 
-Indirect: 4 more parts, through the parts above.
+Indirect: 3 more parts, through the parts above.
 
 ## Neighbours
 
@@ -43,9 +44,11 @@ flowchart TB
   crate__cli_base__error["module error"]
   crate__cli_base__program["module program"]
   crate__cli_base__session["module session"]
+  crate__cli_base__testkit["module testkit"]
   crate__cli_base__builtin -.-> crate__cli_base__entry
   crate__cli_base__entry -.-> crate__cli_base__error
   crate__cli_base__entry -.-> crate__cli_base__session
   crate__cli_base__program -.-> crate__cli_base__entry
+  crate__cli_base__testkit -.-> crate__cli_base__entry
   classDef this stroke-width:3px
 ```

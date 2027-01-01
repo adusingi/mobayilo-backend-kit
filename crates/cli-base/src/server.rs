@@ -53,7 +53,13 @@ impl Server {
             (None, None) => (app.server, "the default server", Origin::Default),
         };
         let address = address(raw).map_err(|reason| {
-            CliError::usage(format!("{name} {raw:?} {reason}"))
+            // Before an `@` there can be a password.
+            let shown = if raw.contains('@') {
+                String::new()
+            } else {
+                format!(" {raw:?}")
+            };
+            CliError::usage(format!("{name}{shown} {reason}"))
                 .hint(format!("Use an address such as {}", app.server))
         })?;
         let known = [Some(app.server), variable];

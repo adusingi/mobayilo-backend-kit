@@ -1,11 +1,12 @@
 //! The REST request that carries a tool input: what a client sends, what
 //! `llms.txt` shows and what `testkit::check` puts through the router.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::binding::{Param, RestInput};
 use crate::error::ToolError;
-use crate::text::path_segment;
+use crate::rest::route::insert;
+use crate::text::{cut, path_segment};
 use crate::tool::ToolDef;
 
 /// The REST request of one tool call, the opposite of
@@ -38,9 +39,18 @@ impl ClientRequest {
 /// The REST request that calls `tool` with `input`, for a client that calls
 /// a tool of its own registry, such as a command line.
 ///
+/// The router reads the same input back from the request. An input for which
+/// that is not true is refused, because the call could change another record.
+///
 /// # Errors
-/// 400 `invalid_request` when a path parameter has no value, or a value
-/// that is not one path segment for every HTTP client (empty, `.` or `..`).
+/// 400 `invalid_request` when
+/// - a path parameter has no value, or a value that is not one path segment
+///   for every HTTP client (empty, `.` or `..`);
+/// - `id` and `slug` both have a value: they can name two records;
+/// - the router would read a path or query value as another value, for example
+///   the slug `42` as the id 42;
+/// - a tool without a JSON body does not have a field of the input. With a
+///   JSON body the field is sent, and the server decides.
 pub fn client_request<B: ?Sized>(
     tool: &ToolDef<B>,
     input: &Value,
@@ -53,8 +63,58 @@ pub fn client_request<B: ?Sized>(
                 param.name
             )));
         }
+        comes_back(param, input)?;
+    }
+    if let RestInput::Query(params) = tool.rest.input {
+        for param in params {
+            comes_back(param, input)?;
+        }
+        let known = |name: &str| {
+            let mut all = tool.rest.path_params.iter().chain(params);
+            all.any(|p| p.keys().contains(&name))
+        };
+        let mut names = input
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(name, _)| name);
+        if let Some(name) = names.find(|name| !known(name)) {
+            return Err(ToolError::invalid(format!(
+                "{} has no field {:?}",
+                tool.name,
+                cut(name)
+            )));
+        }
     }
     Ok(example_request(tool, input))
+}
+
+/// Refuses the value of `param` when the router would not read the same field
+/// with the same value.
+fn comes_back(param: &Param, input: &Value) -> Result<(), ToolError> {
+    let given = |key: &&&str| input.get(**key).is_some_and(|v| !v.is_null());
+    let mut keys = param.keys().iter().filter(given);
+    let Some(key) = keys.next() else {
+        return Ok(());
+    };
+    if let Some(other) = keys.next() {
+        return Err(ToolError::invalid(format!(
+            "{} can name two records: give {key} or {other}, not both",
+            param.name
+        )));
+    }
+    let raw = value_of(param, input).unwrap_or_default();
+    let mut back = Map::new();
+    insert(&mut back, param, &raw)?;
+    if back.get(*key) == input.get(*key) {
+        return Ok(());
+    }
+    let read = Value::Object(back).to_string();
+    Err(ToolError::invalid(format!(
+        "{} cannot carry this {key}: the server would read {}",
+        param.name,
+        cut(&read)
+    )))
 }
 
 /// The request whose path, query and body the router turns into `example`.

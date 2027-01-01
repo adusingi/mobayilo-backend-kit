@@ -24,9 +24,11 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+mod answer;
 mod app;
 mod builtin;
 mod client;
+mod credentials;
 mod entry;
 mod error;
 mod help;
@@ -37,6 +39,7 @@ pub mod plain;
 mod program;
 mod server;
 mod session;
+mod shell;
 mod table;
 #[cfg(feature = "testkit")]
 pub mod testkit;
@@ -49,9 +52,10 @@ pub use clap;
 pub use client::ApiCall;
 pub use entry::Entry;
 pub use error::{CliError, Exit};
-pub use machine::{Machine, TokenStore};
+pub use machine::Machine;
 pub use output::{Layout, Output, View};
 pub use program::{GLOBAL_FLAGS, Program};
 pub use session::Session;
+pub use shell::shell_word;
 pub use table::Table;
 pub use token::{Source, Token};

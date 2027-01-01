@@ -34,13 +34,13 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-- [module `cli-base::builtin`](builtin.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:11`](../../../../crates/cli-base/src/builtin/commands.rs#L11)
-- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:16`](../../../../crates/cli-base/src/client.rs#L16)
+- [module `cli-base::builtin`](builtin.md) · approximate · 2 relations of parts inside · [`crates/cli-base/src/builtin/commands.rs:10`](../../../../crates/cli-base/src/builtin/commands.rs#L10)
+- [module `cli-base::client`](client.md) · approximate · `use` line · [`crates/cli-base/src/client.rs:15`](../../../../crates/cli-base/src/client.rs#L15)
 - [module `cli-base::program`](program.md) · approximate · `use` line, path in the code · [`crates/cli-base/src/program.rs:14`](../../../../crates/cli-base/src/program.rs#L14)
 - [module `cli-base::session`](session.md) · approximate · `use` line · [`crates/cli-base/src/session.rs:12`](../../../../crates/cli-base/src/session.rs#L12)
 - [module `cli-base::table`](table.md) · approximate · `use` line · [`crates/cli-base/src/table.rs:5`](../../../../crates/cli-base/src/table.rs#L5)
 
-Indirect: 5 more parts, through the parts above.
+Indirect: 6 more parts, through the parts above.
 
 ## Neighbours
 

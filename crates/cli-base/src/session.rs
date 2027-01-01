@@ -11,7 +11,7 @@ use crate::error::{CliError, Exit};
 use crate::machine::Machine;
 use crate::output::Output;
 use crate::server::{Origin, Server};
-use crate::token::{Source, Token};
+use crate::token::Token;
 
 /// One run of a program. The function of a command gets it: it calls the
 /// server, asks questions and prints.
@@ -61,6 +61,10 @@ impl Session {
 
     pub(crate) const fn server_origin(&self) -> Origin {
         self.server.origin
+    }
+
+    pub(crate) const fn server_is_trusted(&self) -> bool {
+        self.server.trusted
     }
 
     pub(crate) fn machine(&self) -> &Machine {
@@ -135,96 +139,15 @@ impl Session {
     ) -> Result<Box<RawValue>, CliError> {
         Client::new(&self.app, self.server(), &self.machine)?
             .call(call, token, &self.output)
-            .map_err(|e| e.masked(self.app.token_prefix))
+            .map_err(|e| e.safe(self.app.token_prefix))
             .map_err(|e| match e.exit {
-                Exit::Token => e.or_hint(|| self.new_token_hint()),
+                Exit::Token => {
+                    let need = e.permission.clone();
+                    let source = token.map(Token::source);
+                    e.or_hint(|| self.repair(source, need.as_deref()))
+                }
                 _ => e,
             })
-    }
-
-    /// The token for the server of this run: the variable, else the
-    /// keychain. The variable counts only for the default server and for the
-    /// server of the variable.
-    ///
-    /// # Errors
-    /// `keychain_error` (exit 1) when the keychain cannot be read, and
-    /// `invalid_token` (exit 3) for a text that is not a token.
-    pub fn token(&self) -> Result<Option<Token>, CliError> {
-        let (text, source) = match self.variable_token() {
-            Some(text) if self.server.trusted => (text, Source::Variable),
-            _ => match self.machine.tokens.load(self.server()) {
-                Ok(Some(text)) => (text, Source::Keychain),
-                Ok(None) => return Ok(None),
-                Err(e) => return Err(self.keychain_hint(e)),
-            },
-        };
-        Token::parse(&text, self.app.token_prefix, source)
-            .map(Some)
-            .ok_or_else(|| {
-                let place = match source {
-                    Source::Variable => self.app.token_variable,
-                    Source::Keychain => "the keychain",
-                };
-                let message = format!(
-                    "The text in {place} is not a token: a token starts with {}",
-                    self.app.token_prefix
-                );
-                CliError::new(Exit::Token, "invalid_token", message).hint(self.new_token_hint())
-            })
-    }
-
-    /// The text of the token variable, for every server.
-    pub(crate) fn variable_token(&self) -> Option<String> {
-        self.machine.variable(self.app.token_variable)
-    }
-
-    /// The token variable is set, and this server must not get it.
-    pub(crate) fn variable_is_held_back(&self) -> bool {
-        !self.server.trusted && self.variable_token().is_some()
-    }
-
-    fn token_for(&self, needed: bool) -> Result<Option<Token>, CliError> {
-        if !needed {
-            return Ok(None);
-        }
-        self.token()?.map(Some).ok_or_else(|| self.no_token())
-    }
-
-    /// `no_token`, exit 3.
-    pub(crate) fn no_token(&self) -> CliError {
-        let app = &self.app;
-        let mut message = format!("There is no token for {}", self.server());
-        if self.variable_is_held_back() {
-            message.push_str(&format!(
-                ". {} is only for the default server and for the server in {}",
-                app.token_variable, app.server_variable
-            ));
-        }
-        CliError::new(Exit::Token, "no_token", message).hint(self.new_token_hint())
-    }
-
-    /// Where to make a token, and the command that saves it.
-    pub(crate) fn new_token_hint(&self) -> String {
-        format!(
-            "Make a token at {}, then run: {}",
-            self.token_page(),
-            self.command("login")
-        )
-    }
-
-    /// The address of the page where a person makes a token.
-    pub(crate) fn token_page(&self) -> String {
-        format!("{}{}", self.server(), self.app.token_page)
-    }
-
-    /// The way without a keychain, on an error of the keychain.
-    pub(crate) fn keychain_hint(&self, error: CliError) -> CliError {
-        error.or_hint(|| {
-            format!(
-                "On a machine with no keychain, set the variable {}",
-                self.app.token_variable
-            )
-        })
     }
 
     /// A question may be asked: both ends are a terminal, and `--no-input` is

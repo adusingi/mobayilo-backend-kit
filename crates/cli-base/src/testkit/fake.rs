@@ -30,7 +30,9 @@ pub struct Run {
 pub struct Fake {
     variables: BTreeMap<String, String>,
     stdin: String,
-    width: Option<usize>,
+    stdin_terminal: bool,
+    stdout_width: Option<usize>,
+    stderr_width: Option<usize>,
     hidden: Option<String>,
     write_error: Option<io::ErrorKind>,
     message_error: Option<io::ErrorKind>,
@@ -51,7 +53,9 @@ impl Fake {
         Self {
             variables: BTreeMap::new(),
             stdin: String::new(),
-            width: None,
+            stdin_terminal: false,
+            stdout_width: None,
+            stderr_width: None,
             hidden: None,
             write_error: None,
             message_error: None,
@@ -76,8 +80,31 @@ impl Fake {
 
     /// The input and both outputs are a terminal with this many columns.
     #[must_use]
-    pub const fn terminal(mut self, width: usize) -> Self {
-        self.width = Some(width);
+    pub const fn terminal(self, width: usize) -> Self {
+        self.stdin_terminal(true)
+            .stdout_terminal(Some(width))
+            .stderr_terminal(Some(width))
+    }
+
+    /// Only the standard input: it is a terminal, or not (`other | program`).
+    #[must_use]
+    pub const fn stdin_terminal(mut self, terminal: bool) -> Self {
+        self.stdin_terminal = terminal;
+        self
+    }
+
+    /// Only the standard output: a terminal with this many columns, or none
+    /// (`program | other`).
+    #[must_use]
+    pub const fn stdout_terminal(mut self, width: Option<usize>) -> Self {
+        self.stdout_width = width;
+        self
+    }
+
+    /// Only the standard error: a terminal with this many columns, or none.
+    #[must_use]
+    pub const fn stderr_terminal(mut self, width: Option<usize>) -> Self {
+        self.stderr_width = width;
         self
     }
 
@@ -142,16 +169,17 @@ impl Fake {
         args: impl IntoIterator<Item = T>,
     ) -> Run {
         let (stdout, stderr) = (Page::new(self.write_error), Page::new(self.message_error));
-        let stream =
-            |page: &Page| Stream::new(Box::new(page.clone()), self.width, self.width.is_some());
+        let stream = |page: &Page, width: Option<usize>| {
+            Stream::new(Box::new(page.clone()), width, width.is_some())
+        };
         let variables = self.variables.clone();
         let hidden = self.hidden.clone();
         let machine = Machine {
             variables: Box::new(move |name| variables.get(name).cloned()),
             stdin: RefCell::new(Box::new(Cursor::new(self.stdin.clone().into_bytes()))),
-            stdin_terminal: self.width.is_some(),
-            stdout: stream(&stdout),
-            stderr: stream(&stderr),
+            stdin_terminal: self.stdin_terminal,
+            stdout: stream(&stdout, self.stdout_width),
+            stderr: stream(&stderr, self.stderr_width),
             tokens: Box::new(self.tokens.clone()),
             hidden: Box::new(move |_| {
                 hidden

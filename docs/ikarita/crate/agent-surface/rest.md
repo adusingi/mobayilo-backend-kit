@@ -33,7 +33,7 @@ None.
 - [module `agent-surface::http`](http.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-surface/src/rest/mod.rs:23`](../../../../crates/agent-surface/src/rest/mod.rs#L23)
 - [module `agent-surface::registry`](registry.md) · approximate · `use` line · [`crates/agent-surface/src/rest/mod.rs:25`](../../../../crates/agent-surface/src/rest/mod.rs#L25)
 - [module `agent-surface::text`](text.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/rest/mod.rs:26`](../../../../crates/agent-surface/src/rest/mod.rs#L26)
-- [module `agent-surface::tool`](tool.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/rest/client.rs:9`](../../../../crates/agent-surface/src/rest/client.rs#L9)
+- [module `agent-surface::tool`](tool.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/rest/client.rs:10`](../../../../crates/agent-surface/src/rest/client.rs#L10)
 
 Indirect: 1 more part, through the parts above.
 
@@ -52,7 +52,7 @@ This part has too many neighbours for a picture on this page. Run `ikarita open`
 
 ## Inside
 
-This part has 2 parts inside, 7 related parts outside and 11 relations.
+This part has 2 parts inside, 7 related parts outside and 12 relations.
 
 ```mermaid
 flowchart TB
@@ -69,6 +69,7 @@ flowchart TB
   end
   crate__agent_surface__rest__client -.-> crate__agent_surface__binding
   crate__agent_surface__rest__client -.-> crate__agent_surface__error
+  crate__agent_surface__rest__client -.-> crate__agent_surface__rest__route
   crate__agent_surface__rest__client -.-> crate__agent_surface__text
   crate__agent_surface__rest__client -.-> crate__agent_surface__tool
   crate__agent_surface__rest__route -.-> crate__agent_surface__binding
@@ -85,5 +86,8 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 ### Row 1
 
-- [module `agent-surface::rest::client`](rest/client.md) · The REST request that carries a tool input: what a client sends, what `llms.txt` shows and what `testkit::check` puts through the router. · uses 4, used by 0
-- [module `agent-surface::rest::route`](rest/route.md) · REST routing over the registry: match a method and path to a tool and build the tool's input JSON from path parameters, query and body. · uses 5, used by 2
+- [module `agent-surface::rest::client`](rest/client.md) · The REST request that carries a tool input: what a client sends, what `llms.txt` shows and what `testkit::check` puts through the router. · uses 5, used by 0
+
+### Row 2
+
+- [module `agent-surface::rest::route`](rest/route.md) · REST routing over the registry: match a method and path to a tool and build the tool's input JSON from path parameters, query and body. · uses 5, used by 3

@@ -1,10 +1,13 @@
 //! The text for people when a tool has no view of its own.
 
-use cli_base::{Layout, Table, View};
+use std::collections::BTreeSet;
+
+use cli_base::{Layout, Table, View, plain};
 use serde_json::{Map, Value};
 
 use crate::line::text;
-use crate::names::{dashes, place};
+use crate::names::dashes;
+use crate::scan::Order;
 
 /// How to show an answer.
 pub(crate) struct Form<'a> {
@@ -25,7 +28,7 @@ pub(crate) fn generic(data: &Value, layout: &Layout, form: &Form) -> View {
         return match data {
             Value::Object(fields) => {
                 let mut lines = Vec::new();
-                describe("", fields, form.json, &mut lines);
+                describe("", fields, &Order::read(form.json), &mut lines);
                 View::new(lines.join("\n"))
             }
             data => View::new(cell(data)),
@@ -39,7 +42,8 @@ pub(crate) fn generic(data: &Value, layout: &Layout, form: &Form) -> View {
     let mut note = format!("Shown: {}", items.len());
     for (name, value) in data.as_object().into_iter().flatten() {
         if !value.is_null() && !value.is_array() && form.cursor != Some(name) {
-            note.push_str(&format!(", {name}: {}", cell(value)));
+            let field = format!("{name}: {}", cell(value));
+            note.push_str(&format!(", {}", plain::short(&field)));
         }
     }
     View::new(text).note(note)
@@ -73,12 +77,11 @@ fn table(items: &[Value], form: &Form) -> Table {
     let mut columns: Vec<&str> = form.columns.to_vec();
     if columns.is_empty() {
         let fields = items.iter().filter_map(Value::as_object).flatten();
-        for (name, value) in fields {
-            if !value.is_object() && !columns.contains(&name.as_str()) {
-                columns.push(name);
-            }
-        }
-        columns.sort_by_key(|name| place(form.json, name));
+        let fields = fields.filter(|(_, value)| !value.is_object());
+        let names: BTreeSet<&str> = fields.map(|(name, _)| name.as_str()).collect();
+        columns.extend(names);
+        let order = Order::read(form.json);
+        columns.sort_by_key(|name| order.place(name));
     }
     let header = |name: &&str| dashes(name).to_uppercase().replace('-', "_");
     let table = Table::new(columns.iter().map(header));
@@ -93,13 +96,13 @@ fn table(items: &[Value], form: &Form) -> Table {
     })
 }
 
-fn describe(before: &str, fields: &Map<String, Value>, json: &str, lines: &mut Vec<String>) {
+fn describe(before: &str, fields: &Map<String, Value>, order: &Order, lines: &mut Vec<String>) {
     let mut fields: Vec<(&String, &Value)> = fields.iter().collect();
-    fields.sort_by_key(|(name, _)| place(json, name));
+    fields.sort_by_key(|(name, _)| order.place(name));
     for (name, value) in fields {
         match value {
             Value::Object(inside) if !inside.is_empty() => {
-                describe(&format!("{before}{name}."), inside, json, lines);
+                describe(&format!("{before}{name}."), inside, order, lines);
             }
             value => lines.push(format!("{before}{name}: {}", cell(value))),
         }

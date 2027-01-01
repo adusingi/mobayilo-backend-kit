@@ -81,8 +81,8 @@ impl ToolCommand {
     }
 
     /// The input fields that have a `--clear-<name>` flag. It sends `null`,
-    /// or an empty list for a list. A list that the tool requires always has
-    /// this flag.
+    /// or an empty list for a list. A list, and a field that can be `null`,
+    /// always has this flag when the tool requires it.
     #[must_use]
     pub const fn clear(mut self, fields: &'static [&'static str]) -> Self {
         self.clear = fields;

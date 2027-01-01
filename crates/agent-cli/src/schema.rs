@@ -70,7 +70,7 @@ fn look(root: &Value, node: &Value, depth: usize) -> (Kind, bool) {
         ["number"] => Kind::Number,
         ["boolean"] => Kind::YesNo,
         ["array"] => match look(root, &node["items"], depth) {
-            (Kind::Json | Kind::List(_) | Kind::YesNo, _) => Kind::Json,
+            (Kind::Json | Kind::List(_) | Kind::YesNo, _) | (_, true) => Kind::Json,
             (item, _) => Kind::List(Box::new(item)),
         },
         _ => Kind::Json,

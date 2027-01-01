@@ -258,6 +258,9 @@ fn a_command_by_hand_has_the_same_rules() {
             let list = common::notes::REGISTRY.tool("list_notes").unwrap();
             agent_cli::call(session, list, &json!({ "state": null })).map(drop)
         })
+        .changes()
+        .needs_token(true)
+        .output(json!({}))
         .example("files done"),
     );
     check(&program, &common::notes::REGISTRY, COMMANDS).unwrap();
