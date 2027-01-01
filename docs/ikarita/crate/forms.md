@@ -78,7 +78,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:19`](../../../crates/worker-host/Cargo.toml#L19)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:20`](../../../crates/worker-host/Cargo.toml#L20)
 
 ## Neighbours
 

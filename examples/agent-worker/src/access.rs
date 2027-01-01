@@ -9,6 +9,7 @@ use api_tokens::sql::ActiveToken;
 pub fn permission_of(tool: &str) -> Option<&'static str> {
     match tool {
         "save_note" => Some("write"),
+        "publish_note" => Some("publish"),
         _ => None,
     }
 }

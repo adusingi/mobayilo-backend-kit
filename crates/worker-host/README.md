@@ -112,9 +112,15 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Respo
     // 2. The body, up to 64 KiB.
     let request = surface::request(&mut req, &origin).await?;
     // 3. The permission of the token, then the tool. `None`: another page.
-    let notes = tools::Notes::new(db, caller.token.as_ref());
+    let notes = tools::Notes::new(env.d1("DB")?, caller.token.as_ref());
     match access::answer(&notes, &request, caller.admission, caller.token.as_ref()).await {
-        Some(answer) => Ok(surface::response(answer.response)?),
+        Some(answer) => {
+            // 4. What the agent did, before the reply goes.
+            if let (Some(token), Some(report)) = (&caller.token, &answer.report) {
+                activity::keep(&db, token, report, notes.target().as_deref()).await;
+            }
+            Ok(surface::response(answer.response)?)
+        }
         None => Response::error("Not found", 404),
     }
 }

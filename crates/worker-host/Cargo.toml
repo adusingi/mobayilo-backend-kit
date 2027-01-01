@@ -14,6 +14,7 @@ publish.workspace = true
 # parts without a Worker run as for every other crate.
 [dependencies]
 worker.workspace = true
+agent-activity = { workspace = true, optional = true }
 agent-surface = { path = "../agent-surface", optional = true }
 api-tokens = { workspace = true, optional = true }
 forms = { workspace = true, optional = true }
@@ -30,6 +31,7 @@ stripe-protocol = { workspace = true, optional = true }
 [features]
 # D1 for statements of the product itself; each crate with SQL turns it on.
 d1 = ["worker/d1", "dep:serde"]
+agent-activity = ["d1", "dep:agent-activity"]
 agent-surface = ["dep:agent-surface", "dep:futures-util"]
 api-tokens = ["d1", "dep:api-tokens"]
 forms = ["d1", "dep:forms"]

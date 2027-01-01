@@ -57,7 +57,7 @@ None.
 
 ## Used by
 
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:24`](../../../crates/worker-host/Cargo.toml#L24)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:25`](../../../crates/worker-host/Cargo.toml#L25)
 
 ## Neighbours
 

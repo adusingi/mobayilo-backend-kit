@@ -60,7 +60,7 @@ None.
 
 ## Used by
 
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 3 relations of parts inside · [`crates/worker-host/Cargo.toml:25`](../../../crates/worker-host/Cargo.toml#L25)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 3 relations of parts inside · [`crates/worker-host/Cargo.toml:26`](../../../crates/worker-host/Cargo.toml#L26)
 
 ## Neighbours
 

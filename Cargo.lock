@@ -53,6 +53,7 @@ dependencies = [
 name = "agent-worker"
 version = "0.6.0"
 dependencies = [
+ "agent-activity",
  "agent-surface",
  "api-tokens",
  "mail-delivery",
@@ -3006,6 +3007,7 @@ dependencies = [
 name = "worker-host"
 version = "0.6.0"
 dependencies = [
+ "agent-activity",
  "agent-surface",
  "api-tokens",
  "forms",

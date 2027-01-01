@@ -3,7 +3,6 @@ of the rate limits: `python3 examples/agent-worker/scripts/e2e.py`. It needs wor
 and `npm ci` in examples/worker-starter; no Cloudflare account. Port: E2E_PORT (8791).
 With names (`e2e.py database mail`) it runs only these parts; see `PARTS`."""
 import concurrent.futures
-import hashlib
 import json
 import sys
 import time
@@ -11,6 +10,7 @@ import time
 sys.dont_write_bytecode = True
 import mail_stub
 import runtime
+from calls import WAYS, clients, make_tokens, mcp, notes, publish, rest, save, token
 from runtime import send, sql
 
 passed = 0
@@ -25,60 +25,6 @@ def check(name, expected, actual):
     else:
         failures.append(name)
         print(f"FAIL {name}: expected {expected!r}, got {actual!r}")
-
-
-def token(name):
-    """A token of the test: `notes_` and 32 characters."""
-    return "notes_" + name.ljust(32, "A")
-
-
-def make_tokens():
-    rows = [("write", "read write", "NULL"), ("read", "read", "NULL"), ("busy", "", "NULL")]
-    rows.append(("revoked", "write", "2"))
-    values = []
-    for name, permissions, revoked in rows:
-        digest = hashlib.sha256(token(name).encode()).hexdigest()
-        values.append(f"('notes', 'ana', X'{digest}', 'notes_', '{name}', 1, {revoked}, '{permissions}')")
-    columns = "app, principal, digest, hint, name, created_at, revoked_at, permissions"
-    sql(f"INSERT INTO api_tokens ({columns}) VALUES {', '.join(values)}")
-
-
-def rest(text, **options):
-    return "REST", "/api/v1/notes", {"text": text}, {}, options
-
-
-def mcp(text, **options):
-    params = {"name": "save_note", "arguments": {"text": text}}
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
-    headers = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18"}
-    return "MCP", "/mcp", body, headers, options
-
-
-def a2a(text, **options):
-    part = {"data": {"skill": "save_note", "input": {"text": text}}}
-    message = {"messageId": "1", "role": "ROLE_USER", "parts": [part]}
-    body = {"jsonrpc": "2.0", "id": 1, "method": "SendMessage", "params": {"message": message}}
-    return "A2A", "/a2a", body, {"A2A-Version": "1.0"}, options
-
-
-clients = iter(range(1, 250))
-
-
-def save(call, key=None, client=None):
-    """Sends one `save_note`, from a new client address when none is given."""
-    _, path, body, headers, options = call
-    headers = {"Content-Type": "application/json", **headers}
-    headers["CF-Connecting-IP"] = client or f"198.51.100.{next(clients)}"
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
-    return send("POST", path, json.dumps(body).encode(), headers, **options)
-
-
-def notes():
-    return sql("SELECT count(*) AS n FROM notes")[0]["n"]
-
-
-WAYS = (rest, mcp, a2a)
 
 
 def callers():
@@ -103,6 +49,63 @@ def callers():
     check("three notes of the owner of the token", [{"n": 3, "who": "ana"}], sql("SELECT count(*) AS n, principal AS who FROM notes GROUP BY principal"))
     used = sql("SELECT last_used_at FROM api_tokens WHERE name = 'write'")[0]["last_used_at"]
     check("last used is written, in seconds", True, used is not None and abs(used - time.time()) < 120)
+
+
+def records(query):
+    """A page of the records of `ana`, newest first."""
+    return send("GET", f"/checks/activity?{query}").json
+
+
+def told(record):
+    return tuple(record[key] for key in ("token_name", "tool", "interface", "outcome", "effect", "target"))
+
+
+def activity():
+    """What an agent did is kept for its owner, and a stranger leaves nothing."""
+    sql("DELETE FROM notes")
+    sql("DELETE FROM agent_activity")
+    for way in WAYS:
+        for key in (None, token("other"), token("revoked"), "short"):
+            save(way("no"), key)
+    read = {"Authorization": f"Bearer {token('write')}", "CF-Connecting-IP": "203.0.113.4"}
+    check("a read with a token works", 200, send("GET", "/api/v1/notes", headers=read).status)
+    check("no token, a bad token and a read leave no record", [], records("limit=50"))
+    expected = []
+    for way in WAYS:
+        name = way("")[0].lower()
+        note = save(way("yes"), token("write"))
+        check(f"{name}: a note is saved", 200, note.status)
+        newest = sql("SELECT max(id) AS id FROM notes")[0]["id"]
+        expected.append(("write", "save_note", name, "ok", "change", f"note:{newest}"))
+        check(f"{name}: a saved note makes one record", expected, [told(r) for r in reversed(records("limit=50"))])
+        save(way("no"), token("read"))
+        expected.append(("read", "save_note", name, "forbidden", "change", None))
+    check("a token without the permission leaves a record", expected, [told(r) for r in reversed(records("limit=50"))])
+    public = lambda: send("GET", "/api/v1/notes", headers={"CF-Connecting-IP": f"198.51.100.{next(clients)}"}).json["data"]["notes"]
+    check("publish without the permission", (403, []), (save(publish(newest), token("write")).status, public()))
+    check("publish of a note that is not there", 404, save(publish(10**6), token("publish")).status)
+    check("publish", 200, save(publish(newest), token("publish")).status)
+    check("the note is public", [newest], [note["id"] for note in public()])
+    expected += [
+        ("write", "publish_note", "rest", "forbidden", "publish", None),
+        ("publish", "publish_note", "rest", "not_found", "publish", None),
+        ("publish", "publish_note", "rest", "ok", "publish", f"note:{newest}"),
+    ]
+    page = records("limit=4")
+    check("the first page has the newest records", expected[:-5:-1], [told(r) for r in page])
+    check("the time is in seconds", True, abs(page[0]["at"] - time.time()) < 120)
+    save(rest("later"), token("write"))
+    second = records(f"limit=4&before={page[-1]['id']}")
+    check("a new record does not move the next page", expected[-5:-9:-1], [told(r) for r in second])
+    last = records(f"limit=4&before={second[-1]['id']}")
+    check("the last page is shorter", expected[-9::-1], [told(r) for r in last])
+    of_token = records(f"limit=50&token={page[2]['token_id']}")
+    check("the records of one token", (5, {"write"}), (len(of_token), {r["token_name"] for r in of_token}))
+    before = len(records("limit=50"))
+    together = send("GET", "/checks/activity-batch").json
+    check("a change and its record in one batch", [1, "D1: the statement failed"], together)
+    after = records("limit=50")
+    check("a failed change leaves no record", (before + 1, "note:900"), (len(after), after[0]["target"]))
 
 
 def bodies():
@@ -205,14 +208,20 @@ def limits():
 
 
 def broken(worker):
-    """A token table that is away is a 503, never an anonymous caller."""
+    """A table that is away: no record is one log line, no token table is a 503."""
+    sql("ALTER TABLE agent_activity RENAME TO records_away")
+    before = notes()
+    answer = save(rest("kept"), token("publish"))
+    sql("ALTER TABLE records_away RENAME TO agent_activity")
+    check("a record that fails does not fail the action", (200, before + 1), (answer.status, notes()))
+    check("and it is one log line", 1, worker.logged("activity: D1: the statement failed"))
     sql("ALTER TABLE api_tokens RENAME TO away")
     answer = send("GET", "/api/v1/notes", headers={"Authorization": f"Bearer {token('write')}", "CF-Connecting-IP": "203.0.113.70"})
     sql("ALTER TABLE away RENAME TO api_tokens")
     check("a failed token lookup", 503, answer.status)
     check("its log line names the step", 1, worker.logged("caller: D1: the statement failed"))
     log = worker.log.read_text()
-    values = ("198.51.100.", "203.0.113.", "notes_", "secret-value", "ana", "api_tokens", "@example.com")
+    values = ("198.51.100.", "203.0.113.", "notes_", "secret-value", "ana", "api_tokens", "agent_activity", "@example.com")
     check("no value is in the log", [], [value for value in values if value in log])
 
 
@@ -229,7 +238,7 @@ def no_bindings(variables):
     check("no rate-limit binding: nothing is saved", before, notes())
 
 
-PARTS = (callers, bodies, requests, database, mail, limits, broken)
+PARTS = (callers, activity, bodies, requests, database, mail, limits, broken)
 
 
 def main():

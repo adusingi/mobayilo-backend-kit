@@ -70,11 +70,17 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:17`](../../../crates/worker-host/Cargo.toml#L17)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__agent_activity("crate agent-activity · library"):::this
+  crate__worker_host("crate worker-host · library")
+  crate__worker_host --> crate__agent_activity
+  classDef this stroke-width:3px
+```
 
 ## Inside
 

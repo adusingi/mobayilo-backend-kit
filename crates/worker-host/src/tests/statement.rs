@@ -25,6 +25,34 @@ fn an_integer_is_exact_or_refused() {
 }
 
 #[test]
+fn agent_activity() {
+    use agent_activity::{Action, Effect, sql};
+    let action = Action {
+        app: "app",
+        principal: "ana",
+        at: 1_800_000_000,
+        token_id: 7,
+        token_name: "CI",
+        tool: "save",
+        interface: "mcp",
+        outcome: "ok",
+        effect: Effect::Change,
+        target: None,
+    };
+    let (text, params) = shown(&sql::insert(&action).unwrap());
+    assert_eq!(text, sql::INSERT_ACTIVITY);
+    assert_eq!(params[..4], ["'app'", "'ana'", "1800000000", "7"]);
+    assert_eq!(params[8..], ["'change'", "null"]);
+}
+
+#[test]
+fn a_reference_is_the_same_statement() {
+    let statement = agent_activity::sql::list("app", "ana", Some(9), 20).unwrap();
+    let through: &dyn Statement = &statement;
+    assert_eq!(shown(&through), shown(&statement));
+}
+
+#[test]
 fn api_tokens() {
     use api_tokens::{TokenFormat, sql};
     let format = TokenFormat::new("app_live_").unwrap();

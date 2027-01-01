@@ -1,12 +1,14 @@
-//! A test Worker for `worker-host`: notes that an agent can list, and can
-//! save with a token that has the permission `write`. `scripts/e2e.py` runs
-//! it on the local Workers runtime. The marked code is the example in the
-//! README of `worker-host`.
+//! A test Worker for `worker-host`: notes that an agent can list, save
+//! and publish, with a token that has the permission for it. `scripts/e2e.py`
+//! runs it on the local Workers runtime. The marked code is the example in
+//! the README of `worker-host`.
 //!
 //! Modules: `tools` is the registry and its D1 backend, `access` asks for the
-//! permission of the token, `checks` has the routes that only the test uses.
+//! permission of the token, `activity` keeps what an agent did, `checks` has
+//! the routes that only the test uses.
 
 mod access;
+mod activity;
 mod checks;
 mod tools;
 
@@ -56,9 +58,15 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> worker::Result<Respo
     // 2. The body, up to 64 KiB.
     let request = surface::request(&mut req, &origin).await?;
     // 3. The permission of the token, then the tool. `None`: another page.
-    let notes = tools::Notes::new(db, caller.token.as_ref());
+    let notes = tools::Notes::new(env.d1("DB")?, caller.token.as_ref());
     match access::answer(&notes, &request, caller.admission, caller.token.as_ref()).await {
-        Some(answer) => Ok(surface::response(answer.response)?),
+        Some(answer) => {
+            // 4. What the agent did, before the reply goes.
+            if let (Some(token), Some(report)) = (&caller.token, &answer.report) {
+                activity::keep(&db, token, report, notes.target().as_deref()).await;
+            }
+            Ok(surface::response(answer.response)?)
+        }
         None => Response::error("Not found", 404),
     }
 }

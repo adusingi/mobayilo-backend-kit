@@ -45,7 +45,7 @@ None.
 
 - [crate `subscription-payments`](subscription-payments.md) · exact · Cargo dependency, `use` line, path in the code, and 9 relations of parts inside · [`crates/subscription-payments/Cargo.toml:14`](../../../crates/subscription-payments/Cargo.toml#L14)
 - [crate `topup-payments`](topup-payments.md) · exact · Cargo dependency, `use` line, path in the code, and 7 relations of parts inside · [`crates/topup-payments/Cargo.toml:12`](../../../crates/topup-payments/Cargo.toml#L12)
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:27`](../../../crates/worker-host/Cargo.toml#L27)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:28`](../../../crates/worker-host/Cargo.toml#L28)
 
 ## Neighbours
 

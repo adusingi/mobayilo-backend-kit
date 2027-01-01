@@ -53,7 +53,7 @@ None.
 
 - [crate `forms`](forms.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/forms/Cargo.toml:18`](../../../crates/forms/Cargo.toml#L18)
 - [crate `newsletter`](newsletter.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/newsletter/Cargo.toml:17`](../../../crates/newsletter/Cargo.toml#L17)
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:22`](../../../crates/worker-host/Cargo.toml#L22)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:23`](../../../crates/worker-host/Cargo.toml#L23)
 
 ## Neighbours
 

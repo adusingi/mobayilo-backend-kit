@@ -91,7 +91,7 @@ None.
 
 ## Used by
 
-- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:18`](../../../crates/worker-host/Cargo.toml#L18)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:19`](../../../crates/worker-host/Cargo.toml#L19)
 
 ## Neighbours
 
