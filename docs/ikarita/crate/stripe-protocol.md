@@ -45,6 +45,7 @@ None.
 
 - [crate `subscription-payments`](subscription-payments.md) · exact · Cargo dependency, `use` line, path in the code, and 9 relations of parts inside · [`crates/subscription-payments/Cargo.toml:14`](../../../crates/subscription-payments/Cargo.toml#L14)
 - [crate `topup-payments`](topup-payments.md) · exact · Cargo dependency, `use` line, path in the code, and 7 relations of parts inside · [`crates/topup-payments/Cargo.toml:12`](../../../crates/topup-payments/Cargo.toml#L12)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:27`](../../../crates/worker-host/Cargo.toml#L27)
 
 ## Neighbours
 
@@ -53,14 +54,16 @@ flowchart TB
   crate__stripe_protocol("crate stripe-protocol · library"):::this
   crate__subscription_payments("crate subscription-payments · library")
   crate__topup_payments("crate topup-payments · library")
+  crate__worker_host("crate worker-host · library")
   crate__subscription_payments --> crate__stripe_protocol
   crate__topup_payments --> crate__stripe_protocol
+  crate__worker_host --> crate__stripe_protocol
   classDef this stroke-width:3px
 ```
 
 ## Inside
 
-This part has 9 parts inside, 2 related parts outside and 12 relations.
+This part has 9 parts inside, 3 related parts outside and 13 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -71,7 +74,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 - [module `stripe-protocol::checkout_check`](stripe-protocol/checkout_check.md) · Re-checks a stored Checkout request before it is resent, and builds the lookup request of a session. · uses 1, used by 0
 - [module `stripe-protocol::envelope`](stripe-protocol/envelope.md) · Webhook signature verification and the verified event envelope. · uses 1, used by 0
 - [module `stripe-protocol::lookup`](stripe-protocol/lookup.md) · Answers to the host's own authenticated API calls: a Checkout Session (creation or lookup) and the account. · uses 2, used by 0
-- [module `stripe-protocol::sql`](stripe-protocol/sql.md) · The statement type of the SQL contracts in `topup-payments` and `subscription-payments`. · uses 0, used by 2
+- [module `stripe-protocol::sql`](stripe-protocol/sql.md) · The statement type of the SQL contracts in `topup-payments` and `subscription-payments`. · uses 0, used by 3
 - [module `stripe-protocol::topup`](stripe-protocol/topup.md) · One-time top-up facts from verified webhooks (the host's own session lookups are in `lookup`). · uses 2, used by 0
 
 ### Row 2

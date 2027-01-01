@@ -67,6 +67,7 @@ Indirect: 2 more parts, through the parts above.
 
 ## Used by
 
+- [crate `worker-host`](../worker-host.md) · approximate · 1 relation of a part inside · [`crates/worker-host/src/d1/statement.rs:92`](../../../../crates/worker-host/src/d1/statement.rs#L92)
 - [module `newsletter::email`](email.md) · approximate · `use` line · [`crates/newsletter/src/email.rs:9`](../../../../crates/newsletter/src/email.rs#L9)
 - [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:18`](../../../../crates/newsletter/src/link.rs#L18)
 
@@ -76,16 +77,19 @@ Indirect: 1 more part, through the parts above.
 
 ```mermaid
 flowchart TB
+  crate__worker_host("crate worker-host · library"):::outside
   crate__newsletter__email["module email"]
   crate__newsletter__keys["module keys"]
   crate__newsletter__link["module link"]
   crate__newsletter__sql["module sql"]:::this
   crate__newsletter__subscription["module subscription"]
+  crate__worker_host -.-> crate__newsletter__sql
   crate__newsletter__email -.-> crate__newsletter__sql
   crate__newsletter__link -.-> crate__newsletter__sql
   crate__newsletter__sql -.-> crate__newsletter__keys
   crate__newsletter__sql -.-> crate__newsletter__subscription
   classDef this stroke-width:3px
+  classDef outside stroke-dasharray:4 3
 ```
 
 ## Inside

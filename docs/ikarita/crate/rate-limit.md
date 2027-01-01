@@ -60,32 +60,41 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 3 relations of parts inside · [`crates/worker-host/Cargo.toml:25`](../../../crates/worker-host/Cargo.toml#L25)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__rate_limit("crate rate-limit · library"):::this
+  crate__worker_host("crate worker-host · library")
+  crate__worker_host --> crate__rate_limit
+  classDef this stroke-width:3px
+```
 
 ## Inside
 
-This part has 3 parts inside, 0 related parts outside and 2 relations.
+This part has 3 parts inside, 1 related part outside and 3 relations.
 
 ```mermaid
 flowchart TB
+  crate__worker_host("crate worker-host · library"):::outside
   subgraph crate__rate_limit ["crate rate-limit · library"]
     crate__rate_limit__admit["module admit"]
     crate__rate_limit__key["module key"]
     crate__rate_limit__level["module level"]
   end
+  crate__worker_host -.-> crate__rate_limit__admit
   crate__rate_limit__admit -.-> crate__rate_limit__key
   crate__rate_limit__admit -.-> crate__rate_limit__level
+  classDef outside stroke-dasharray:4 3
 ```
 
 The rows are the rows of the interactive page. A part is above the parts that it uses, or in the same row, except in a cycle.
 
 ### Row 1
 
-- [module `rate-limit::admit`](rate-limit/admit.md) · The order of the checks of one request, the counter port and the outcomes. · uses 2, used by 0
+- [module `rate-limit::admit`](rate-limit/admit.md) · The order of the checks of one request, the counter port and the outcomes. · uses 2, used by 1
 
 ### Row 2
 

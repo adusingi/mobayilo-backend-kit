@@ -58,6 +58,7 @@ None.
 ## Used by
 
 - [crate `agent-cli`](agent-cli.md) · exact · Cargo dependency, `use` line, and 5 relations of parts inside · [`crates/agent-cli/Cargo.toml:14`](../../../crates/agent-cli/Cargo.toml#L14)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 2 relations of parts inside · [`crates/worker-host/Cargo.toml:17`](../../../crates/worker-host/Cargo.toml#L17)
 
 ## Neighbours
 
@@ -65,7 +66,9 @@ None.
 flowchart TB
   crate__agent_cli("crate agent-cli · library")
   crate__agent_surface("crate agent-surface · library"):::this
+  crate__worker_host("crate worker-host · library")
   crate__agent_cli --> crate__agent_surface
+  crate__worker_host --> crate__agent_surface
   classDef this stroke-width:3px
 ```
 

@@ -29,6 +29,8 @@ None.
 
 - [module `passwordless-auth::sql`](sql.md) · approximate · 1 relation of a part inside · [`crates/passwordless-auth/src/sql/confirm.rs:10`](../../../../crates/passwordless-auth/src/sql/confirm.rs#L10)
 
+Indirect: 1 more part, through the parts above.
+
 ## Neighbours
 
 ```mermaid

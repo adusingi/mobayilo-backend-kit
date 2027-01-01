@@ -78,7 +78,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:19`](../../../crates/worker-host/Cargo.toml#L19)
 
 ## Neighbours
 
@@ -86,15 +86,17 @@ None.
 flowchart TB
   crate__forms("crate forms · library"):::this
   crate__mail_delivery("crate mail-delivery · library")
+  crate__worker_host("crate worker-host · library")
   outside_service__service_cloudflare_turnstile[/"bot check service Cloudflare Turnstile"/]
   crate__forms --> crate__mail_delivery
   crate__forms -.-> outside_service__service_cloudflare_turnstile
+  crate__worker_host --> crate__forms
   classDef this stroke-width:3px
 ```
 
 ## Inside
 
-This part has 12 parts inside, 2 related parts outside and 13 relations.
+This part has 12 parts inside, 3 related parts outside and 14 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -106,7 +108,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 - [module `forms::html`](forms/html.md) · The form as HTML: accessible, without JavaScript, without CSS and without inline style, so a strict content security policy works. · uses 2, used by 0
 - [module `forms::origin`](forms/origin.md) · The checks of the request before its body is read: the same-origin rule and the declared size. · uses 0, used by 0
 - [module `forms::receive`](forms/receive.md) · The layers of one `POST` in their order, and the typed answer: `Accepted` or a `Refusal`. · uses 3, used by 0
-- [module `forms::sql`](forms/sql.md) · The storage contract for Cloudflare D1 and SQLite: one send per stamp and the daily limits. · uses 0, used by 0
+- [module `forms::sql`](forms/sql.md) · The storage contract for Cloudflare D1 and SQLite: one send per stamp and the daily limits. · uses 0, used by 1
 - [module `forms::turnstile`](forms/turnstile.md) · Cloudflare Turnstile, optional and off by default: the Siteverify request and the reading of its answer. · uses 1, used by 0
 
 ### Row 2

@@ -29,6 +29,8 @@ None.
 
 - [module `api-tokens::sql`](sql.md) · approximate · 1 relation of a part inside · [`crates/api-tokens/src/sql/create.rs:7`](../../../../crates/api-tokens/src/sql/create.rs#L7)
 
+Indirect: 1 more part, through the parts above.
+
 ## Neighbours
 
 ```mermaid

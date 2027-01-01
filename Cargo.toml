@@ -20,6 +20,7 @@ members = [
     "crates/stripe-protocol",
     "crates/subscription-payments",
     "crates/topup-payments",
+    "crates/worker-host",
     "examples/api-tokens-sqlite",
     "examples/forms-sqlite",
     "examples/newsletter-sqlite",
@@ -46,6 +47,7 @@ base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["string", "wrap_help"] }
 clap_complete = "4.6.12"
 form_urlencoded = "1.2.3"
+futures-util = { version = "0.3.31", default-features = false }
 getrandom = "0.4.3"
 hkdf = "0.12.4"
 hmac = "0.12.1"
@@ -64,6 +66,8 @@ terminal_size = "0.4.4"
 tokio = "1.55.0"
 unicode-width = "0.2.3"
 url = "2.5.9"
+# The same version in examples/worker-starter, which is its own workspace.
+worker = "0.9.0"
 
 api-tokens = { path = "crates/api-tokens" }
 forms = { path = "crates/forms" }

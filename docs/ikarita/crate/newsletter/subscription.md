@@ -31,7 +31,7 @@ None.
 - [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:17`](../../../../crates/newsletter/src/link.rs#L17)
 - [module `newsletter::sql`](sql.md) · approximate · 3 relations of parts inside · [`crates/newsletter/src/sql/care.rs:6`](../../../../crates/newsletter/src/sql/care.rs#L6)
 
-Indirect: 2 more parts, through the parts above.
+Indirect: 3 more parts, through the parts above.
 
 ## Neighbours
 

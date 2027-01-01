@@ -33,7 +33,7 @@ Indirect: 3 more parts, through the parts above.
 - [module `newsletter::link`](link.md) · approximate · `use` line · [`crates/newsletter/src/link.rs:16`](../../../../crates/newsletter/src/link.rs#L16)
 - [module `newsletter::sql`](sql.md) · approximate · 1 relation of a part inside · [`crates/newsletter/src/sql/subscribe.rs:4`](../../../../crates/newsletter/src/sql/subscribe.rs#L4)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

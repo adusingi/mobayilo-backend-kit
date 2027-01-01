@@ -91,18 +91,25 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 3 relations of parts inside · [`crates/worker-host/Cargo.toml:18`](../../../crates/worker-host/Cargo.toml#L18)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__api_tokens("crate api-tokens · library"):::this
+  crate__worker_host("crate worker-host · library")
+  crate__worker_host --> crate__api_tokens
+  classDef this stroke-width:3px
+```
 
 ## Inside
 
-This part has 7 parts inside, 0 related parts outside and 7 relations.
+This part has 7 parts inside, 1 related part outside and 8 relations.
 
 ```mermaid
 flowchart TB
+  crate__worker_host("crate worker-host · library"):::outside
   subgraph crate__api_tokens ["crate api-tokens · library"]
     crate__api_tokens__base64url["module base64url"]
     crate__api_tokens__check["module check"]
@@ -112,6 +119,7 @@ flowchart TB
     crate__api_tokens__permissions["module permissions"]
     crate__api_tokens__sql["module sql"]
   end
+  crate__worker_host -.-> crate__api_tokens__sql
   crate__api_tokens__format -.-> crate__api_tokens__base64url
   crate__api_tokens__format -.-> crate__api_tokens__digest
   crate__api_tokens__header -.-> crate__api_tokens__digest
@@ -119,6 +127,7 @@ flowchart TB
   crate__api_tokens__sql -.-> crate__api_tokens__check
   crate__api_tokens__sql -.-> crate__api_tokens__digest
   crate__api_tokens__sql -.-> crate__api_tokens__format
+  classDef outside stroke-dasharray:4 3
 ```
 
 The rows are the rows of the interactive page. A part is above the parts that it uses, or in the same row, except in a cycle.
@@ -127,7 +136,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `api-tokens::header`](api-tokens/header.md) · Reads the token of a request from `Authorization: Bearer` (RFC 6750, section 2.1) or `X-API-Key`. · uses 1, used by 0
 - [module `api-tokens::permissions`](api-tokens/permissions.md) · The permissions of a token: a checked set of names that the product chooses. · uses 1, used by 0
-- [module `api-tokens::sql`](api-tokens/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 3, used by 0
+- [module `api-tokens::sql`](api-tokens/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 3, used by 1
 
 ### Row 2
 

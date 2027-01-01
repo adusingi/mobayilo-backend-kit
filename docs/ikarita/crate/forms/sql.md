@@ -54,11 +54,18 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](../worker-host.md) · approximate · 1 relation of a part inside · [`crates/worker-host/src/d1/statement.rs:81`](../../../../crates/worker-host/src/d1/statement.rs#L81)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__worker_host("crate worker-host · library"):::outside
+  crate__forms__sql["module sql"]:::this
+  crate__worker_host -.-> crate__forms__sql
+  classDef this stroke-width:3px
+  classDef outside stroke-dasharray:4 3
+```
 
 ## Inside
 

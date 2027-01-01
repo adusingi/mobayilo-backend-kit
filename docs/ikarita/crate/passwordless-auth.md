@@ -57,15 +57,21 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency, and 1 relation of a part inside · [`crates/worker-host/Cargo.toml:24`](../../../crates/worker-host/Cargo.toml#L24)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__passwordless_auth("crate passwordless-auth · library"):::this
+  crate__worker_host("crate worker-host · library")
+  crate__worker_host --> crate__passwordless_auth
+  classDef this stroke-width:3px
+```
 
 ## Inside
 
-This part has 11 parts inside, 0 related parts outside and 13 relations.
+This part has 11 parts inside, 1 related part outside and 14 relations.
 
 The picture is too large for this page. Run `ikarita open` to see it in the interactive page.
 
@@ -76,7 +82,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 - [module `passwordless-auth::evaluate`](passwordless-auth/evaluate.md) · Pure proof comparison on a reserved attempt. · uses 3, used by 0
 - [module `passwordless-auth::record`](passwordless-auth/record.md) · The challenge policy and the new challenge row. · uses 0, used by 0
 - [module `passwordless-auth::session`](passwordless-auth/session.md) · Browser-session helpers: the stored form of a token, the CSRF check and the lifetime of a signed-in session. · uses 0, used by 0
-- [module `passwordless-auth::sql`](passwordless-auth/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 6, used by 0
+- [module `passwordless-auth::sql`](passwordless-auth/sql.md) · The storage contract for Cloudflare D1 and SQLite. · uses 6, used by 1
 
 ### Row 2
 
