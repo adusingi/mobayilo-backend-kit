@@ -129,49 +129,24 @@ send the token to another host after one wrong setting.
 
 ## Cloudflare Worker
 
-```rust
-use mail_delivery::{Deployment, DeliveryOutcome, MailTransport, Message, UnknownReason, MAX_RESPONSE_BYTES};
-use worker::{AbortSignal, Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
+[`worker-host`](../worker-host/README.md) (feature `mail-delivery`) sends a prepared request
+with the `fetch` of the Worker:
 
-async fn send(env: &Env, message: &Message) -> worker::Result<DeliveryOutcome> {
-    let var = |name: &str| env.secret(name).or_else(|_| env.var(name)).ok().map(|v| v.to_string());
-    let transport = MailTransport::from_vars(var, "my-app", Deployment::Production)
-        .map_err(|e| e.to_string())?;
-    let request = transport.prepare(message).map_err(|e| e.to_string())?;
-    let headers = Headers::new();
-    for (name, value) in request.headers() {
-        headers.set(name, value)?;
-    }
-    let mut init = RequestInit::new();
-    init.with_method(Method::Post).with_headers(headers).with_redirect(RequestRedirect::Manual)
-        .with_body(Some(js_sys::Uint8Array::from(request.body()).into()));
-    // One time limit for the request and the answer body together.
-    let signal = AbortSignal::from(worker::web_sys::AbortSignal::timeout_with_u32(10_000));
-    let unknown = |signal: &AbortSignal| Ok(DeliveryOutcome::Unknown {
-        reason: if signal.aborted() { UnknownReason::Timeout } else { UnknownReason::Network },
-    });
-    let outgoing = Request::new_with_init(request.endpoint(), &init)?;
-    let Ok(mut response) = Fetch::Request(outgoing).send_with_signal(&signal).await
-    else { return unknown(&signal) };
-    let length = response.headers().get("content-length")?.and_then(|v| v.parse::<u64>().ok());
-    if length.is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
-        return Ok(request.classify(response.status_code(), length, &[]));
-    }
-    let Ok(body) = response.bytes().await else { return unknown(&signal) };
-    Ok(request.classify(response.status_code(), length, &body))
-}
+```rust
+let request = transport.prepare(&message).map_err(|e| e.to_string())?;
+let outcome = worker_host::mail::send(&request).await;
 ```
 
-The `fetch` of a Worker has no time limit of its own. Give it one (`AbortSignal`,
-here 10 seconds): a send in `ctx.wait_until` is cancelled 30 seconds after the answer
-without a trace, and a send before the answer holds the visitor. A send that the limit
-stops is `Unknown(Timeout)`: the provider may still have accepted the message, so log
-it and do not resend it.
+It stops after 10 seconds for the request and the answer together, because the `fetch` of a
+Worker has no time limit of its own: a send in `ctx.wait_until` is cancelled 30 seconds
+after the answer without a trace, and a send before the answer holds the visitor. A send
+that the limit stops is `Unknown(Timeout)`: the provider may still have accepted the
+message, so log it and do not resend it. It follows no redirect, because a redirect must
+never carry the token to another host, and it reads at most `MAX_RESPONSE_BYTES` and one
+byte of the answer.
 
-Set the token with `wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`. Use
-`RequestRedirect::Manual`: a redirect must never carry the token to another host.
-Without a `content-length`, `bytes()` reads the whole answer before `classify`
-bounds it; read the stream in chunks if that matters to you.
+Set the token with `wrangler secret put ZEPTOMAIL_SEND_MAIL_TOKEN`. Read the settings as in
+"Selection rule", with `env.secret(name)` and then `env.var(name)`.
 
 ## Native application
 
@@ -260,6 +235,5 @@ Measured in `examples/worker-starter` (2026-12-22, local; a measurement on a
 deployed Worker is still open): the crate adds 100 KB raw, 43 KB gzip to a
 Worker's Wasm. Selection, `prepare` and `classify` of
 one sign-in email are part of the 12.5 µs of `POST /sign-in` as Wasm on V8
-(`examples/sign-in-bench`). The `fetch` part of the Worker snippet above runs
-unchanged in that example (`src/mail.rs`), against a local Mailpit under
-`wrangler dev`.
+(`examples/sign-in-bench`). The send of `worker-host`
+runs in that example, against a local Mailpit under `wrangler dev`.

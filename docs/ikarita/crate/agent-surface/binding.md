@@ -29,12 +29,12 @@ None.
 
 - [module `agent-surface::a2a`](a2a.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/a2a/methods.rs:13`](../../../../crates/agent-surface/src/a2a/methods.rs#L13)
 - [module `agent-surface::mcp`](mcp.md) · approximate · 1 relation of a part inside · [`crates/agent-surface/src/mcp/methods.rs:11`](../../../../crates/agent-surface/src/mcp/methods.rs#L11)
-- [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/rest/mod.rs:19`](../../../../crates/agent-surface/src/rest/mod.rs#L19)
+- [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/rest/mod.rs:20`](../../../../crates/agent-surface/src/rest/mod.rs#L20)
 - [module `agent-surface::testkit`](testkit.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/testkit/outputs.rs:7`](../../../../crates/agent-surface/src/testkit/outputs.rs#L7)
 - [module `agent-surface::tool`](tool.md) · approximate · `use` line · [`crates/agent-surface/src/tool.rs:13`](../../../../crates/agent-surface/src/tool.rs#L13)
 - [module `agent-surface::views`](views.md) · approximate · `use` line, path in the code, and 4 relations of parts inside · [`crates/agent-surface/src/views/mod.rs:20`](../../../../crates/agent-surface/src/views/mod.rs#L20)
 
-Indirect: 2 more parts, through the parts above.
+Indirect: 3 more parts, through the parts above.
 
 ## Neighbours
 

@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-22T10:26:24+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:18:00+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -118,6 +118,12 @@ secret scanners, a shape check before the lookup, only a SHA-256 digest stored, 
 hint, a throttled "last used" write. No file hash is recorded, because no file came
 from a source.
 
+Ticket [29 — permissions on a token](../docs/rust-crates/tickets/29-token-permissions.md)
+added the permissions, also written new. The idea of a limit on a token comes from one
+private application of the owner (read, not changed, not copied). It has two fixed names,
+and the second includes the first. Here the product chooses the names, and no name includes
+another.
+
 ## Written in this repository
 
 `crates/rate-limit` was not imported. Ticket
@@ -144,6 +150,59 @@ from the most recent copy and made generic (no product type, the registry as a v
 Taken from the older copy because the recent one lost it: the client name of
 `initialize` and of a modern `tools/call` in the usage report, and the idea of smoke
 tests with the official clients (now `crates/agent-surface/conformance/`).
+
+## cli-base (ticket 26)
+
+Ticket: [26 — cli-base](../docs/rust-crates/tickets/26-cli-base.md). The crate is written
+new. It learned from two command lines of the owner, which are not public. They were read
+and not changed.
+
+- From the first one: the plain text functions (`src/plain.rs`) with their tests, almost as
+  they were; the list of exit codes; one keychain entry for each server; the check of the
+  server address; the client that reads the `success` envelope.
+- From the second one, which has the same ideas: nothing more was taken.
+- New here: the computer as one value, so that a test runs the whole program; the rule for
+  the token of the variable; the mask for a token in an error; no redirect, the size limit
+  and the limit for the whole time; JSON with no dangerous character; tables with display
+  width; `doctor`, `commands` and `completion`; the check of all commands.
+
+## agent-cli (ticket 27)
+
+Ticket: [27 — agent-cli](../docs/rust-crates/tickets/27-agent-cli.md). The crate is written
+new. It learned from the same two command lines as `cli-base`, which are not public. They were
+read and not changed, and no file was copied.
+
+- From the first one: a table with what a terminal needs besides the registry (words, positional
+  fields, other names, examples), the `--clear-<name>` flag, and a view that follows the shape of
+  the answer.
+- From the second one: the flags from the input schema, flags that repeat, and fixed choices.
+- New here: the request of `agent-surface` in the place of an own copy; defaults that are shown and
+  not sent; schemas behind `$ref` and `oneOf`; the exact command for the next page with each value
+  as one shell word; the names of the commands in the help; no command for a tool with a mistake;
+  the check of all of it.
+
+## worker-host (ticket 28)
+
+Ticket: [28 — worker-host](../docs/rust-crates/tickets/28-worker-host.md). Most of the crate
+was in this repository before, as text in the READMEs and as code in
+`examples/worker-starter`. It also learned from the Worker of a product of the owner that uses
+this repository, which is not public. It was read at commit `09b0a2d` and not changed, and no file was copied.
+
+- From `examples/worker-starter`: the statements on D1, the counter with "a count failed", and
+  the send with its time limit.
+- From the README of `agent-surface`: the decision about the caller.
+- From the product: one trait for the statements of all crates, the number of changed rows,
+  and "last used" in `wait_until`.
+- New here: the refusal of an integer that would be rounded, the limit of a body while it is
+  read, the checked origin, an error with no text of the database, and the tests on the local
+  Workers runtime.
+
+## agent-activity (ticket 30)
+
+Ticket: [30 — agent-activity](../docs/rust-crates/tickets/30-agent-activity.md). The crate is
+written new, and no file was copied. No product of the owner keeps such a record today. The
+form of the SQL contract (constants, builders, no `Debug` on values) is the one of `api-tokens`
+and `newsletter` in this repository.
 
 ## Not imported
 

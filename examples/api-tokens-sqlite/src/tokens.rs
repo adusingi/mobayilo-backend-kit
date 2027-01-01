@@ -4,23 +4,29 @@
 use crate::HostError;
 use crate::store::{changes, rows, run_batch};
 use api_tokens::sql::{self, ActiveToken, CreateMode, FoundRow, TouchInterval};
-use api_tokens::{NewToken, PresentedToken, TokenDigest, TokenFormat};
+use api_tokens::{NewToken, Permissions, PresentedToken, TokenDigest, TokenFormat};
 use sqlx::{Row, SqlitePool};
 
-/// Makes a token for `principal` and stores it with `mode`, as one unit.
+/// Makes a token for `principal` with `permissions` and stores it with
+/// `mode`, as one unit.
 /// `Ok(None)`: the limit is reached, or (for a replace) the active tokens
 /// changed; nothing was stored and nothing may be shown. `Ok(Some((id, token)))`: show [`NewToken::reveal`] once.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "a reference keeps each input visible"
+)]
 pub async fn create_token(
     pool: &SqlitePool,
     format: &TokenFormat,
     app: &str,
     principal: &str,
     name: &str,
+    permissions: &Permissions,
     mode: CreateMode,
     now: i64,
 ) -> Result<Option<(i64, NewToken)>, HostError> {
     let token = format.generate()?;
-    let create = sql::create(app, principal, &token, name, mode, now)?;
+    let create = sql::create(app, principal, &token, name, permissions, mode, now)?;
     let results = run_batch(pool, create.statements()).await?;
     let ids = results
         .iter()
@@ -46,8 +52,10 @@ pub async fn find(
         Ok(FoundRow {
             id: row.try_get("id")?,
             principal: row.try_get("principal")?,
+            name: row.try_get("name")?,
             digest: row.try_get("digest")?,
             last_used_at: row.try_get("last_used_at")?,
+            permissions: row.try_get("permissions")?,
         })
     };
     let row = read(row).map_err(|_| HostError::Unavailable)?;
@@ -110,6 +118,8 @@ pub struct TokenInfo {
     pub last_used_at: Option<i64>,
     /// Unix seconds, `None`: active.
     pub revoked_at: Option<i64>,
+    /// What it may do.
+    pub permissions: Permissions,
 }
 
 /// The tokens of `principal`, newest first (one statement).
@@ -129,10 +139,28 @@ pub async fn list_tokens(
                 created_at: row.try_get("created_at")?,
                 last_used_at: row.try_get("last_used_at")?,
                 revoked_at: row.try_get("revoked_at")?,
+                permissions: Permissions::from_stored(row.try_get("permissions")?),
             })
         })
         .collect::<Result<_, sqlx::Error>>()
         .map_err(|_| HostError::Unavailable)
+}
+
+/// Replaces the permissions of the token `id` of `principal` (one
+/// statement). Returns the number of changed rows: 0 when the token is not
+/// active or not theirs.
+pub async fn set_permissions(
+    pool: &SqlitePool,
+    app: &str,
+    principal: &str,
+    id: i64,
+    permissions: &Permissions,
+) -> Result<u64, HostError> {
+    changes(
+        pool,
+        &sql::set_permissions(app, principal, id, permissions)?,
+    )
+    .await
 }
 
 /// Revokes the token `id` of `principal` (one statement). Returns the

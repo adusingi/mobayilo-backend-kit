@@ -10,8 +10,8 @@ use serde::Serialize;
 /// tool input. A larger body is a 413.
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
 
-/// The header that a UTCP call template sends (`utcp`), so that a report can
-/// tell UTCP calls from other REST calls.
+/// The header that a UTCP call template (`utcp`) and a command line (`cli`)
+/// send, so that a report can tell their calls from other REST calls.
 pub const SURFACE_HEADER: &str = "X-Agent-Surface";
 
 /// An HTTP request, as the host received it.
@@ -186,6 +186,9 @@ impl fmt::Debug for Response {
 
 /// What the host decided about the caller, before dispatch. The crate does
 /// no token lookup and counts nothing; it writes the answer of the decision.
+///
+/// A caller that is refused needs no body: leave [`Request::body`] empty. Each
+/// interface then answers in its own form, without the id of the message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Admission {
     /// No credential was sent. Public tools run; a token tool is a 401 with
@@ -224,10 +227,13 @@ pub struct Context<'a, B: ?Sized> {
 /// The interface of a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Interface {
-    /// A REST route without `X-Agent-Surface: utcp`.
+    /// A REST route without a known `X-Agent-Surface`.
     Rest,
     /// A REST route with `X-Agent-Surface: utcp` (a UTCP call template).
     Utcp,
+    /// A REST route with `X-Agent-Surface: cli` (a command line, for example
+    /// one that the crate `agent-cli` makes).
+    Cli,
     /// The MCP endpoint.
     Mcp,
     /// The A2A endpoint (JSON-RPC, A2A 1.0).
@@ -235,12 +241,13 @@ pub enum Interface {
 }
 
 impl Interface {
-    /// `rest`, `utcp`, `mcp` or `a2a`.
+    /// `rest`, `utcp`, `cli`, `mcp` or `a2a`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Rest => "rest",
             Self::Utcp => "utcp",
+            Self::Cli => "cli",
             Self::Mcp => "mcp",
             Self::A2a => "a2a",
         }

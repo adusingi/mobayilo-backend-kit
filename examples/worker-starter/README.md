@@ -12,6 +12,8 @@ Maintained by adusingi. AI tools wrote much of the code.
 A Cloudflare Worker in Rust that uses the crates of this repository together. It is the
 integration test of the crates and the start for a new product: copy this folder.
 
+- The connections to D1, to the rate-limit bindings and to the mail provider come from
+  [`worker-host`](../../crates/worker-host/README.md); this folder has no adapter of its own.
 - Sign-in by email with a 6-digit code and a link (`passwordless-auth`), the email text
   (`passwordless-email`), mail over HTTP (`mail-delivery`): ZeptoMail in production,
   Mailpit in development. The client of the send limits is the `ClientKey` of
@@ -100,11 +102,11 @@ integration test of the crates and the start for a new product: copy this folder
 | `src/routes/newsletter_mail.rs` | The confirmation email, built and sent after the answer (`wait_until`). |
 | `src/routes/newsletter_confirm.rs` | The confirm page, its name form, the consent sentence and its version, and its `POST`. |
 | `src/routes/newsletter_unsubscribe.rs` | The unsubscribe page and its `POST` (also the one-click `POST`). |
-| `src/limits.rs` | The counter of `rate-limit` over the rate-limit bindings, and the minute limits of the two forms. |
-| `src/store.rs` | The D1 adapter for the statements of `passwordless_auth::sql`. |
-| `src/form_store.rs` | The D1 adapter for the statements of `forms::sql` (the contact form and the daily limits of the newsletter form). |
-| `src/newsletter_store.rs` | The D1 adapter for the statements of `newsletter::sql`. |
-| `src/mail.rs` | Renders the email and sends the prepared request with `fetch`. |
+| `src/limits.rs` | The minute limits of the two forms. |
+| `src/store.rs` | The rows of the statements of `passwordless_auth::sql`, and the check of their migration. |
+| `src/form_store.rs` | The record of one send of `forms::sql` (the contact form and the daily limits of the newsletter form). |
+| `src/newsletter_store.rs` | Runs the statements of `newsletter::sql` and gives their decisions. |
+| `src/mail.rs` | Renders the email and sends it. |
 | `src/http.rs`, `src/pages.rs`, `src/newsletter_pages.rs` | Request helpers, security headers, HTML. |
 | `migrations/0001_passwordless_auth.sql` | `sql::SCHEMA` of 0.2.0 as a D1 migration. |
 | `migrations/0002_passwordless_auth_0_3.sql` | `sql::MIGRATION_0_3`: the network column of the send log. |
@@ -205,7 +207,7 @@ test polls Mailpit (at most 15 s) and never sleeps a fixed time for it. A check 
 email came first subscribes a new address and waits until its email has arrived, then
 1 s more: the email of each earlier request was sent before it.
 
-Result on 2026-12-23: **293 of 293 checks passed**, with Mailpit v1.31.4
+Result on 2027-01-01: **293 of 293 checks passed**, with Mailpit v1.31.4
 over its HTTP API (not a stub). Other ports: `E2E_PORT`, `E2E_INSPECTOR_PORT`,
 `E2E_MAILPIT_PORT`, `E2E_SMTP_PORT`, `E2E_SLOW_MAIL_PORT` (see `scripts/serve.sh`). The script stops with a clear message when a
 port is already in use or when Mailpit or the Worker ends before it answers. At the end
@@ -238,7 +240,7 @@ button). Each newsletter page, the contact page and the sign-in page are checked
 nothing is wider than the window, each field has a label, each element that Tab reaches
 shows a focus ring; the screenshots are under `.wrangler/browser/screens`. It uses the
 same start-up and ports as `e2e.sh`, under `.wrangler/browser`. CI runs it. Result on
-2026-12-23: **241 of 241 checks passed** in Chromium 161
+2027-01-01: **241 of 241 checks passed** in Chromium 161
 (Playwright 1.66.1). With `no-referrer` the email
 form `POST` gets 403, because Chromium sends `Origin: null`.
 
@@ -297,7 +299,7 @@ Worker answers the button of a person and the one-click `POST` of a mail app.
    Cloudflare location. Workers Logs stay off (`observability`), because a
    log of the full URL holds a working link.
 
-In a copy outside this repository, replace the six `path` dependencies in `Cargo.toml`
+In a copy outside this repository, replace the seven `path` dependencies in `Cargo.toml`
 with `{ git = "https://github.com/adusingi/mobayilo-backend-kit", tag = "<tag>" }`.
 
 ## Measurements
@@ -333,6 +335,10 @@ the starter before the newsletter (commit `92d8ff7`) to 755 079 B and 270 256 B
 recheck of review 24 (the daily limits of the newsletter form, the time limit of each
 send, the version field of the confirm page) it is 838 461 B raw and 297 738 B gzip -9
 (+4.6 KB and +1.9 KB; measured locally on 2026-12-23).
+
+With `worker-host` in the place of the adapters of this folder (ticket 28)
+`build/index_bg.wasm` is 835 325 B raw and 295 094 B gzip -9; the same toolchain builds the
+starter before it to 838 335 B and 297 728 B (measured locally on 2027-01-01).
 
 The free plan accepts 3 MB after compression. Most of the size of `passwordless-email`
 comes from its `url` dependency (IDNA and Unicode tables).

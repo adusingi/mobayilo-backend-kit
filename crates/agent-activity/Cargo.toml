@@ -1,0 +1,17 @@
+[package]
+name = "agent-activity"
+description = "A record of what the agents of a person did, and when: checked values and the D1 and SQLite storage contract for insert, list in pages and prune."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Logic only, with no dependency. The tests run each statement on real SQLite.
+[dev-dependencies]
+sqlx.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

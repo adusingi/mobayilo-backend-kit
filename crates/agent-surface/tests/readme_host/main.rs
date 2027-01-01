@@ -1,4 +1,4 @@
-//! The code of README step 4, compiled and run against `api-tokens` and
+//! The code of README step 4, here and in `rate-limit`, compiled and run against `api-tokens` and
 //! `rate-limit` with a fake store and a fake counter. Every case goes
 //! through REST and through MCP `tools/call`. A test keeps the README
 //! block equal to the marked code of this file, so the sample cannot drift.
@@ -7,10 +7,11 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod counter;
+mod permissions;
 mod store;
 
 use agent_surface::{Answer, Context, Request};
-use api_tokens::NewToken;
+use api_tokens::{NewToken, Permissions};
 use common::registry::{Catalog, Memory};
 use common::{REGISTRY, block_on, call, json_request};
 use counter::Fake;
@@ -28,14 +29,10 @@ const LEVELS: Levels = Levels {
     token: Level::new("RATE_LIMIT_TOKEN", 100, Period::Sixty, OnFailure::Refuse),
 };
 
-// README step 4: begin
-use agent_surface::Admission;
+// README of rate-limit, step 4: begin
 use api_tokens::sql::{self, ActiveToken};
 use api_tokens::{PresentedToken, TokenFormat};
 use rate_limit::{Admitted, ClientKey, Counter, Denied, TokenKey, admit};
-
-/// The challenge for a token that is malformed, unknown or revoked.
-const INVALID_TOKEN: &str = "Bearer error=\"invalid_token\"";
 
 /// The lookup of `admit`: the active token of this app with this digest.
 async fn find_token(
@@ -50,23 +47,35 @@ async fn find_token(
     Ok(Some((TokenKey::new(&active.id().to_string()), active)))
 }
 
-/// The caller of one request, from the raw values of its headers: the
-/// `Admission` for `handle` and, for a token, its row. `Err`: the lookup
-/// failed; answer 503 yourself.
-async fn caller(
+/// The checks of one request, from the raw values of its headers.
+async fn admit_request(
     counter: &impl Counter,
     store: &Store,
     format: &TokenFormat,
     address: Option<&str>,
     authorization: Option<&str>,
     x_api_key: Option<&str>,
-) -> Result<(Admission, Option<ActiveToken>), StoreError> {
+) -> Result<Admitted<ActiveToken>, Denied<StoreError>> {
     let client = ClientKey::from_address(address);
     let presented = format.from_headers(authorization, x_api_key);
-    let admitted = admit(counter, &LEVELS, &client, presented, async |token| {
+    admit(counter, &LEVELS, &client, presented, async |token| {
         find_token(store, token).await
     })
-    .await;
+    .await
+}
+// README of rate-limit, step 4: end
+
+// README step 4: begin
+use agent_surface::Admission;
+
+/// The challenge for a token that is malformed, unknown or revoked.
+const INVALID_TOKEN: &str = "Bearer error=\"invalid_token\"";
+
+/// The `Admission` for `handle` and, for a token, its row. `Err`: the lookup
+/// failed; answer 503 yourself.
+fn decide(
+    admitted: Result<Admitted<ActiveToken>, Denied<StoreError>>,
+) -> Result<(Admission, Option<ActiveToken>), StoreError> {
     Ok(match admitted {
         Ok(Admitted::Anonymous) => (Admission::Anonymous, None),
         Ok(Admitted::Token(active)) => (Admission::Allowed, Some(active)),
@@ -83,6 +92,18 @@ async fn caller(
 }
 // README step 4: end
 
+/// The two steps together: who sends a request with these headers.
+async fn caller(
+    counter: &impl Counter,
+    store: &Store,
+    format: &TokenFormat,
+    address: Option<&str>,
+    authorization: Option<&str>,
+    x_api_key: Option<&str>,
+) -> Result<(Admission, Option<ActiveToken>), StoreError> {
+    decide(admit_request(counter, store, format, address, authorization, x_api_key).await)
+}
+
 /// The store with an active and a revoked token of `user-1`.
 struct Tokens {
     format: TokenFormat,
@@ -96,8 +117,8 @@ fn tokens() -> Tokens {
     let store = Store::default();
     let active = format.generate().unwrap();
     let revoked = format.generate().unwrap();
-    store.insert(APP, "user-1", &active, false);
-    store.insert(APP, "user-1", &revoked, true);
+    store.insert(APP, "user-1", &active, &Permissions::default(), false);
+    store.insert(APP, "user-1", &revoked, &Permissions::default(), true);
     Tokens {
         format,
         store,
@@ -247,17 +268,20 @@ fn a_store_failure_is_an_error_for_the_host() {
 }
 
 #[test]
-fn the_readme_shows_the_code_of_step_4() {
+fn the_readmes_show_this_code() {
     let source = include_str!("main.rs");
-    let begin = "// README step 4: begin\n";
-    let start = source.find(begin).unwrap() + begin.len();
-    let stop = source.find("// README step 4: end\n").unwrap();
-    // The README block sits in a numbered list: 3 spaces of indentation.
-    let readme: String = include_str!("../../README.md")
-        .lines()
-        .map(|line| line.strip_prefix("   ").unwrap_or(line))
-        .map(|line| format!("{line}\n"))
-        .collect();
-    let code = format!("```rust\n{}```\n", &source[start..stop]);
-    assert!(readme.contains(&code), "README step 4 differs");
+    let rate_limit = include_str!("../../../rate-limit/README.md");
+    for (mark, readme) in [
+        ("README step 4", include_str!("../../README.md")),
+        ("README of rate-limit, step 4", rate_limit),
+    ] {
+        let begin = format!("// {mark}: begin\n");
+        let start = source.find(&begin).unwrap() + begin.len();
+        let stop = source.find(&format!("// {mark}: end\n")).unwrap();
+        // The README block sits in a numbered list: 3 spaces of indentation.
+        let lines = readme.lines();
+        let lines = lines.map(|line| line.strip_prefix("   ").unwrap_or(line).to_owned() + "\n");
+        let code = format!("```rust\n{}```\n", &source[start..stop]);
+        assert!(lines.collect::<String>().contains(&code), "{mark} differs");
+    }
 }

@@ -29,12 +29,14 @@ Indirect: 4 more parts, through the parts above.
 
 ## Used by
 
-- [module `agent-surface::a2a`](a2a.md) · approximate · `use` line, and 1 relation of a part inside · [`crates/agent-surface/src/a2a/mod.rs:41`](../../../../crates/agent-surface/src/a2a/mod.rs#L41)
+- [module `agent-surface::a2a`](a2a.md) · approximate · `use` line, and 1 relation of a part inside · [`crates/agent-surface/src/a2a/mod.rs:43`](../../../../crates/agent-surface/src/a2a/mod.rs#L43)
 - [module `agent-surface::mcp`](mcp.md) · approximate · `use` line, and 2 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:40`](../../../../crates/agent-surface/src/mcp/mod.rs#L40)
-- [module `agent-surface::rest`](rest.md) · approximate · `use` line · [`crates/agent-surface/src/rest/mod.rs:24`](../../../../crates/agent-surface/src/rest/mod.rs#L24)
+- [module `agent-surface::rest`](rest.md) · approximate · `use` line · [`crates/agent-surface/src/rest/mod.rs:25`](../../../../crates/agent-surface/src/rest/mod.rs#L25)
 - [module `agent-surface::serve`](serve.md) · approximate · `use` line · [`crates/agent-surface/src/serve.rs:6`](../../../../crates/agent-surface/src/serve.rs#L6)
 - [module `agent-surface::testkit`](testkit.md) · approximate · `use` line, and 4 relations of parts inside · [`crates/agent-surface/src/testkit/mod.rs:26`](../../../../crates/agent-surface/src/testkit/mod.rs#L26)
 - [module `agent-surface::views`](views.md) · approximate · `use` line, and 4 relations of parts inside · [`crates/agent-surface/src/views/mod.rs:21`](../../../../crates/agent-surface/src/views/mod.rs#L21)
+
+Indirect: 1 more part, through the parts above.
 
 ## Neighbours
 

@@ -9,11 +9,11 @@
 //! (`wait_until`), so neither the text nor the time of the answer tells
 //! who is on the list.
 
+use super::Ctx;
 use super::newsletter_confirm::CONSENT_TEXT;
 use super::newsletter_mail::send_confirmation;
-use super::{Ctx, now};
 use crate::http::{header, page};
-use crate::limits::{Bindings, NEWSLETTER_MINUTE, NEWSLETTER_NETWORK_MINUTE};
+use crate::limits::{NEWSLETTER_MINUTE, NEWSLETTER_NETWORK_MINUTE};
 use crate::{form_store, newsletter_pages, newsletter_store};
 use forms::sql::{DailyLimits, SendDecision};
 use forms::{Accepted, Entry, Field, Form, Page, Refusal, RequestHeaders, StampPolicy};
@@ -21,6 +21,8 @@ use newsletter::Subscription;
 use newsletter::sql::{self, ConfirmPolicy, SubscribeDecision};
 use rate_limit::{ClientKey, NetworkKey, check_client, check_network};
 use worker::{Request, Response, Result};
+use worker_host::limits::Bindings;
+use worker_host::{client_address, now};
 
 /// The one list of this Worker.
 pub const LIST: &str = "news";
@@ -122,7 +124,7 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         return refused(ctx, refusal);
     }
     // The minute limits come before the body is read and before any D1 row.
-    let address = header(req, "cf-connecting-ip");
+    let address = client_address(req);
     let counter = Bindings::new(&ctx.env);
     let client = ClientKey::from_address(address.as_deref());
     let network = NetworkKey::from_address(address.as_deref());

@@ -100,8 +100,8 @@ SQLite are supported. PostgreSQL is not supported in this release.**
 
 ## Use it in a Worker with D1
 
-Map each `sql::Statement` to a D1 prepared statement as in the `topup-payments`
-README.
+[`worker-host`](../worker-host/README.md) (feature `stripe-protocol`) runs each
+`sql::Statement`. For an adapter of your own, see the `topup-payments` README.
 
 1. **Schema.** Put `sql::SCHEMA` in a D1 migration and apply it.
 2. **Customer.** `plan_customer(beta, existing, CustomerRequest { user_id, email,

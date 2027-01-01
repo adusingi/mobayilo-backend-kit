@@ -36,6 +36,11 @@ fn rest_and_utcp_calls() {
         host.send(&utcp).report,
         Some(report("get_item", Interface::Utcp, "not_found", None))
     );
+    let cli = Request::new("GET", ORIGIN, "/api/v1/tags").with_header("X-Agent-Surface", "cli");
+    assert_eq!(
+        host.send(&cli).report,
+        Some(report("list_tags", Interface::Cli, "ok", None))
+    );
     let answer = host.send(&json_request(
         "POST",
         "/api/v1/items",

@@ -6,10 +6,11 @@
 //! tool's responses carry no CORS header, so a page on another origin cannot
 //! read them.
 
-mod example;
+mod client;
 mod route;
 
-pub(crate) use example::example_request;
+pub(crate) use client::example_request;
+pub use client::{ClientRequest, client_request};
 
 pub(crate) use route::too_large;
 pub use route::{Route, build_input, route};
@@ -95,6 +96,7 @@ pub(crate) async fn handle<B: ?Sized>(
     }
     let interface = match req.header(SURFACE_HEADER) {
         Some(v) if v.trim().eq_ignore_ascii_case("utcp") => Interface::Utcp,
+        Some(v) if v.trim().eq_ignore_ascii_case("cli") => Interface::Cli,
         _ => Interface::Rest,
     };
     let (tool, params) = match route(registry.tools, &req.method, &req.path) {

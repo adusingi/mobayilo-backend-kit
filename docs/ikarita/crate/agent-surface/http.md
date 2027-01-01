@@ -28,14 +28,14 @@ None.
 
 ## Used by
 
-- [module `agent-surface::a2a`](a2a.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:40`](../../../../crates/agent-surface/src/a2a/mod.rs#L40)
+- [module `agent-surface::a2a`](a2a.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/a2a/mod.rs:42`](../../../../crates/agent-surface/src/a2a/mod.rs#L42)
 - [module `agent-surface::mcp`](mcp.md) · approximate · `use` line, path in the code, and 3 relations of parts inside · [`crates/agent-surface/src/mcp/mod.rs:39`](../../../../crates/agent-surface/src/mcp/mod.rs#L39)
-- [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-surface/src/rest/mod.rs:22`](../../../../crates/agent-surface/src/rest/mod.rs#L22)
+- [module `agent-surface::rest`](rest.md) · approximate · `use` line, path in the code, and 1 relation of a part inside · [`crates/agent-surface/src/rest/mod.rs:23`](../../../../crates/agent-surface/src/rest/mod.rs#L23)
 - [module `agent-surface::rpc`](rpc.md) · approximate · `use` line, path in the code, and 2 relations of parts inside · [`crates/agent-surface/src/rpc/mod.rs:14`](../../../../crates/agent-surface/src/rpc/mod.rs#L14)
 - [module `agent-surface::serve`](serve.md) · approximate · `use` line, path in the code · [`crates/agent-surface/src/serve.rs:5`](../../../../crates/agent-surface/src/serve.rs#L5)
 - [module `agent-surface::views`](views.md) · approximate · 2 relations of parts inside · [`crates/agent-surface/src/views/llms.rs:13`](../../../../crates/agent-surface/src/views/llms.rs#L13)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

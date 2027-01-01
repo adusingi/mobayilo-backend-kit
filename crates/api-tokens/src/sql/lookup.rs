@@ -2,13 +2,14 @@
 
 use super::{Statement, Value};
 use crate::digest::PresentedToken;
-use crate::{Error, check};
+use crate::{Error, Permissions, check};
 use std::time::Duration;
 
 /// Finds the active token with this digest in this app. `?1` app, `?2`
-/// digest. Returns `id`, `principal`, `digest`, `last_used_at`; give the
-/// row to [`FindActive::accepted`]. A revoked token is not found.
-pub const FIND_ACTIVE_TOKEN: &str = "SELECT id, principal, digest, last_used_at \
+/// digest. Returns `id`, `principal`, `name`, `digest`, `last_used_at`,
+/// `permissions`; give the row to [`FindActive::accepted`]. A revoked token
+/// is not found.
+pub const FIND_ACTIVE_TOKEN: &str = "SELECT id, principal, name, digest, last_used_at, permissions \
 FROM api_tokens WHERE app = ?1 AND digest = ?2 AND revoked_at IS NULL";
 
 /// Writes "last used", guarded: only on an active token, and only when the
@@ -79,7 +80,9 @@ impl<'a> FindActive<'a> {
     /// The token of the row that [`FindActive::statement`] returned. The
     /// stored digest is compared with the presented one in constant time
     /// (`subtle`); a row that does not match, or has an invalid id or time,
-    /// is an error. No row: refuse the request (401) with one message.
+    /// is an error. A damaged text of permissions is no error: the token has
+    /// no permission ([`Permissions::from_stored`]). No row: refuse the
+    /// request (401) with one message.
     pub fn accepted(&self, row: FoundRow) -> Result<ActiveToken, Error> {
         if !self.presented.matches(&row.digest) {
             return Err(Error::InvalidDigest);
@@ -88,7 +91,9 @@ impl<'a> FindActive<'a> {
         Ok(ActiveToken {
             id: check::id(row.id)?,
             principal: row.principal,
+            name: row.name,
             last_used_at,
+            permissions: Permissions::from_stored(&row.permissions),
         })
     }
 }
@@ -101,10 +106,14 @@ pub struct FoundRow {
     pub id: i64,
     /// Column `principal`.
     pub principal: String,
+    /// Column `name`.
+    pub name: String,
     /// Column `digest`.
     pub digest: Vec<u8>,
     /// Column `last_used_at`.
     pub last_used_at: Option<i64>,
+    /// Column `permissions`.
+    pub permissions: String,
 }
 
 /// An active token that a request presented. It deliberately has no
@@ -112,7 +121,9 @@ pub struct FoundRow {
 pub struct ActiveToken {
     id: i64,
     principal: String,
+    name: String,
     last_used_at: Option<i64>,
+    permissions: Permissions,
 }
 
 impl ActiveToken {
@@ -126,9 +137,27 @@ impl ActiveToken {
         &self.principal
     }
 
+    /// The name that the owner gave the token, for a page or a record that
+    /// says which agent did something. Two tokens can have the same name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// The last write of "last used", in Unix seconds (`None`: never used).
     pub fn last_used_at(&self) -> Option<i64> {
         self.last_used_at
+    }
+
+    /// The permissions of the token.
+    pub fn permissions(&self) -> &Permissions {
+        &self.permissions
+    }
+
+    /// Whether the token has exactly this permission. `write` does not
+    /// include `read`. An active token without the permission is known but
+    /// may not do this: answer 403, not 401.
+    pub fn allows(&self, permission: &str) -> bool {
+        self.permissions.allows(permission)
     }
 }
 

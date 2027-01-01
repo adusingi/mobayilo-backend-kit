@@ -5,12 +5,12 @@
 //! Mailpit in development.
 //!
 //! Modules: `config` reads and checks the settings, `routes` holds the
-//! handlers, `store` is the D1 adapter for the statements of
-//! `passwordless_auth::sql`, `form_store` the one for `forms::sql`,
-//! `newsletter_store` the one for `newsletter::sql`, `limits` the counter of
-//! `rate-limit` over the rate-limit bindings, `mail` renders the email and sends it with
-//! `fetch`, `http` reads requests and builds responses, `pages` and
-//! `newsletter_pages` are the HTML.
+//! handlers, `store` has the rows of `passwordless_auth::sql`, `form_store`
+//! records the sends of `forms::sql`, `newsletter_store` runs
+//! `newsletter::sql`, `limits` holds the minute limits, `mail` renders the
+//! email and sends it, `http` reads requests and builds responses, `pages`
+//! and `newsletter_pages` are the HTML. The crate `worker-host` runs the
+//! statements, counts the limits and sends the email.
 
 mod config;
 mod form_store;
@@ -24,8 +24,9 @@ mod routes;
 mod store;
 
 use config::{Config, setting};
-use routes::{Ctx, now};
+use routes::Ctx;
 use worker::{Context, Env, Request, Response, ScheduleContext, ScheduledEvent, event};
+use worker_host::{d1, now};
 
 /// Every request. A bad setting or a storage error gives a neutral error
 /// page; the log line names only the setting or the step, never a value.
@@ -76,17 +77,14 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let Ok(statements) = passwordless_auth::sql::prune(now()) else {
         return;
     };
-    if store::batch(&db, &statements).await.is_err() {
+    if d1::batch(&db, &statements).await.is_err() {
         worker::console_error!("prune: batch failed");
     }
-    let contact = forms::sql::prune(now())
-        .map_err(|e| worker::Error::from(e.to_string()))
-        .and_then(|statement| form_store::prune(&db, &statement));
-    let pruned = match contact {
-        Ok(prepared) => prepared.run().await.map(|_| ()),
-        Err(error) => Err(error),
+    let pruned = match forms::sql::prune(now()) {
+        Ok(statement) => d1::run(&db, &statement).await.is_ok(),
+        Err(_) => false,
     };
-    if pruned.is_err() {
+    if !pruned {
         worker::console_error!("prune: form sends failed");
     }
     if newsletter_store::prune(&db, now()).await.is_err() {

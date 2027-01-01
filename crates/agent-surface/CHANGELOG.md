@@ -3,10 +3,35 @@ type: Changelog
 title: agent-surface changelog
 description: Changes of the agent-surface crate, newest first.
 tags: [rust, mcp, utcp, a2a, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # Changelog
+
+## 0.7.0 — 2027-01-01
+
+Breaking:
+
+- `Interface` has a new variant, `Cli` (`"cli"`): a REST call with the header
+  `X-Agent-Surface: cli`. A `match` without a wildcard arm does not compile until it
+  adds it.
+
+Changed (review 31):
+
+- `/mcp` and `/a2a` answer 401 or 403 to a caller that the host refused, also when the body is
+  empty or not valid. Before, an empty body gave a parse error. So a host can leave out the body
+  of a refused caller, as it already could for a 429. A valid message gets the same answer as
+  before, with its id.
+
+Added (ticket 27):
+
+- `rest::client_request` and `rest::ClientRequest`: the REST request that calls a tool
+  with an input, for a client that has the registry, such as a command line. A path value
+  that is empty, `.` or `..` is refused, because an HTTP client would change the route.
+  A `null` in a path or query field is no value, and is not sent as the text "null".
+  An input that the router would read as another one is refused (review 31): `id` and `slug`
+  together, the slug `42`, which is the id 42 in a path, and a field that a tool without a
+  body does not have.
 
 ## 0.6.0 — 2026-12-23
 

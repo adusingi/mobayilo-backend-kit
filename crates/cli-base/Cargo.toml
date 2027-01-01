@@ -1,0 +1,35 @@
+[package]
+name = "cli-base"
+description = "What every command line needs: output for people and JSON, errors with a hint, one list of exit codes, the token in the keychain, login, status, doctor, questions, and a description of the program for agents."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# A connection crate: it uses the terminal, HTTP and the keychain, and it is
+# native only. No logic crate may depend on it (CONTRIBUTING.md).
+[dependencies]
+# Builder API: agent-cli makes the commands at run time from a registry.
+clap.workspace = true
+clap_complete.workspace = true
+# macOS Keychain, Windows Credential Manager, Secret Service on Linux (zbus).
+keyring.workspace = true
+reqwest = { workspace = true, features = ["blocking"] }
+rpassword.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+terminal_size.workspace = true
+unicode-width.workspace = true
+
+[features]
+# `testkit`: a fake computer that runs a whole program in the process of the
+# test, and `testkit::check` for the commands of a program.
+testkit = []
+
+[dev-dependencies]
+cli-base = { path = ".", features = ["testkit"] }
+
+[lints]
+workspace = true

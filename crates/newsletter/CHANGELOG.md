@@ -3,10 +3,17 @@ type: Changelog
 title: newsletter changelog
 description: Changes of the newsletter crate, newest first.
 tags: [rust, newsletter, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T19:21:52+09:00" }
 ---
 
 # Changelog
+
+## 0.7.0 — 2027-01-01
+
+### Documentation
+
+- In a Cloudflare Worker, the new crate `worker-host` does the connections, so the README points to
+  it and not to an adapter to copy. No code change.
 
 ## 0.6.0 — 2026-12-23
 

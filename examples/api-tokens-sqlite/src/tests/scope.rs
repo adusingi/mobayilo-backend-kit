@@ -115,3 +115,18 @@ async fn a_malformed_token_is_refused_before_any_lookup() {
     let none = authenticate(&fixture.first, format(), APP, None, None, every, NOW).await;
     assert!(matches!(none, Ok(None)), "no token: no lookup, no error");
 }
+
+#[tokio::test]
+async fn a_found_token_has_its_owner_and_its_name() {
+    let fixture = Fixture::new("name").await;
+    let pool = &fixture.first;
+    let mode = CreateMode::AtMost(5);
+    for name in ["Laptop \u{e9}", "Night job"] {
+        let (_, token) = create_token(pool, format(), APP, "user-1", name, &NONE, mode, NOW)
+            .await
+            .unwrap()
+            .unwrap();
+        let found = active(pool, APP, token.reveal()).await.unwrap();
+        assert_eq!((found.principal(), found.name()), ("user-1", name));
+    }
+}

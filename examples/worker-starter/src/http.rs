@@ -8,12 +8,6 @@ pub const SESSION_COOKIE: &str = "__Host-session";
 /// The largest email or code form this Worker reads.
 const MAX_FORM_BYTES: usize = 4 * 1024;
 
-/// The method exactly as the client sent it. `worker::Request::method()`
-/// maps an unknown method to `GET`, so it is not the real method.
-pub fn method(req: &Request) -> String {
-    req.inner().method()
-}
-
 /// One request header.
 pub fn header(req: &Request, name: &str) -> Option<String> {
     req.headers().get(name).ok().flatten()

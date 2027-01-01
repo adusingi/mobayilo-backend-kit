@@ -3,10 +3,12 @@
 
 use super::*;
 use crate::sql::{self, CreateMode, FoundRow, Statement, TouchInterval, Value};
-use crate::{Error, TokenDigest};
+use crate::{Error, Permissions, TokenDigest};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 const NOW: i64 = 1_766_000_000;
+static NONE: LazyLock<Permissions> = LazyLock::new(Permissions::default);
 const HEX: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
 /// The highest `?N` in the SQL text; every `?` is numbered.
@@ -40,8 +42,10 @@ fn found(id: i64, digest: Vec<u8>, last_used_at: Option<i64>) -> FoundRow {
     FoundRow {
         id,
         principal: "user-1".to_owned(),
+        name: "CI".to_owned(),
         digest,
         last_used_at,
+        permissions: String::new(),
     }
 }
 
@@ -55,13 +59,21 @@ fn every_builder_binds_every_numbered_parameter() {
     let active = find
         .accepted(found(7, presented.digest.to_vec(), None))
         .unwrap();
-    let mut statements = sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(3), NOW)
-        .unwrap()
-        .statements;
+    let mut statements = sql::create(
+        "app-a",
+        "user-1",
+        &new,
+        "CI",
+        &NONE,
+        CreateMode::AtMost(3),
+        NOW,
+    )
+    .unwrap()
+    .statements;
     for newest_seen in [None, Some(7)] {
         let mode = CreateMode::Replace { newest_seen };
         statements.extend(
-            sql::create("app-a", "user-1", &new, "CI", mode, NOW)
+            sql::create("app-a", "user-1", &new, "CI", &NONE, mode, NOW)
                 .unwrap()
                 .statements,
         );
@@ -74,9 +86,10 @@ fn every_builder_binds_every_numbered_parameter() {
             .unwrap(),
     );
     statements.push(sql::list("app-a", "user-1").unwrap());
+    statements.push(sql::set_permissions("app-a", "user-1", 7, &NONE).unwrap());
     statements.push(sql::revoke("app-a", "user-1", 7, NOW).unwrap());
     statements.push(sql::revoke_all("app-a", "user-1", NOW).unwrap());
-    assert_eq!(statements.len(), 11);
+    assert_eq!(statements.len(), 12);
     for statement in &statements {
         assert_binds(statement);
     }
@@ -87,7 +100,7 @@ fn replace_is_one_batch_that_inserts_when_the_newest_is_the_seen_one_then_revoke
     let new = format().generate().unwrap();
     let replace = |newest_seen| {
         let mode = CreateMode::Replace { newest_seen };
-        sql::create("app-a", "user-1", &new, "CI", mode, NOW)
+        sql::create("app-a", "user-1", &new, "CI", &NONE, mode, NOW)
             .unwrap()
             .statements
     };
@@ -97,11 +110,20 @@ fn replace_is_one_batch_that_inserts_when_the_newest_is_the_seen_one_then_revoke
         order,
         [sql::INSERT_REPLACING_TOKEN, sql::REVOKE_REPLACED_TOKENS]
     );
-    assert!(matches!(batch[0].params()[6], Value::Integer(7)));
+    assert!(matches!(batch[0].params()[7], Value::Integer(7)));
     // No active token seen: 0, which no row id is.
-    assert!(matches!(replace(None)[0].params()[6], Value::Integer(0)));
+    assert!(matches!(replace(None)[0].params()[7], Value::Integer(0)));
     assert!(matches!(batch[1].params()[3], Value::Blob(digest) if digest == new.digest));
-    let single = sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(1), NOW).unwrap();
+    let single = sql::create(
+        "app-a",
+        "user-1",
+        &new,
+        "CI",
+        &NONE,
+        CreateMode::AtMost(1),
+        NOW,
+    )
+    .unwrap();
     assert_eq!(single.statements().len(), 1);
 }
 
@@ -109,7 +131,7 @@ fn replace_is_one_batch_that_inserts_when_the_newest_is_the_seen_one_then_revoke
 fn the_replace_guards_are_inside_the_statements() {
     assert!(sql::INSERT_REPLACING_TOKEN.contains(
         "WHERE (SELECT coalesce(max(id), 0) FROM api_tokens \
-         WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) = ?7"
+         WHERE app = ?1 AND principal = ?2 AND revoked_at IS NULL) = ?8"
     ));
     assert!(sql::REVOKE_REPLACED_TOKENS.contains(
         "AND id < (SELECT id FROM api_tokens WHERE digest = ?4 \
@@ -120,7 +142,7 @@ fn the_replace_guards_are_inside_the_statements() {
         let mode = CreateMode::Replace {
             newest_seen: Some(bad),
         };
-        let refused = sql::create("app-a", "user-1", &new, "CI", mode, NOW);
+        let refused = sql::create("app-a", "user-1", &new, "CI", &NONE, mode, NOW);
         assert!(matches!(refused, Err(Error::InvalidInput)), "{bad}");
     }
 }
@@ -129,13 +151,13 @@ fn the_replace_guards_are_inside_the_statements() {
 fn the_limit_is_checked_inside_the_insert() {
     assert!(sql::CREATE_TOKEN.contains(
         "WHERE (SELECT count(*) FROM api_tokens WHERE app = ?1 AND principal = ?2 \
-         AND revoked_at IS NULL) < ?7"
+         AND revoked_at IS NULL) < ?8"
     ));
     assert!(sql::IMPORT_TOKEN.contains("ON CONFLICT(digest) DO NOTHING"));
     let new = format().generate().unwrap();
     for limit in [0, sql::MAX_ACTIVE_LIMIT + 1] {
         let mode = CreateMode::AtMost(limit);
-        let refused = sql::create("app-a", "user-1", &new, "CI", mode, NOW);
+        let refused = sql::create("app-a", "user-1", &new, "CI", &NONE, mode, NOW);
         assert!(matches!(refused, Err(Error::InvalidInput)), "{limit}");
     }
 }
@@ -146,6 +168,7 @@ fn every_write_and_lookup_is_guarded_by_app_and_state() {
         sql::FIND_ACTIVE_TOKEN.contains("WHERE app = ?1 AND digest = ?2 AND revoked_at IS NULL")
     );
     assert!(sql::REVOKE_TOKEN.contains("WHERE id = ?1 AND app = ?2 AND principal = ?3"));
+    assert!(sql::SET_TOKEN_PERMISSIONS.contains("WHERE id = ?1 AND app = ?2 AND principal = ?3"));
     assert!(sql::TOUCH_TOKEN.contains("AND revoked_at IS NULL"));
     assert!(sql::TOUCH_TOKEN.contains("last_used_at <= ?3 - ?4"));
     assert!(
@@ -153,7 +176,11 @@ fn every_write_and_lookup_is_guarded_by_app_and_state() {
         "a list never returns a digest"
     );
     assert!(sql::REVOKE_REPLACED_TOKENS.contains("AND revoked_at IS NULL AND id <"));
-    for statement in [sql::REVOKE_TOKEN, sql::REVOKE_PRINCIPAL_TOKENS] {
+    for statement in [
+        sql::SET_TOKEN_PERMISSIONS,
+        sql::REVOKE_TOKEN,
+        sql::REVOKE_PRINCIPAL_TOKENS,
+    ] {
         assert!(statement.ends_with("AND revoked_at IS NULL"), "{statement}");
         assert!(!statement.contains("DELETE"));
     }
@@ -166,9 +193,11 @@ fn milliseconds_and_bad_scopes_are_refused() {
     let mode = CreateMode::Replace { newest_seen: None };
     let time = |result: Result<sql::Create<'_>, Error>| matches!(result, Err(Error::InvalidTime));
     assert!(time(sql::create(
-        "app-a", "user-1", &new, "CI", mode, millis
+        "app-a", "user-1", &new, "CI", &NONE, mode, millis
     )));
-    assert!(time(sql::create("app-a", "user-1", &new, "CI", mode, -1)));
+    assert!(time(sql::create(
+        "app-a", "user-1", &new, "CI", &NONE, mode, -1
+    )));
     assert!(matches!(
         sql::revoke("app-a", "user-1", 1, millis),
         Err(Error::InvalidTime)
@@ -178,11 +207,17 @@ fn milliseconds_and_bad_scopes_are_refused() {
         Err(Error::InvalidTime)
     ));
     let input = |result: Result<sql::Create<'_>, Error>| matches!(result, Err(Error::InvalidInput));
-    assert!(input(sql::create("", "user-1", &new, "CI", mode, NOW)));
-    assert!(input(sql::create("app-a", "a b", &new, "CI", mode, NOW)));
-    assert!(input(sql::create("app-a", "user-1", &new, "", mode, NOW)));
     assert!(input(sql::create(
-        "app-a", "user-1", &new, "a\nb", mode, NOW
+        "", "user-1", &new, "CI", &NONE, mode, NOW
+    )));
+    assert!(input(sql::create(
+        "app-a", "a b", &new, "CI", &NONE, mode, NOW
+    )));
+    assert!(input(sql::create(
+        "app-a", "user-1", &new, "", &NONE, mode, NOW
+    )));
+    assert!(input(sql::create(
+        "app-a", "user-1", &new, "a\nb", &NONE, mode, NOW
     )));
     assert!(matches!(
         sql::revoke("app-a", "user-1", 0, NOW),

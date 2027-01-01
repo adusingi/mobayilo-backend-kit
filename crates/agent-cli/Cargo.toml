@@ -1,0 +1,28 @@
+[package]
+name = "agent-cli"
+description = "The command line of an agent-surface registry: one command for each tool, with typed flags, --dry-run, a question before a dangerous call, tables and the exact command for the next page. On top of cli-base."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# A connection crate, as cli-base: native only. No logic crate may depend on
+# it (CONTRIBUTING.md).
+[dependencies]
+agent-surface = { path = "../agent-surface" }
+cli-base = { path = "../cli-base" }
+serde_json = { workspace = true, features = ["raw_value"] }
+
+[features]
+# `testkit::check`: one call that checks the commands against the registry.
+testkit = ["cli-base/testkit"]
+
+[dev-dependencies]
+agent-cli = { path = ".", features = ["testkit"] }
+schemars.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

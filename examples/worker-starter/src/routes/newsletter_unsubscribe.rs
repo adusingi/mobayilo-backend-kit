@@ -5,14 +5,15 @@
 //! a bad link costs one HMAC and no D1 row, and a limit must never stop an
 //! unsubscribe with a valid link.
 
+use super::Ctx;
 use super::newsletter::LIST;
-use super::{Ctx, now};
-use crate::http::{link_page, method};
+use crate::http::link_page;
 use crate::newsletter_pages::{self, link_notice};
 use crate::newsletter_store;
 use newsletter::UnsubscribeLink;
 use newsletter::sql::{self, UnsubscribeDecision};
 use worker::{Request, Response, Result};
+use worker_host::{method, now};
 
 const BAD_LINK: &str = "This link does not work. Open the whole link from the email.";
 const DONE: &str = "You are unsubscribed. You get no more newsletters at this address.";

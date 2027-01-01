@@ -4,10 +4,10 @@
 //! happened: "sent" only after the provider accepted the message, never
 //! when nothing was sent.
 
+use super::Ctx;
 use super::contact_mail::message;
-use super::{Ctx, now};
 use crate::http::{header, page};
-use crate::limits::{Bindings, CONTACT_MINUTE};
+use crate::limits::CONTACT_MINUTE;
 use crate::mail::send_message;
 use crate::{form_store, pages};
 use forms::sql::{self, DailyLimits, SendDecision};
@@ -15,6 +15,8 @@ use forms::{Accepted, Entry, Field, Form, Page, Refusal, RequestHeaders, StampPo
 use mail_delivery::DeliveryOutcome;
 use rate_limit::{ClientKey, NetworkKey, check_client};
 use worker::{Request, Response, Result};
+use worker_host::limits::Bindings;
+use worker_host::{client_address, now};
 
 /// The contact form: one definition for the checks and the HTML.
 pub const CONTACT: Form = Form::new(
@@ -96,7 +98,7 @@ pub async fn post(ctx: &Ctx, req: &mut Request) -> Result<Response> {
         return refused(ctx, refusal);
     }
     // The minute limit comes before the body is read and before any D1 row.
-    let address = header(req, "cf-connecting-ip");
+    let address = client_address(req);
     let client = ClientKey::from_address(address.as_deref());
     let counter = Bindings::new(&ctx.env);
     if let Err(refusal) = check_client(&counter, &CONTACT_MINUTE, &client).await {

@@ -45,6 +45,7 @@ None.
 
 - [crate `subscription-payments`](subscription-payments.md) · exact · Cargo dependency, `use` line, path in the code, and 9 relations of parts inside · [`crates/subscription-payments/Cargo.toml:14`](../../../crates/subscription-payments/Cargo.toml#L14)
 - [crate `topup-payments`](topup-payments.md) · exact · Cargo dependency, `use` line, path in the code, and 7 relations of parts inside · [`crates/topup-payments/Cargo.toml:12`](../../../crates/topup-payments/Cargo.toml#L12)
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:28`](../../../crates/worker-host/Cargo.toml#L28)
 
 ## Neighbours
 
@@ -53,8 +54,10 @@ flowchart TB
   crate__stripe_protocol("crate stripe-protocol · library"):::this
   crate__subscription_payments("crate subscription-payments · library")
   crate__topup_payments("crate topup-payments · library")
+  crate__worker_host("crate worker-host · library")
   crate__subscription_payments --> crate__stripe_protocol
   crate__topup_payments --> crate__stripe_protocol
+  crate__worker_host --> crate__stripe_protocol
   classDef this stroke-width:3px
 ```
 

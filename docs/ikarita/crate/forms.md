@@ -78,7 +78,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:20`](../../../crates/worker-host/Cargo.toml#L20)
 
 ## Neighbours
 
@@ -86,9 +86,11 @@ None.
 flowchart TB
   crate__forms("crate forms · library"):::this
   crate__mail_delivery("crate mail-delivery · library")
+  crate__worker_host("crate worker-host · library")
   outside_service__service_cloudflare_turnstile[/"bot check service Cloudflare Turnstile"/]
   crate__forms --> crate__mail_delivery
   crate__forms -.-> outside_service__service_cloudflare_turnstile
+  crate__worker_host --> crate__forms
   classDef this stroke-width:3px
 ```
 

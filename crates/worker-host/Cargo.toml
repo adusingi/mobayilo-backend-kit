@@ -1,0 +1,50 @@
+[package]
+name = "worker-host"
+description = "The connections of a Cloudflare Worker for the logic crates of this repository: D1, the rate-limit bindings, the requests and the callers of agent-surface, and mail."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# A connection crate: it depends on the `worker` crate and runs only in a
+# Cloudflare Worker. No logic crate may depend on it (CONTRIBUTING.md). It
+# also compiles natively, so that the workspace checks and the tests of the
+# parts without a Worker run as for every other crate.
+[dependencies]
+worker.workspace = true
+agent-activity = { workspace = true, optional = true }
+agent-surface = { path = "../agent-surface", optional = true }
+api-tokens = { workspace = true, optional = true }
+forms = { workspace = true, optional = true }
+# Reads a body chunk by chunk, up to its limit; `worker` has it too.
+futures-util = { workspace = true, optional = true }
+mail-delivery = { workspace = true, optional = true }
+newsletter = { workspace = true, optional = true }
+passwordless-auth = { workspace = true, optional = true }
+rate-limit = { path = "../rate-limit", optional = true }
+serde = { workspace = true, optional = true }
+stripe-protocol = { workspace = true, optional = true }
+
+# One feature for each logic crate that a product uses. Nothing is on by default.
+[features]
+# D1 for statements of the product itself; each crate with SQL turns it on.
+d1 = ["worker/d1", "dep:serde"]
+agent-activity = ["d1", "dep:agent-activity"]
+agent-surface = ["dep:agent-surface", "dep:futures-util"]
+api-tokens = ["d1", "dep:api-tokens"]
+forms = ["d1", "dep:forms"]
+mail-delivery = ["dep:mail-delivery", "dep:futures-util"]
+newsletter = ["d1", "dep:newsletter"]
+passwordless-auth = ["d1", "dep:passwordless-auth"]
+rate-limit = ["dep:rate-limit"]
+# The statements of topup-payments and of subscription-payments.
+stripe-protocol = ["d1", "dep:stripe-protocol"]
+
+# The registry of the test of the permission step.
+[dev-dependencies]
+schemars.workspace = true
+
+[lints]
+workspace = true
