@@ -106,7 +106,7 @@ fn no_output_shows_the_token() {
     )]);
     let fake = Fake::new()
         .variable("FILES_TOKEN", TOKEN)
-        .stdin(TOKEN)
+        .hidden_answer(TOKEN)
         .terminal(200);
     for line in [
         "login --with-token",

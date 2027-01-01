@@ -37,6 +37,16 @@ impl Session {
             })
     }
 
+    /// Checks that there is a token, and calls nobody. Call it before
+    /// [`confirm`](Self::confirm): a yes of the person must not end in "no
+    /// token".
+    ///
+    /// # Errors
+    /// `no_token` (exit 3), and the errors of [`token`](Self::token).
+    pub fn require_token(&self) -> Result<(), CliError> {
+        self.token_for(true).map(drop)
+    }
+
     /// The text of the token variable, for every server.
     pub(crate) fn variable_token(&self) -> Option<String> {
         self.machine().variable(self.app().token_variable)

@@ -16,25 +16,43 @@ pub(super) fn entry(app: &App) -> Entry {
         "Check the server, the keychain and the token",
         |session, _| run(session),
     )
-    .details("Each check that fails shows how to repair it. The exit code is the one of the first failure.")
+    .details(
+        "Each check that fails shows how to repair it. The exit code is the one of the first \
+         failure. \"unknown\" (null with --json): nobody checked it, and that is no failure.",
+    )
     .example(format!("{} doctor", app.name))
     .example(format!("{} doctor --json", app.name))
 }
 
-/// One check: what is good, or the error with its repair as the hint.
+/// One check: what was found, or the error with its repair as the hint.
 struct Check {
     name: &'static str,
+    /// The check could look at it. `false`: the result says only what is there.
+    done: bool,
     result: Result<String, CliError>,
+}
+
+impl Check {
+    /// `None`: nobody knows.
+    const fn ok(&self) -> Option<bool> {
+        match (&self.result, self.done) {
+            (Err(_), _) => Some(false),
+            (Ok(_), true) => Some(true),
+            (Ok(_), false) => None,
+        }
+    }
 }
 
 fn run(session: &Session) -> Result<(), CliError> {
     let checks = checks(session);
     let mut lines = Vec::new();
     let mut data = Vec::new();
-    for Check { name, result } in &checks {
+    for check in &checks {
+        let Check { name, result, .. } = check;
         let repair = result.as_ref().err().and_then(|e| e.hint.as_deref());
         let (word, message) = match result {
-            Ok(message) => ("ok", message),
+            Ok(message) if check.done => ("ok", message),
+            Ok(message) => ("unknown", message),
             Err(e) => ("failed", &e.message),
         };
         lines.push(format!("{word:<8}{name}: {}", crate::plain::line(message)));
@@ -42,12 +60,16 @@ fn run(session: &Session) -> Result<(), CliError> {
             lines.push(format!("{:<8}repair: {}", "", crate::plain::line(repair)));
         }
         data.push(json!({
-            "check": name, "ok": result.is_ok(), "message": message, "repair": repair,
+            "check": name, "ok": check.ok(), "message": message, "repair": repair,
         }));
     }
     let failed = checks.iter().filter(|c| c.result.is_err()).count();
+    let ok = match failed {
+        0 => checks.iter().all(|c| c.done).then_some(true),
+        _ => Some(false),
+    };
     session.output().value(
-        &json!({ "ok": failed == 0, "checks": Value::Array(data) }),
+        &json!({ "ok": ok, "checks": Value::Array(data) }),
         &lines.join("\n"),
     )?;
     match checks.into_iter().find_map(|check| check.result.err()) {
@@ -65,6 +87,7 @@ fn checks(session: &Session) -> Vec<Check> {
     let state = probe.token_state();
     let server = Check {
         name: "server",
+        done: true,
         result: probe
             .reachable
             .map(|()| format!("{} answers", session.server())),
@@ -91,11 +114,13 @@ fn checks(session: &Session) -> Vec<Check> {
         server,
         Check {
             name: "keychain",
+            done: true,
             result: keychain,
         },
     ];
     checks.extend(token.map(|result| Check {
         name: "token",
+        done: app.token_route.is_some(),
         result,
     }));
     checks

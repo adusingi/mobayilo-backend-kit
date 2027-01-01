@@ -152,6 +152,21 @@ fn a_proxy_gets_no_token_and_no_local_call() {
     assert!(!proxy.requests()[0].contains(TOKEN));
 }
 
+#[test]
+fn a_host_in_no_proxy_is_called_directly() {
+    let proxy = Server::new(vec![answer(502, "")]);
+    // Nobody listens here, so the direct call fails at once.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("https://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let fake = Fake::new().variable("HTTPS_PROXY", &proxy.address);
+    assert_eq!(run(&fake, &address, "files list").exit, 7);
+    assert_eq!(proxy.requests().len(), 1, "without NO_PROXY");
+    let fake = fake.variable("NO_PROXY", "127.0.0.1");
+    assert_eq!(run(&fake, &address, "files list").exit, 7);
+    assert_eq!(proxy.requests().len(), 1, "with NO_PROXY");
+}
+
 /// The HTTP client can read the proxy of the process by itself. This test runs
 /// a call again in a process with such a proxy, which does not exist.
 #[test]

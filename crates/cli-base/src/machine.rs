@@ -155,3 +155,17 @@ impl Machine {
         Ok(line.trim().to_owned())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The README promises these numbers.
+    #[test]
+    fn the_limits_of_a_call() {
+        let limits = Limits::DEFAULT;
+        assert_eq!(limits.connect.as_secs(), 10);
+        assert_eq!(limits.total.as_secs(), 90);
+        assert_eq!(limits.bytes, 32 * 1024 * 1024);
+    }
+}
