@@ -3,9 +3,9 @@ type: Ticket
 title: "26 — cli-base: what every command line needs"
 description: A connection crate for command lines - output for people and JSON, errors with a hint, one list of exit codes, the token in the keychain, login, status, doctor, questions, and a description of the program for agents.
 x-wayfinder-type: task
-x-wayfinder-status: open
+x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["25"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:20:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:54:14+09:00" }
 ---
 
 # 26 — cli-base: what every command line needs
@@ -69,8 +69,62 @@ The notice of a new version: no command line of the kit has a place yet that nam
 
 ## Done when
 
-- [ ] A test for each rule above, with the fake machine and a real local HTTP server
-- [ ] `testkit::check`: each example parses as its own command, each command has an example, no argument takes a secret
-- [ ] Every gate of the map passes (fmt, clippy with all features, tests, audit, deny, files under 300 lines, docs on every public item)
-- [ ] README with a short "use it" example that a test compiles, "What the host must do itself" and "Risks you accept"; CHANGELOG; the crate is in the root README and in `crates/PROVENANCE.md`
-- [ ] `## Outcome` written: what was built, what was measured, what stays open
+- [x] A test for each rule above, with the fake machine and a real local HTTP server
+- [x] `testkit::check`: each example parses as its own command, each command has an example, no argument takes a secret
+- [x] Every gate of the map passes (fmt, clippy with all features, tests, audit, deny, files under 300 lines, docs on every public item)
+- [x] README with a short "use it" example that a test compiles, "What the host must do itself" and "Risks you accept"; CHANGELOG; the crate is in the root README and in `crates/PROVENANCE.md`
+- [x] `## Outcome` written: what was built, what was measured, what stays open
+
+## Outcome
+
+Written by the worker on 2027-01-01, on the branch `feat/26-cli-base`. No other agent has
+reviewed the crate yet; that is ticket 31.
+
+### What is there
+
+- The crate `crates/cli-base` with every part of the scope, the example
+  `examples/files.rs` (the same code as in the README, a test compares them), and the
+  `testkit` with `Fake` and `check`.
+- The rule for connection crates in `CONTRIBUTING.md` and the root README, and the crate in
+  the site catalogue as "in progress".
+
+### What was measured
+
+- 65 tests in the crate. They run the whole program in the process of the test, against a
+  real HTTP server on the own computer.
+- 28 guards were turned off one at a time. For 23 of them a test failed at once. The other
+  five showed: one condition that did nothing (removed), and four guards with no good test
+  (the plain text before a view, the proxy of the process, the address of a call, a lost
+  message). Each of the four now has a test that fails without the guard.
+- The tests found one real leak: `doctor` printed a token that a server sent back in an
+  error. A token is now masked where the answer comes in, and again where an error goes out.
+- `cargo deny check` needs no new licence. `cargo audit` passes with three new warnings,
+  see below.
+
+### Decisions that the design did not have, or that differ
+
+- **`Machine::real(service)` takes the name of the program**, because the keychain needs it.
+- **The variable with the token is used before the keychain** when the server may get it. The
+  guide says only that it is for machines with no keychain. A variable that the program
+  ignores in silence would be worse.
+- **`Session::dry_run`** is here, so that the rule "no token in `--dry-run`" has one place.
+- **A view has no colour.** Everything in it goes through the plain text function, so no
+  escape character of a server can pass. Only the word "error" and the help have colour.
+- **The name alone, or a group alone, prints the short help with exit code 0.** With `--json`
+  it is a usage error.
+- **`HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` come from `Machine`.** The HTTP client does not
+  read the computer itself, and `HTTP_PROXY` is not used.
+- **An address of a server with a name, a password, or a special character is refused.**
+- **`commands` and `completion` work also when the server variable is wrong.**
+
+### What stays open
+
+- `src/keychain.rs` has no automatic test, because a test must not touch the real keychain.
+  `login` and `logout` with the real keychain need one check by hand.
+- Only macOS was built and tested here. Linux is checked by the CI after the push; Windows
+  is not checked by anything.
+- Three crates below the Linux keychain (`zvariant`, `zvariant_derive`, `zbus_names`) are
+  marked as unmaintained since 2026-10-16, with no newer version. They are not a direct
+  dependency, so the gate passes.
+- Typing the name of a thing before a very dangerous change (rule 31 of the guide) is not
+  there: no command needs it yet.

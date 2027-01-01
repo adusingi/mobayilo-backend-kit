@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Ticket 26 resolved, not released: the crate `cli-base`, the first connection crate, and the rule for connection crates in `CONTRIBUTING.md` and the README. The tests found one leak before the commit (`doctor` showed a token that a server sent back), and it is corrected. Open: no independent review yet (ticket 31), and the keychain part has no automatic test.
 - Tickets 26 to 31 opened for 0.7.0, with the yes of the owner to the new kind of crate: connection crates, separate from the logic crates. First change: `rest::client_request` in `agent-surface`, so that a command line uses the request code of the registry and not a copy.
 
 ## 2026-12-23

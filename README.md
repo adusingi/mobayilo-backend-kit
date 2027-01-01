@@ -12,9 +12,12 @@ Maintained by adusingi. AI tools wrote much of the code.
 Open-source Rust building blocks from Mobayilo: sign-in, email and payments. The same
 code runs on Cloudflare Workers and on any Rust server.
 
-Each crate contains logic only. It opens no database connection, sends no HTTP request
-and starts no server. Your application does the I/O and passes the data in. This makes
-each crate small, easy to test, and usable on more than one platform.
+Almost every crate contains logic only. It opens no database connection, sends no HTTP
+request and starts no server. Your application does the I/O and passes the data in. This
+makes each crate small, easy to test, and usable on more than one platform.
+
+A **connection crate** is the exception: it does the I/O, for one kind of program. It is
+separate, and no logic crate depends on it. They are in their own list below.
 
 **Status:** release `v0.6.0` (earlier: `v0.5.0`, `v0.4.0`, `v0.3.1`, `v0.3.0`, `v0.2.0`, `v0.1.0`). Supported databases:
 Cloudflare D1 and SQLite. PostgreSQL is not supported.
@@ -32,6 +35,10 @@ Cloudflare D1 and SQLite. PostgreSQL is not supported.
 - [`forms`](crates/forms/README.md) — contact and feedback forms with spam protection that needs no other service.
 - [`newsletter`](crates/newsletter/README.md) — a newsletter list: people subscribe, confirm by email, and unsubscribe.
 - [`agent-surface`](crates/agent-surface/README.md) — one tool registry for REST, OpenAPI, MCP, UTCP, A2A (messages and card) and `llms.txt`.
+
+Connection crates:
+
+- [`cli-base`](crates/cli-base/README.md) — what every command line needs: output for people and JSON, errors with a hint, the token in the keychain, `login`, `status` and `doctor`. Not in a release yet.
 
 ## Use a crate
 
