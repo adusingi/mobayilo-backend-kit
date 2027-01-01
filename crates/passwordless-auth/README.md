@@ -79,20 +79,11 @@ tags never change (a change makes every stored digest unusable); the test
 D1 has no interactive transaction: each statement or `batch` is one atomic unit,
 and other requests run between units. The contract is built for that. The `sql`
 module has every statement as a constant (numbered parameters `?1`, `?2`, ...) and a
-builder that returns it with its parameters in order. A D1 adapter is one function:
-
-```rust
-// The `worker` crate; examples/worker-starter/src/store.rs is the full adapter.
-fn prepare(db: &D1Database, statement: &sql::Statement<'_>) -> worker::Result<D1PreparedStatement> {
-    let values: Vec<JsValue> = statement.params().iter().map(|value| match *value {
-        sql::Value::Null => JsValue::NULL,
-        sql::Value::Integer(n) => JsValue::from_f64(n as f64), // all below 2^53
-        sql::Value::Text(text) => JsValue::from_str(text),
-        sql::Value::Blob(bytes) => js_sys::Uint8Array::from(bytes).into(),
-    }).collect();
-    db.prepare(statement.sql()).bind(&values)
-}
-```
+builder that returns it with its parameters in order. In a Worker,
+[`worker-host`](../worker-host/README.md) (feature `passwordless-auth`) runs them:
+`d1::rows`, `d1::one`, `d1::run` and `d1::batch`. An adapter of your own binds
+`Value::Null` as `null`, `Value::Integer` as a JavaScript number, `Value::Text` as a
+string and `Value::Blob` as a `Uint8Array`.
 
 Integers (Unix seconds, counters, limits, markers, lifetimes) are all below 2^53.
 D1 returns a BLOB column as an array of numbers; a `Vec<u8>` field read with `serde`

@@ -5,15 +5,16 @@
 //! them. The name field is a small form of `forms` (same origin, trap,
 //! stamp), so the Worker reads every body in one way.
 
+use super::Ctx;
 use super::newsletter::{LIST, NAME, POLICY};
-use super::{Ctx, now};
-use crate::http::{header, link_page, method};
+use crate::http::{header, link_page};
 use crate::newsletter_pages::{self, link_notice};
 use crate::newsletter_store;
 use forms::{Entry, Field, Form, Page, Refusal, RequestHeaders, StampPolicy};
 use newsletter::sql::{self, ConfirmDecision, ConfirmPageDecision};
 use newsletter::{ConfirmLink, Consent};
 use worker::{Request, Response, Result};
+use worker_host::{method, now};
 
 /// The consent sentence of the confirm page. The box of the subscribe form
 /// has the same sentence. Change [`CONSENT_VERSION`] with it: the table

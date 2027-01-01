@@ -57,11 +57,17 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:24`](../../../crates/worker-host/Cargo.toml#L24)
 
 ## Neighbours
 
-None.
+```mermaid
+flowchart TB
+  crate__passwordless_auth("crate passwordless-auth · library"):::this
+  crate__worker_host("crate worker-host · library")
+  crate__worker_host --> crate__passwordless_auth
+  classDef this stroke-width:3px
+```
 
 ## Inside
 

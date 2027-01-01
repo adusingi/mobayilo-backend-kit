@@ -73,20 +73,23 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-None.
+- [crate `worker-host`](../worker-host.md) · approximate · 1 relation of a part inside · [`crates/worker-host/src/caller.rs:6`](../../../../crates/worker-host/src/caller.rs#L6)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
+  crate__worker_host("crate worker-host · library"):::outside
   crate__api_tokens__check["module check"]
   crate__api_tokens__digest["module digest"]
   crate__api_tokens__format["module format"]
   crate__api_tokens__sql["module sql"]:::this
+  crate__worker_host -.-> crate__api_tokens__sql
   crate__api_tokens__sql -.-> crate__api_tokens__check
   crate__api_tokens__sql -.-> crate__api_tokens__digest
   crate__api_tokens__sql -.-> crate__api_tokens__format
   classDef this stroke-width:3px
+  classDef outside stroke-dasharray:4 3
 ```
 
 ## Inside

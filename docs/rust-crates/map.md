@@ -3,7 +3,7 @@ type: Map
 title: "Map: shared Rust crates"
 description: Why and how the shared backend crates are built, verified and published, with decisions, quality gates and ticket order.
 tags: [rust, crates, cloudflare-workers, auth, mail, open-source]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:20:00+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:55:00+09:00" }
 ---
 
 # Map: shared Rust crates
@@ -31,7 +31,7 @@ design system for the frontend.
 - **Security:** no secret in logs or `Debug`; tokens stored only as hashes; constant-time compare with `subtle`; standard crypto crates only; atomic single-use consume; limits fail closed; `unsafe_code = forbid`; `cargo audit` and `cargo deny` clean; a review by a fresh agent that did not write the code.
 - **Performance:** CPU time per call measured on a Worker against the 10 ms free-plan limit; Wasm size recorded in the crate README; no blocking calls.
 - **Easy to integrate:** pure core with no I/O; small ports (Sql, Http, Mail, Clock) with D1, SQLite and fetch adapters; a README with a short "use it" example; a test kit with fakes; version tags and a CHANGELOG; an example Worker in CI.
-- **Quality:** `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings` (native and wasm32); tests; files under 300 lines; documentation on every public item.
+- **Quality:** `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings` (native and wasm32; `worker-host` on wasm32 with all features and with each one alone); tests, and for `worker-host` also `examples/agent-worker/scripts/e2e.py` on the local Workers runtime; files under 300 lines; documentation on every public item.
 
 ## Order of work
 

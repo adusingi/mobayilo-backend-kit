@@ -30,6 +30,8 @@ None.
 - [module `api-tokens::header`](header.md) · approximate · `use` line · [`crates/api-tokens/src/header.rs:4`](../../../../crates/api-tokens/src/header.rs#L4)
 - [module `api-tokens::sql`](sql.md) · approximate · 2 relations of parts inside · [`crates/api-tokens/src/sql/create.rs:6`](../../../../crates/api-tokens/src/sql/create.rs#L6)
 
+Indirect: 1 more part, through the parts above.
+
 ## Neighbours
 
 ```mermaid

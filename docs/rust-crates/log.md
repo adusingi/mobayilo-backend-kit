@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Ticket 28 resolved, not released: the connection crate `worker-host` (D1, rate limits, agent surface, caller and mail for a Worker). `examples/worker-starter` uses it, with no change of a test and a slightly smaller Wasm file, and the READMEs point to it in the place of a copy. New test Worker `examples/agent-worker`. Open: no independent review yet (ticket 31), and nothing ran on a deployed Worker.
 - Ticket 29 resolved, not released: a token of `api-tokens` holds permissions, with names that the product chooses. A token from before the migration `MIGRATION_0_7` has none until its owner gives it one. The README has the check before a tool of `agent-surface` runs, tested over REST, MCP and A2A. Open: no independent review yet (ticket 31), and the body of the 403 does not name the missing permission, only its header does.
 - Ticket 27 resolved, not released: the crate `agent-cli`, one command for each tool of an `agent-surface` registry. The tests found one fault in `agent-surface`, and it is corrected: a `null` in a path or query field was sent as the text "null". Open: no independent review yet (ticket 31).
 - Ticket 26 resolved, not released: the crate `cli-base`, the first connection crate, and the rule for connection crates in `CONTRIBUTING.md` and the README. The tests found one leak before the commit (`doctor` showed a token that a server sent back), and it is corrected. Open: no independent review yet (ticket 31), and the keychain part has no automatic test.

@@ -28,16 +28,19 @@ None.
 
 ## Used by
 
-None.
+- [crate `worker-host`](../worker-host.md) · approximate · 1 relation of a part inside · [`crates/worker-host/src/caller.rs:8`](../../../../crates/worker-host/src/caller.rs#L8)
 
 ## Neighbours
 
 ```mermaid
 flowchart TB
+  crate__worker_host("crate worker-host · library"):::outside
   crate__rate_limit__admit["module admit"]:::this
   crate__rate_limit__key["module key"]
   crate__rate_limit__level["module level"]
+  crate__worker_host -.-> crate__rate_limit__admit
   crate__rate_limit__admit -.-> crate__rate_limit__key
   crate__rate_limit__admit -.-> crate__rate_limit__level
   classDef this stroke-width:3px
+  classDef outside stroke-dasharray:4 3
 ```

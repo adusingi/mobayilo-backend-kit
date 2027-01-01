@@ -32,7 +32,7 @@ None.
 
 - [module `api-tokens::format`](format.md) · approximate · `use` line, path in the code · [`crates/api-tokens/src/format.rs:4`](../../../../crates/api-tokens/src/format.rs#L4)
 
-Indirect: 1 more part, through the parts above.
+Indirect: 2 more parts, through the parts above.
 
 ## Neighbours
 

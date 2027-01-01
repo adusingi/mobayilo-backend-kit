@@ -106,7 +106,7 @@ Indirect: 1 more part, through the parts above.
 
 ## Used by
 
-None.
+- [crate `worker-host`](worker-host.md) · exact · Cargo dependency · [`crates/worker-host/Cargo.toml:23`](../../../crates/worker-host/Cargo.toml#L23)
 
 ## Neighbours
 
@@ -114,7 +114,9 @@ None.
 flowchart TB
   crate__mail_delivery("crate mail-delivery · library")
   crate__newsletter("crate newsletter · library"):::this
+  crate__worker_host("crate worker-host · library")
   crate__newsletter --> crate__mail_delivery
+  crate__worker_host --> crate__newsletter
   classDef this stroke-width:3px
 ```
 

@@ -29,6 +29,8 @@ None.
 
 - [module `rate-limit::admit`](admit.md) · approximate · `use` line, path in the code · [`crates/rate-limit/src/admit.rs:5`](../../../../crates/rate-limit/src/admit.rs#L5)
 
+Indirect: 1 more part, through the parts above.
+
 ## Neighbours
 
 ```mermaid

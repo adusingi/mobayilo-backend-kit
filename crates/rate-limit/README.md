@@ -86,35 +86,14 @@ sign-in emails, stay in SQL (`passwordless-auth`).
    };
    ```
 
-3. **The adapter** (the `worker` crate, 0.9). Each level is counted by the binding of
-   its name. It logs the level name only, never the key (an address is personal data).
+3. **The counter.** `worker_host::limits::Bindings::new(&env)` of
+   [`worker-host`](../worker-host/README.md) (feature `rate-limit`). It counts each level
+   with the binding of its name. A missing binding is a failed count, never "within". Its
+   log line has the level name only, never the key (an address is personal data). On
+   another platform, implement `Counter` over the counter that you have.
 
-   ```rust
-   use rate_limit::{Count, Counter, Key, Level};
-   use worker::Env;
-
-   /// Counts each level with the rate-limit binding of the same name.
-   struct Bindings<'a>(&'a Env);
-
-   impl Counter for Bindings<'_> {
-       async fn count(&self, level: &Level, key: Key<'_>) -> Count {
-           let Ok(binding) = self.0.rate_limiter(level.name()) else {
-               worker::console_error!("rate limit: no binding {}", level.name());
-               return Count::Failed;
-           };
-           match binding.limit(key.as_str().to_owned()).await {
-               Ok(outcome) if outcome.success => Count::Within,
-               Ok(_) => Count::Over,
-               Err(_) => {
-                   worker::console_error!("rate limit: {} failed", level.name());
-                   Count::Failed
-               }
-           }
-       }
-   }
-   ```
-
-4. **Each request.** Parse the token with `api-tokens` and give the parse result to
+4. **Each request.** With `agent-surface` in a Worker, `worker_host::caller` does this step.
+   Else parse the token with `api-tokens` and give the parse result to
    `admit` as it is: the crate never sees the text of a token. Run the D1 lookup only
    in the closure, not before. The key of a found token is its row id, never the
    secret.
@@ -157,9 +136,9 @@ sign-in emails, stay in SQL (`passwordless-auth`).
 
    On a Worker, `address` is the value of `CF-Connecting-IP`, and `authorization` and
    `x_api_key` are the raw values of `Authorization` and `X-API-Key`
-   (`req.headers().get(..)?`). `counter` is `Bindings(&env)` of step 3. `format` is the
+   (`req.headers().get(..)?`). `counter` is the `Bindings` of step 3. `format` is the
    `TokenFormat` of `api-tokens`, made once, and `APP` is the app of its rows. `Store`
-   is the host's D1 adapter: `first_row` runs one statement with the bindings of the
+   is the host's database adapter: `first_row` runs one statement with the bindings of the
    `api-tokens` README and reads the first row as `FoundRow` (`Ok(None)`: no row). Its
    error type needs `From<api_tokens::Error>`.
 
@@ -197,7 +176,7 @@ A web page or the sign-in form needs one limit per client and has no token. Use
 const SIGN_IN_FORM: Level = Level::new("RATE_LIMIT_SIGN_IN", 10, Period::Sixty, OnFailure::Refuse);
 
 let client = ClientKey::from_address(req.headers().get("cf-connecting-ip")?.as_deref());
-if let Err(refusal) = check_client(&Bindings(&env), &SIGN_IN_FORM, &client).await {
+if let Err(refusal) = check_client(&Bindings::new(&env), &SIGN_IN_FORM, &client).await {
     // 429 with `Retry-After: refusal.retry_after_secs()`, as in step 5.
 }
 ```
@@ -213,7 +192,7 @@ const SIGN_IN_NETWORK: Level =
 let address = req.headers().get("cf-connecting-ip")?;
 let client = ClientKey::from_address(address.as_deref());
 let network = NetworkKey::from_address(address.as_deref());
-let counter = Bindings(&env);
+let counter = Bindings::new(&env);
 let limited = match check_client(&counter, &SIGN_IN_FORM, &client).await {
     Ok(()) => check_network(&counter, &SIGN_IN_NETWORK, &network).await,
     Err(refusal) => Err(refusal),
@@ -278,7 +257,7 @@ build that order from `check_client` calls.
 - `cargo test -p rate-limit`
 - `cargo clippy -p rate-limit --lib --target wasm32-unknown-unknown -- -D warnings`
 - Measured on 2026-12-22 under `wrangler dev` (wrangler 4.176.2, local) with the adapter
-  of step 3 as it is and a token lookup without D1: the bindings refused at the limits (4th anonymous
+  that is now in `worker-host` and a token lookup without D1: the bindings refused at the limits (4th anonymous
   request with 3 per 10 s, 3rd token request with 2 per 60 s, 11th request with 10 per
   60 s at the outer level), with `Retry-After` 10 and 60, an unknown token gave 401, and
   a level without a binding refused (`OnFailure::Refuse`). The code of steps 2 and 4

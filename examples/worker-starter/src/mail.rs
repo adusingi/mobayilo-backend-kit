@@ -1,15 +1,7 @@
-//! The mail adapter: renders the sign-in email and sends the request that
-//! `mail-delivery` prepared with the Worker's `fetch`.
+//! Renders the sign-in email, and sends a message with `worker_host::mail`.
 
-use mail_delivery::{DeliveryOutcome, MAX_RESPONSE_BYTES, MailTransport, Message, UnknownReason};
+use mail_delivery::{DeliveryOutcome, MailTransport, Message, UnknownReason};
 use passwordless_email::{Branding, LinkOnly, SignIn};
-use worker::js_sys::Uint8Array;
-use worker::{AbortSignal, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
-
-/// The time limit of one send, for the request and the answer body
-/// together. A send in `wait_until` must end before the 30 seconds that a
-/// Worker has after its answer, so that its log line is written.
-pub const SEND_LIMIT_MS: u32 = 10_000;
 
 /// The accent colour of the email buttons (six hex digits).
 pub const ACCENT: &str = "1f5fbf";
@@ -73,70 +65,24 @@ fn message(mail: &SignInMail<'_>) -> Option<Message> {
     .ok()
 }
 
-/// Renders and sends one sign-in email. A message that cannot be built is
-/// `Unknown(Network)`: nothing was sent, and the caller shows an error.
+/// The message or its request could not be built, so nothing was sent
+/// (`UnknownReason::Network`); the caller shows an error.
+const NOT_BUILT: DeliveryOutcome = DeliveryOutcome::Unknown {
+    reason: UnknownReason::Network,
+};
+
+/// Renders and sends one sign-in email.
 pub async fn send_sign_in(transport: &MailTransport, mail: &SignInMail<'_>) -> DeliveryOutcome {
-    let unknown = DeliveryOutcome::Unknown {
-        reason: UnknownReason::Network,
-    };
     match message(mail) {
-        Some(message) => send(transport, &message).await.unwrap_or(unknown),
-        None => unknown,
+        Some(message) => send_message(transport, &message).await,
+        None => NOT_BUILT,
     }
 }
 
-/// Sends one message that the caller built (the contact form). A request
-/// that cannot be prepared is `Unknown(Network)`: nothing was sent.
+/// Sends one message, with the time limit of `worker_host::mail`.
 pub async fn send_message(transport: &MailTransport, message: &Message) -> DeliveryOutcome {
-    send(transport, message)
-        .await
-        .unwrap_or(DeliveryOutcome::Unknown {
-            reason: UnknownReason::Network,
-        })
-}
-
-/// The adapter of the mail-delivery README ("Cloudflare Worker"): one
-/// `POST`, no redirect (a redirect must never carry the token elsewhere),
-/// a bounded answer, and a time limit of [`SEND_LIMIT_MS`] for the request
-/// and the body together. A send that the limit stops is
-/// `Unknown(Timeout)`, with one log line: the provider may still have
-/// accepted it.
-async fn send(transport: &MailTransport, message: &Message) -> worker::Result<DeliveryOutcome> {
-    let request = transport.prepare(message).map_err(|e| e.to_string())?;
-    let headers = Headers::new();
-    for (name, value) in request.headers() {
-        headers.set(name, value)?;
+    match transport.prepare(message) {
+        Ok(request) => worker_host::mail::send(&request).await,
+        Err(_) => NOT_BUILT,
     }
-    let mut init = RequestInit::new();
-    init.with_method(Method::Post)
-        .with_headers(headers)
-        .with_redirect(RequestRedirect::Manual)
-        .with_body(Some(Uint8Array::from(request.body()).into()));
-    let outgoing = Request::new_with_init(request.endpoint(), &init)?;
-    let signal = AbortSignal::from(worker::web_sys::AbortSignal::timeout_with_u32(
-        SEND_LIMIT_MS,
-    ));
-    let stopped = |signal: &AbortSignal| {
-        let reason = if signal.aborted() {
-            worker::console_error!("mail: the send was stopped after {} ms", SEND_LIMIT_MS);
-            UnknownReason::Timeout
-        } else {
-            UnknownReason::Network
-        };
-        Ok(DeliveryOutcome::Unknown { reason })
-    };
-    let Ok(mut response) = Fetch::Request(outgoing).send_with_signal(&signal).await else {
-        return stopped(&signal);
-    };
-    let length = response
-        .headers()
-        .get("content-length")?
-        .and_then(|value| value.parse::<u64>().ok());
-    if length.is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
-        return Ok(request.classify(response.status_code(), length, &[]));
-    }
-    let Ok(body) = response.bytes().await else {
-        return stopped(&signal);
-    };
-    Ok(request.classify(response.status_code(), length, &body))
 }
