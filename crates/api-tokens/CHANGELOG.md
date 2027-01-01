@@ -16,7 +16,8 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:10:00+09:00" 
   product chooses. `ActiveToken::allows(name)` and `ActiveToken::permissions()` read it,
   and `sql::set_permissions` (`SET_TOKEN_PERMISSIONS`) replaces it, by id and principal,
   on an active token only. There is no order and no wildcard: `write` does not include
-  `read`. The README has the check before a tool of `agent-surface` runs.
+  `read`. The README has the check before a tool of `agent-surface` runs; in a Worker,
+  `Caller::answer` of `worker-host` does it.
 - `sql::MIGRATION_0_7`: the column `permissions` for a database of 0.2.0 to 0.6.0.
 - `ActiveToken::name()`: the name that the owner gave the token, so that a record of what an
   agent did can name it (ticket 30).
@@ -43,6 +44,11 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T17:10:00+09:00" 
 4. Else add the check of the README section "Permissions". From then on each old token
    gets a 403 until its owner gives it a permission: add a form for this
    (`sql::set_permissions`), and tell the owners before the update.
+5. **Do not run 0.6.0 again after the first token with limited permissions exists.** The old
+   program does not know the column: with it, a token that may only read can do everything, and
+   nothing says so. In a gradual deployment, create no limited token before the old version has
+   no more traffic. If you must go back to 0.6.0, first revoke each token that may not do
+   everything (`sql::revoke`).
 
 ## 0.6.0 — 2026-12-23
 

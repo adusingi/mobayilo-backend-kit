@@ -67,7 +67,7 @@ other requests run between units. The contract is built for that. The `sql` modu
 every statement as a constant (numbered parameters `?1`, `?2`, ...) and a builder that
 returns it with its parameters in order. In a Worker,
 [`worker-host`](../worker-host/README.md) (feature `api-tokens`) runs the statements, and
-its `caller` does steps 5 and 6. An adapter of your own:
+its `caller` does steps 5 and 6, and `Caller::answer` the step of "Permissions". An adapter of your own:
 `Integer` binds as a JavaScript number (all integers are below 2^53), `Text` as a
 string, `Blob` as a `Uint8Array`. D1 returns a BLOB column as an array of numbers; a
 `Vec<u8>` field read with `serde` accepts it.
@@ -169,9 +169,14 @@ and a token has at most 32. `Permissions::new` refuses everything else.
 - There is no wildcard. `site` does not include `site:blog`, and `*` is no name.
 
 The crate stores the names and answers `allows`. It stops nothing by itself: the host
-must ask before each action. With `agent-surface`, the step is between `caller` (step 4
-of its README) and `Registry::handle`, for REST, MCP and A2A together. `Backend` is the
-type of the product's backend:
+must ask before each action.
+
+**In a Cloudflare Worker with `agent-surface`, write no step of your own.** `Caller::answer` of
+[`worker-host`](../worker-host/README.md) is this step, and needs only your `permission_of`.
+
+On another host, the step is between `decide` (step 4 of the README of `agent-surface`) and
+`Registry::handle`, for REST, MCP and A2A together. `Backend` is the type of the product's
+backend:
 
 ```rust
 use agent_surface::{Access, Admission, Answer, Context, Request};
@@ -196,7 +201,7 @@ fn refusal(token: &ActiveToken, needed: Option<&str>) -> Option<String> {
     }
 }
 
-/// Runs the request for the caller that `caller` gave (`agent-surface`,
+/// Runs the request for the caller that `decide` gave (`agent-surface`,
 /// step 4). `token` is `Some` only for an active token.
 async fn answer(
     backend: &Backend,
@@ -219,7 +224,8 @@ async fn answer(
         allowed_origins: &[],
     };
     let mut answer = REGISTRY.handle(request, &cx).await?;
-    if let Some(challenge) = refused {
+    // Another mistake, like a wrong protocol version, can answer first.
+    if let Some(challenge) = refused.filter(|_| answer.response.status == 403) {
         answer.response = answer.response.header("www-authenticate", challenge);
     }
     Some(answer)
@@ -263,6 +269,11 @@ Every release from 0.2.0 to 0.6.0 has the same table.
    you deploy, decide who gets what: let each owner do it on the page of the tokens
    (step 10), or run `sql::set_permissions` one time for the tokens that you know. Tell
    the owners.
+3. **Do not run 0.6.0 again after the first token with limited permissions exists.** The old
+   program does not know the column: with it, a token that may only read can do everything, and
+   nothing says so. In a gradual deployment, create no limited token before the old version has
+   no more traffic. If you must go back to 0.6.0, first revoke each token that may not do
+   everything (`sql::revoke`).
 
 `MIGRATION_0_7` is one statement, `ALTER TABLE … ADD COLUMN`. A second run fails with
 "duplicate column name" and changes nothing: every token and every permission stays. The
