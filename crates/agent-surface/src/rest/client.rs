@@ -88,10 +88,11 @@ pub(crate) fn example_request<B: ?Sized>(tool: &ToolDef<B>, example: &Value) -> 
     ClientRequest { path, query, body }
 }
 
-/// The value that `example` gives to parameter `p`, as plain text.
+/// The value that `example` gives to parameter `p`, as plain text. `null` is
+/// no value: a path and a query can only say it as the text "null".
 fn value_of(p: &Param, example: &Value) -> Option<String> {
     p.keys()
         .iter()
-        .find_map(|k| example.get(*k))
+        .find_map(|k| example.get(*k).filter(|v| !v.is_null()))
         .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
 }
