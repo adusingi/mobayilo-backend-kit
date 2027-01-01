@@ -5,7 +5,7 @@ description: A connection crate for command lines - output for people and JSON, 
 x-wayfinder-type: task
 x-wayfinder-status: resolved
 x-wayfinder-blocked-by: ["25"]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:54:14+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T15:58:28+09:00" }
 ---
 
 # 26 — cli-base: what every command line needs
@@ -120,7 +120,9 @@ reviewed the crate yet; that is ticket 31.
 ### What stays open
 
 - `src/keychain.rs` has no automatic test, because a test must not touch the real keychain.
-  `login` and `logout` with the real keychain need one check by hand.
+  Checked by hand on macOS on 2027-01-01 with the example program, a local server and a false
+  token: `login`, `status`, a call, `logout` and a second `logout` work, and the entry is gone
+  after it. Linux and Windows were not checked.
 - Only macOS was built and tested here. Linux is checked by the CI after the push; Windows
   is not checked by anything.
 - Three crates below the Linux keychain (`zvariant`, `zvariant_derive`, `zbus_names`) are
