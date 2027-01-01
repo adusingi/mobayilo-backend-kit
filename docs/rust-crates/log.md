@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- New pages: `examples/README.md`, the list of all examples with what to copy, and a README for `examples/agent-worker`. Before, a reader of `examples/` could not see which one is a start and which one is only a test.
 - Released: tag `v0.7.0` on `76590c7` with green CI, and the site for it deployed to `kit.mobayilo.com` from `0d421e8` (17 pages and `llms.txt` checked live, every external link answers). A new project that takes `agent-surface`, `agent-cli`, `cli-base`, `api-tokens` and `agent-activity` by the tag builds, passes the checks of both testkits and shows a dry run.
 - Version 0.7.0 prepared, with the yes of the owner to publish it: the crates `worker-host`, `cli-base`, `agent-cli` and `agent-activity`, and permissions on a token in `api-tokens`. The other crates have no code change, except `agent-surface`.
 - The nine findings of recheck 31 are corrected (R1 to R9), each one in code with a test. `doctor` masks a token in the name of a permission, and a number that would change is an error.
