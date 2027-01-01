@@ -173,9 +173,11 @@ example puts the `id` or `slug` of the example in the path only.
    adapter of step 3. `address` is the value of `CF-Connecting-IP`; `authorization` and
    `x_api_key` are the raw values of `Authorization` and `X-API-Key`. `Store` is the
    host's D1 adapter, as in the `rate-limit` README. A malformed, unknown or revoked key
-   is a 401 for every tool, public ones too. When a token may call only some tools, ask
+   is a 401 for every tool, public ones too. Here `Allowed`
+   means only that the token is active. When a token may call only some tools, ask
    `REGISTRY.target(&request)` for the tool and give `Admission::Forbidden` for the
-   others; `target` names the tool of a REST route, of an MCP `tools/call` and of an
+   others: the section "Permissions" of the `api-tokens` README has this step as tested
+   code; `target` names the tool of a REST route, of an MCP `tools/call` and of an
    A2A `SendMessage`. Read no cookie here: the MCP and A2A endpoints answer any browser
    origin that they allow, so a cookie session would let pages act for the user.
 

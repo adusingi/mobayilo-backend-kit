@@ -1,6 +1,7 @@
 //! The storage contract for Cloudflare D1 and SQLite.
 //!
-//! The crate does no I/O. This module gives the schema ([`SCHEMA`]) and every
+//! The crate does no I/O. This module gives the schema ([`SCHEMA`], and
+//! [`MIGRATION_0_7`] for a database of an earlier release) and every
 //! statement as a documented constant, and functions that pair a statement
 //! with its parameters in the right order. A host runs them with its own
 //! driver: `D1Database::prepare(..).bind(..)` and `batch` on a Worker, or
@@ -31,6 +32,8 @@
 //!    every active token of a principal. Rows are never deleted.
 //! 5. **Import** ([`import`]) inserts a digest that another system made
 //!    with the same rule; a digest that is already stored changes nothing.
+//! 6. **Permissions** ([`set_permissions`]) are changed by id **and**
+//!    principal, on an active token only, in one statement.
 //!
 //! Time: the host binds `now` in Unix **seconds**, below
 //! [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
@@ -55,8 +58,11 @@ pub use lookup::{
     ActiveToken, DEFAULT_TOUCH_INTERVAL, FIND_ACTIVE_TOKEN, FindActive, FoundRow,
     MAX_TOUCH_INTERVAL, TOUCH_TOKEN, TouchInterval, find_active, touch,
 };
-pub use manage::{LIST_TOKENS, REVOKE_PRINCIPAL_TOKENS, REVOKE_TOKEN, list, revoke, revoke_all};
-pub use schema::SCHEMA;
+pub use manage::{
+    LIST_TOKENS, REVOKE_PRINCIPAL_TOKENS, REVOKE_TOKEN, SET_TOKEN_PERMISSIONS, list, revoke,
+    revoke_all, set_permissions,
+};
+pub use schema::{MIGRATION_0_7, SCHEMA};
 
 /// One SQL parameter value. It deliberately has no `Debug`: parameters hold
 /// digests and principals.
@@ -64,7 +70,7 @@ pub use schema::SCHEMA;
 pub enum Value<'a> {
     /// A 64-bit integer below 2^53 (Unix seconds, ids, limits).
     Integer(i64),
-    /// UTF-8 text (app, principal, name, hint).
+    /// UTF-8 text (app, principal, name, hint, permissions).
     Text(&'a str),
     /// Bytes (a digest, always 32 bytes). Bind it as a BLOB: a
     /// `Uint8Array` on D1.

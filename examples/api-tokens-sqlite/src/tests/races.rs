@@ -9,7 +9,7 @@ use api_tokens::sql::TouchInterval;
 async fn creates_at_the_same_time_never_pass_the_limit() {
     let fixture = Fixture::new("limit").await;
     let mode = CreateMode::AtMost(2);
-    let create = |pool| create_token(pool, format(), APP, "user-1", "CI", mode, NOW);
+    let create = |pool| create_token(pool, format(), APP, "user-1", "CI", &NONE, mode, NOW);
     let results = tokio::join!(
         create(&fixture.first),
         create(&fixture.second),

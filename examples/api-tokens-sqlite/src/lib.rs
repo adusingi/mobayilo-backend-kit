@@ -14,9 +14,10 @@
 mod store;
 mod tokens;
 
-pub use store::{initialize, run_batch};
+pub use store::{initialize, migrate_0_7, run_batch};
 pub use tokens::{
-    TokenInfo, authenticate, create_token, find, import, list_tokens, revoke, revoke_all, touch,
+    TokenInfo, authenticate, create_token, find, import, list_tokens, revoke, revoke_all,
+    set_permissions, touch,
 };
 
 /// A failure of this reference host. No variant carries a token, a digest,

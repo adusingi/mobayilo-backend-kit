@@ -39,7 +39,7 @@ async fn the_reader_reads_the_id_of_a_stored_replace_and_refuses_a_last_result_a
     let mode = CreateMode::Replace {
         newest_seen: Some(seen),
     };
-    let create = sql::create(APP, "user-1", &token, "CI", mode, NOW).unwrap();
+    let create = sql::create(APP, "user-1", &token, "CI", &NONE, mode, NOW).unwrap();
     let results = run_batch(&fixture.first, create.statements())
         .await
         .unwrap();
@@ -66,7 +66,7 @@ async fn after_an_unknown_outcome_the_digest_tells_stored_from_not_stored() {
         newest_seen: Some(seen),
     };
     let token = format().generate().unwrap();
-    let create = sql::create(APP, "user-1", &token, "CI", mode, NOW).unwrap();
+    let create = sql::create(APP, "user-1", &token, "CI", &NONE, mode, NOW).unwrap();
     // A batch that never ran (the request failed before D1): not stored.
     assert_eq!(find_new(&fixture.first, &create).await, None);
     // The batch ran, and its reply was lost.
@@ -93,12 +93,30 @@ async fn after_an_unknown_outcome_the_digest_tells_stored_from_not_stored() {
 async fn a_new_token_of_another_principal_or_a_revoked_one_is_not_found() {
     let fixture = Fixture::new("outcome-scope").await;
     let token = format().generate().unwrap();
-    let create = sql::create(APP, "user-1", &token, "CI", CreateMode::AtMost(5), NOW).unwrap();
+    let create = sql::create(
+        APP,
+        "user-1",
+        &token,
+        "CI",
+        &NONE,
+        CreateMode::AtMost(5),
+        NOW,
+    )
+    .unwrap();
     let results = run_batch(&fixture.first, create.statements())
         .await
         .unwrap();
     let id = create.stored_id(&slices(&ids(&results))).unwrap().unwrap();
-    let other = sql::create(APP, "user-2", &token, "CI", CreateMode::AtMost(5), NOW).unwrap();
+    let other = sql::create(
+        APP,
+        "user-2",
+        &token,
+        "CI",
+        &NONE,
+        CreateMode::AtMost(5),
+        NOW,
+    )
+    .unwrap();
     assert_eq!(find_new(&fixture.first, &other).await, None);
     crate::revoke(&fixture.first, APP, "user-1", id, NOW)
         .await

@@ -3,8 +3,8 @@
 //! the rows that `api_tokens::sql::create` builds, and runs
 //! `FIND_ACTIVE_TOKEN` with the meaning of its SQL.
 
-use api_tokens::NewToken;
 use api_tokens::sql::{self, CreateMode, FoundRow, Statement, Value};
+use api_tokens::{NewToken, Permissions};
 use std::cell::{Cell, RefCell};
 
 /// The error of the host's store. The README code needs
@@ -30,6 +30,7 @@ struct Row {
     principal: String,
     digest: Vec<u8>,
     revoked: bool,
+    permissions: String,
 }
 
 /// The rows, the number of lookups, and whether the database fails.
@@ -41,10 +42,19 @@ pub struct Store {
 }
 
 impl Store {
-    /// Stores `token` for `principal` in `app` with the statement of
-    /// `sql::create`; `revoked` marks it revoked at once. Returns its id.
-    pub fn insert(&self, app: &str, principal: &str, token: &NewToken, revoked: bool) -> i64 {
-        let batch = sql::create(app, principal, token, "CI", CreateMode::AtMost(10), 1).unwrap();
+    /// Stores `token` for `principal` in `app`, which may do `may`, with the
+    /// statement of `sql::create`; `revoked` marks it revoked at once.
+    /// Returns its id.
+    pub fn insert(
+        &self,
+        app: &str,
+        principal: &str,
+        token: &NewToken,
+        may: &Permissions,
+        revoked: bool,
+    ) -> i64 {
+        let batch =
+            sql::create(app, principal, token, "CI", may, CreateMode::AtMost(10), 1).unwrap();
         let [insert] = batch.statements() else {
             panic!("AtMost is one statement");
         };
@@ -53,10 +63,14 @@ impl Store {
             Value::Text(app),
             Value::Text(principal),
             Value::Blob(digest),
+            Value::Text(_hint),
+            Value::Text(_name),
+            Value::Integer(_now),
+            Value::Text(permissions),
             ..,
         ] = insert.params()
         else {
-            panic!("?1 app, ?2 principal, ?3 digest");
+            panic!("?1 app, ?2 principal, ?3 digest, ?7 permissions");
         };
         let mut rows = self.rows.borrow_mut();
         let id = i64::try_from(rows.len()).unwrap_or(i64::MAX) + 1;
@@ -66,6 +80,7 @@ impl Store {
             principal: (*principal).to_owned(),
             digest: digest.to_vec(),
             revoked,
+            permissions: (*permissions).to_owned(),
         });
         id
     }
@@ -98,6 +113,7 @@ impl Store {
             principal: row.principal.clone(),
             digest: row.digest.clone(),
             last_used_at: None,
+            permissions: row.permissions.clone(),
         }))
     }
 }

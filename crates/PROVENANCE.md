@@ -3,7 +3,7 @@ type: Provenance
 title: "Provenance of the imported Rust crates"
 description: Source workspace, commit and SHA-256 of every file imported into crates/ and examples/ from the software-factory crate lines, with the changes made after the import, and the source commits of agent-surface.
 tags: [rust, crates, provenance]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:13:03+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:22:32+09:00" }
 ---
 
 # Provenance of the imported Rust crates
@@ -117,6 +117,12 @@ code of two private applications of the owner (read-only, not copied): a prefix 
 secret scanners, a shape check before the lookup, only a SHA-256 digest stored, a display
 hint, a throttled "last used" write. No file hash is recorded, because no file came
 from a source.
+
+Ticket [29 — permissions on a token](../docs/rust-crates/tickets/29-token-permissions.md)
+added the permissions, also written new. The idea of a limit on a token comes from one
+private application of the owner (read, not changed, not copied). It has two fixed names,
+and the second includes the first. Here the product chooses the names, and no name includes
+another.
 
 ## Written in this repository
 

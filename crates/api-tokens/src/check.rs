@@ -3,6 +3,8 @@
 
 use crate::{Error, LATEST_UNIX_SECONDS, MAX_NAME_BYTES};
 
+/// The longest permission name, in bytes.
+pub const MAX_PERMISSION_BYTES: usize = 64;
 /// The longest app or principal, in bytes.
 pub(crate) const MAX_SCOPE_BYTES: usize = 255;
 /// Ids and other integers stay below 2^53, so a JavaScript number (a D1
@@ -25,6 +27,16 @@ pub(crate) fn name(value: &str) -> Result<&str, Error> {
     let clean = !value.chars().any(char::is_control);
     let visible = value.chars().any(|c| !c.is_whitespace());
     (fits && clean && visible)
+        .then_some(value)
+        .ok_or(Error::InvalidInput)
+}
+
+/// A permission name: 1 to [`MAX_PERMISSION_BYTES`] bytes of `a`–`z`,
+/// `0`–`9`, `-`, `_` and `:`.
+pub(crate) fn permission(value: &str) -> Result<&str, Error> {
+    let allowed = |b: u8| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b':');
+    let fits = (1..=MAX_PERMISSION_BYTES).contains(&value.len());
+    (fits && value.bytes().all(allowed))
         .then_some(value)
         .ok_or(Error::InvalidInput)
 }

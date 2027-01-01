@@ -17,6 +17,10 @@
 //! contract for Cloudflare D1 and SQLite is in [`sql`]: the schema, and
 //! each statement with its parameters.
 //!
+//! A token can hold [`Permissions`]: names that the product chooses. The
+//! crate stores them and answers [`sql::ActiveToken::allows`]; the host asks
+//! before it acts.
+//!
 //! Secrets and values have no `Debug` and no `Display`, so they cannot
 //! reach a log by a format string:
 //!
@@ -52,7 +56,8 @@
 //!
 //! Modules: `base64url` encodes the random bytes, `format` makes and parses
 //! tokens, `digest` holds the stored digest and its constant-time compare,
-//! `header` reads the request headers, `check` validates the host's text
+//! `header` reads the request headers, `permissions` is the set of names that
+//! a token holds, `check` validates the host's text
 //! and numbers, [`sql`] is the storage contract.
 
 mod base64url;
@@ -60,10 +65,13 @@ mod check;
 mod digest;
 mod format;
 mod header;
+mod permissions;
 pub mod sql;
 
+pub use check::MAX_PERMISSION_BYTES;
 pub use digest::{PresentedToken, TokenDigest};
 pub use format::{Hint, MAX_PREFIX_BYTES, NewToken, TokenFormat};
+pub use permissions::{MAX_PERMISSIONS, Permissions};
 
 /// Characters of a token after its prefix: 24 random bytes in base64url.
 pub const SECRET_CHARS: usize = 32;
@@ -91,7 +99,7 @@ pub enum Error {
     /// A digest is not 64 lower-case hexadecimal characters (import), or a
     /// stored digest is not 32 bytes.
     InvalidDigest,
-    /// An app, principal, name, hint, id or limit is out of its range.
+    /// An app, principal, name, permission, hint, id or limit is out of its range.
     InvalidInput,
     /// A time is negative or not below [`LATEST_UNIX_SECONDS`] (for example
     /// milliseconds), or an interval is out of its range.

@@ -16,7 +16,8 @@ x-ikarita-format: "1"
 
 > The storage contract for Cloudflare D1 and SQLite.
 >
-> The crate does no I/O. This module gives the schema ([`SCHEMA`]) and every
+> The crate does no I/O. This module gives the schema ([`SCHEMA`], and
+> [`MIGRATION_0_7`] for a database of an earlier release) and every
 > statement as a documented constant, and functions that pair a statement
 > with its parameters in the right order. A host runs them with its own
 > driver: `D1Database::prepare(..).bind(..)` and `batch` on a Worker, or
@@ -47,6 +48,8 @@ x-ikarita-format: "1"
 >    every active token of a principal. Rows are never deleted.
 > 5. **Import** ([`import`]) inserts a digest that another system made
 >    with the same rule; a digest that is already stored changes nothing.
+> 6. **Permissions** ([`set_permissions`]) are changed by id **and**
+>    principal, on an active token only, in one statement.
 >
 > Time: the host binds `now` in Unix **seconds**, below
 > [`crate::LATEST_UNIX_SECONDS`] (on a Worker,
@@ -119,7 +122,7 @@ The rows are the rows of the interactive page. A part is above the parts that it
 
 - [module `api-tokens::sql::create`](sql/create.md) · Statements that insert a token: create (with a limit or a guarded replace) and import. · uses 4, used by 0
 - [module `api-tokens::sql::lookup`](sql/lookup.md) · Statements for a request with a token: find it, then touch "last used". · uses 2, used by 0
-- [module `api-tokens::sql::manage`](sql/manage.md) · Statements for the owner of tokens: list and revoke. · uses 1, used by 0
+- [module `api-tokens::sql::manage`](sql/manage.md) · Statements for the owner of tokens: list, change permissions and revoke. · uses 1, used by 0
 - [module `api-tokens::sql::schema`](sql/schema.md) · The schema of the storage contract. · uses 0, used by 0
 
 ### Row 2

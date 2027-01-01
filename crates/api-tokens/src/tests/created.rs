@@ -10,13 +10,14 @@ const NOW: i64 = 1_766_000_000;
 #[test]
 fn the_reader_needs_one_result_per_statement_and_reads_result_zero() {
     let new = format().generate().unwrap();
+    let none = crate::Permissions::default();
     for mode in [
         CreateMode::AtMost(3),
         CreateMode::Replace {
             newest_seen: Some(4),
         },
     ] {
-        let create = sql::create("app-a", "user-1", &new, "CI", mode, NOW).unwrap();
+        let create = sql::create("app-a", "user-1", &new, "CI", &none, mode, NOW).unwrap();
         let count = create.statements().len();
         let mut ids: Vec<&[i64]> = vec![&[]; count];
         assert_eq!(create.stored_id(&ids), Ok(None), "{mode:?}");
@@ -44,7 +45,17 @@ fn the_reader_needs_one_result_per_statement_and_reads_result_zero() {
 #[test]
 fn the_lookup_of_the_new_token_binds_its_digest_and_scope() {
     let new = format().generate().unwrap();
-    let create = sql::create("app-a", "user-1", &new, "CI", CreateMode::AtMost(3), NOW).unwrap();
+    let none = crate::Permissions::default();
+    let create = sql::create(
+        "app-a",
+        "user-1",
+        &new,
+        "CI",
+        &none,
+        CreateMode::AtMost(3),
+        NOW,
+    )
+    .unwrap();
     let find = create.find_new();
     assert_eq!(find.sql(), sql::FIND_NEW_TOKEN);
     assert!(sql::FIND_NEW_TOKEN.ends_with("AND digest = ?3 AND revoked_at IS NULL"));

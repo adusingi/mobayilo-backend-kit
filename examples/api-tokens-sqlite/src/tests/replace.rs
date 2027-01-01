@@ -17,7 +17,7 @@ async fn newest(pool: &SqlitePool) -> Option<i64> {
 /// A replace of the page that saw `newest_seen`: the new token, or `None`.
 async fn replace(pool: &SqlitePool, newest_seen: Option<i64>) -> Option<NewToken> {
     let mode = CreateMode::Replace { newest_seen };
-    create_token(pool, format(), APP, "user-1", "CI", mode, NOW)
+    create_token(pool, format(), APP, "user-1", "CI", &NONE, mode, NOW)
         .await
         .unwrap()
         .map(|(_, token)| token)
@@ -104,7 +104,7 @@ async fn a_second_run_of_the_same_batch_never_revokes_a_newer_token() {
     let seen = newest(&fixture.first).await;
     let token = format().generate().unwrap();
     let mode = CreateMode::Replace { newest_seen: seen };
-    let batch = api_tokens::sql::create(APP, "user-1", &token, "CI", mode, NOW).unwrap();
+    let batch = api_tokens::sql::create(APP, "user-1", &token, "CI", &NONE, mode, NOW).unwrap();
     let first = crate::run_batch(&fixture.first, batch.statements())
         .await
         .unwrap();

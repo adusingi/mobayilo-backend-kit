@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::sql::{self, CreateMode};
-use crate::{Error, TokenDigest};
+use crate::{Error, Permissions, TokenDigest};
 
 const ERRORS: [Error; 7] = [
     Error::InvalidPrefix,
@@ -30,6 +30,7 @@ fn errors_hold_no_value_of_the_request() {
         TokenDigest::from_hex(&format!("{}G", &secret[..31])).err(),
         TokenFormat::new(&text).err(),
         sql::revoke("app-a", &format!("{email} "), 1, 1).err(),
+        Permissions::new([secret]).err(),
     ];
     let new = format().generate().unwrap();
     let created = sql::create(
@@ -37,6 +38,7 @@ fn errors_hold_no_value_of_the_request() {
         email,
         &new,
         "",
+        &Permissions::default(),
         CreateMode::Replace { newest_seen: None },
         1,
     )

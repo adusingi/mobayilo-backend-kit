@@ -3,10 +3,44 @@ type: Changelog
 title: api-tokens changelog
 description: Changes of the api-tokens crate, newest first.
 tags: [rust, auth, api-keys, changelog]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-23T18:40:44+09:00" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:22:32+09:00" }
 ---
 
 # Changelog
+
+## Unreleased
+
+### Added
+
+- **Permissions on a token** (ticket 29). `Permissions` is a checked set of names that the
+  product chooses. `ActiveToken::allows(name)` and `ActiveToken::permissions()` read it,
+  and `sql::set_permissions` (`SET_TOKEN_PERMISSIONS`) replaces it, by id and principal,
+  on an active token only. There is no order and no wildcard: `write` does not include
+  `read`. The README has the check before a tool of `agent-surface` runs.
+- `sql::MIGRATION_0_7`: the column `permissions` for a database of 0.2.0 to 0.6.0.
+- New limits: `MAX_PERMISSIONS` (32) and `MAX_PERMISSION_BYTES` (64).
+
+### Changed (breaking)
+
+- **Schema:** the table has the new column `permissions`. Every token from before the
+  migration has no permission.
+- `sql::create` takes the permissions, after the name. In `CREATE_TOKEN` and
+  `INSERT_REPLACING_TOKEN`, `?7` is now the permissions and `?8` the old `?7`.
+- `FoundRow` has the new field `permissions`; `FIND_ACTIVE_TOKEN` and `LIST_TOKENS`
+  return the column.
+
+### How to update from 0.6.0
+
+1. **Migrate first.** Add `sql::MIGRATION_0_7` as a new migration, and apply it before you
+   deploy the new program. The old program works on the new table, but the new program
+   does not work on the old one.
+2. Give `&Permissions` to `sql::create`, and read the column `permissions` into
+   `FoundRow`. The program does not compile until you do both.
+3. If each active token may do everything in your product, and this must stay so, you need
+   nothing more: the crate refuses nothing by itself.
+4. Else add the check of the README section "Permissions". From then on each old token
+   gets a 403 until its owner gives it a permission: add a form for this
+   (`sql::set_permissions`), and tell the owners before the update.
 
 ## 0.6.0 — 2026-12-23
 

@@ -7,7 +7,9 @@
 )]
 
 mod import;
+mod migration;
 mod outcome;
+mod permissions;
 mod plans;
 mod races;
 mod replace;
@@ -17,7 +19,7 @@ mod touch;
 
 use crate::{create_token, find, initialize};
 use api_tokens::sql::{ActiveToken, CreateMode};
-use api_tokens::{NewToken, TokenFormat};
+use api_tokens::{NewToken, Permissions, TokenFormat};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::path::PathBuf;
@@ -27,6 +29,8 @@ use std::time::Duration;
 
 const APP: &str = "app-a";
 const NOW: i64 = 1_766_000_000;
+/// For the tests that are not about permissions.
+static NONE: LazyLock<Permissions> = LazyLock::new(Permissions::default);
 
 struct OwnedDirectory(PathBuf);
 
@@ -45,6 +49,11 @@ struct Fixture {
 
 impl Fixture {
     async fn new(name: &str) -> Self {
+        Self::with_schema(name, api_tokens::sql::SCHEMA).await
+    }
+
+    /// A database that this schema made.
+    async fn with_schema(name: &str, schema: &'static str) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let unique = NEXT.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
@@ -56,7 +65,7 @@ impl Fixture {
         let directory = OwnedDirectory(directory);
         let path = directory.0.join("tokens.sqlite3");
         let first = connect(&path).await;
-        initialize(&first).await.unwrap();
+        sqlx::raw_sql(schema).execute(&first).await.unwrap();
         let second = connect(&path).await;
         Self {
             first,
@@ -87,7 +96,7 @@ fn format() -> &'static TokenFormat {
 /// Creates a token for `principal` in `app` with `mode`; panics when the
 /// limit refused it.
 async fn made(pool: &SqlitePool, app: &str, principal: &str, mode: CreateMode) -> NewToken {
-    create_token(pool, format(), app, principal, "CI", mode, NOW)
+    create_token(pool, format(), app, principal, "CI", &NONE, mode, NOW)
         .await
         .unwrap()
         .unwrap()
